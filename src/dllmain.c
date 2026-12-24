@@ -191,23 +191,24 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved)
     case DLL_PROCESS_DETACH: {
         /* Diagnostic: DLL_PROCESS_DETACH fires only for a graceful
            ExitProcess/exit path; an external TerminateProcess (or job kill)
-           skips it. reserved==NULL means process termination, non-NULL means
-           FreeLibrary. Record pid, reason and a raw backtrace. */
+           skips it. reserved!=NULL means process termination, reserved==NULL
+           means dynamic FreeLibrary unload. Record pid, reason and a raw
+           backtrace. Do NOT call FreeLibrary(g_orig) here: calling FreeLibrary
+           inside DllMain violates the Windows loader lock; the OS reclaims
+           g_orig automatically on process termination. */
         char dmsg[1024];
         void *bt[24];
         unsigned short n = CaptureStackBackTrace(0, 24, bt, NULL);
         int off = _snprintf(dmsg, sizeof(dmsg) - 1,
-            "[ISELang] DETACH pid=%lu reserved=%p (0=process exit) bt:",
-            GetCurrentProcessId(), reserved);
+            "[ISELang] DETACH pid=%lu reserved=%p (%s) bt:",
+            GetCurrentProcessId(), reserved,
+            reserved ? "process exit" : "FreeLibrary");
         for (unsigned short i = 0; i < n && off < (int)sizeof(dmsg) - 20; ++i)
             off += _snprintf(dmsg + off, sizeof(dmsg) - 1 - off,
                              " %p", bt[i]);
         log_line(dmsg);
         }
-        if (g_orig) {
-            FreeLibrary(g_orig);
-            g_orig = NULL;
-        }
+        g_orig = NULL;
         break;
     }
     return TRUE;

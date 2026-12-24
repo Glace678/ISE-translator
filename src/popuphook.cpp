@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -141,14 +142,9 @@ void popuphook_init(void)
     *(void **)(tr + o) = real + 15; o += 8;
     g_orig_popup = (fn_popup)tr;
 
-    DWORD oldp;
-    VirtualProtect(real, 15, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_popup; p += 8;
-    while (p < 15) real[p++] = 0x90;
-    VirtualProtect(real, 15, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 15);
+    if (!detour_write_jmp14(real, 15, (void *)our_popup, 15)) {
+        flog_err("popuphook patch failed at %p", real);
+        return;
+    }
     flog("popuphook installed at %p", real);
 }

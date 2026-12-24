@@ -198,9 +198,9 @@ static void sweep_menu(void *menu, int depth)
                caption (shared translations make the dictionary ambiguous).
                Other languages: forward-translate. */
             const char *dst = NULL;
+            char en_buf[512];
             if (iseln_lang_idx() == 0) {
-                const char *enObj = objreg_lookup_en(act, OBJ_ACTION, -1);
-                if (enObj && *enObj) dst = enObj;
+                if (objreg_lookup_en(act, OBJ_ACTION, -1, en_buf, sizeof(en_buf))) dst = en_buf;
                 else dst = dict_reverse_to_en_any(u);
             } else {
                 dst = dict_lookup(u);
@@ -244,9 +244,9 @@ extern "C" void installer_sweep_one(void *menu)
             const char *u = utf.constData();
             if (u && *u) {
                 const char *dst = NULL;
+                char en_buf[512];
                 if (iseln_lang_idx() == 0) {
-                    const char *enObj = objreg_lookup_en(act, OBJ_ACTION, -1);
-                    if (enObj && *enObj) dst = enObj;
+                    if (objreg_lookup_en(act, OBJ_ACTION, -1, en_buf, sizeof(en_buf))) dst = en_buf;
                     else dst = dict_reverse_to_en_any(u);
                 } else {
                     dst = dict_lookup(u);
@@ -372,9 +372,9 @@ void installer_perform(void)
            to rename the menu. Only when the action was never recorded do we
            fall back to reverse-translating the localized caption. */
         {
-            const char *enObj = objreg_lookup_en(act, OBJ_ACTION, -1);
-            if (enObj && *enObj) {
-                g_top_orig[a] = QString::fromUtf8(enObj);
+            char en_buf[512];
+            if (objreg_lookup_en(act, OBJ_ACTION, -1, en_buf, sizeof(en_buf))) {
+                g_top_orig[a] = QString::fromUtf8(en_buf);
             } else if (has_nonascii(utf.constData())) {
                 const char *en = dict_reverse_to_en_any(utf.constData());
                 if (en) {

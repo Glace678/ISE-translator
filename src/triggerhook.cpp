@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 
 void set_current_language(int idx);
@@ -148,18 +149,10 @@ static bool do_hook(void)
     *(void **)(t + o) = real + n; o += 8;
     g_orig_activate = (fn_orig_activate)tr;
 
-    DWORD oldp;
-    if (!VirtualProtect(real, n, PAGE_EXECUTE_READWRITE, &oldp)) {
-        flog_err("hook: VirtualProtect failed %lu", GetLastError());
+    if (!detour_write_jmp14(real, (size_t)n, (void *)our_activate, (size_t)n)) {
+        flog_err("hook: detour_write_jmp14 failed");
         return false;
     }
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_activate; p += 8;
-    while (p < n) real[p++] = 0x90;
-    VirtualProtect(real, n, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, n);
     return true;
 }
 

@@ -7,6 +7,7 @@
 #include <setjmp.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 #include "objreg.h"
 #include "datetime.h"
@@ -91,14 +92,10 @@ static void install_in(HMODULE gui, const char *name, int L,
     *(void **)(tr + o) = real + L; o += 8;
     *orig = tr;
 
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+    if (!detour_write_jmp14(real, (size_t)L, handler, 14)) {
+        flog_err("uihook: patch failed %s", name);
+        return;
+    }
     flog("uihook installed %s L=%d tr=%p", name, L, tr);
 }
 
@@ -872,14 +869,10 @@ static void install_jmp_thunk(const char *name, void *handler, void **orig)
     *(void **)(tr + o) = target; o += 8;
     *orig = tr;
 
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+    if (!detour_write_jmp14(real, 14, handler, 14)) {
+        flog_err("thunk: patch failed %s", name);
+        return;
+    }
     flog("thunk installed %s prefix=%d", name, e9);
 }
 
@@ -2446,14 +2439,10 @@ static void install_ff25(const char *name, int prefix, void *handler, void **ori
     *(unsigned long *)(tr + o) = 0; o += 4;
     *(void **)(tr + o) = target; o += 8;
     *orig = tr;
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+    if (!detour_write_jmp14(real, 14, handler, 14)) {
+        flog_err("ff25: patch failed %s", name);
+        return;
+    }
     flog("ff25 installed %s prefix=%d", name, prefix);
 }
 typedef void (*fn_wtip)(void *, const QString *);

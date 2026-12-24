@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdlib.h>
+#include "detour.h"
 #include "flog.h"
 
 /* Install the QTranslator as soon as the QApplication constructor
@@ -95,18 +96,10 @@ static bool patch_site(int idx, void *export_fn)
     g_sites[idx].orig = (fn_ctor)tr;
     g_sites[idx].real = real;
 
-    DWORD oldp;
-    if (!VirtualProtect(real, 24, PAGE_EXECUTE_READWRITE, &oldp)) {
-        flog_err("apphook %s protect failed", g_sites[idx].name);
+    if (!detour_write_jmp14(real, 24, detours[idx], 24)) {
+        flog_err("apphook %s patch failed", g_sites[idx].name);
         return false;
     }
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = detours[idx]; p += 8;
-    while (p < 24) real[p++] = 0x90;
-    VirtualProtect(real, 24, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 24);
     flog("apphook %s patched at %p", g_sites[idx].name, real);
     return true;
 }

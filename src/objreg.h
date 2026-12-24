@@ -1,6 +1,7 @@
 #ifndef OBJREG_H
 #define OBJREG_H
 
+#include <stddef.h>
 #include "qt4.h"
 
 /* Control kinds, matching the 8 hooked Qt text setters. */
@@ -19,9 +20,14 @@ enum {
 void objreg_register(void *obj, int kind, int col,
                      const char *en_utf8, void *parentQObj);
 
-/* Remove every entry owned by a dying QObject (called from the event filter
-   on QEvent::Destroy). Safe: touches only our own array. */
+/* Remove every entry owned by a dying object (called from destructor hooks
+   and QEvent::Destroy). Thread-safe and O(1) per owned entry. */
 void objreg_on_object_destroyed(void *qobj);
+
+/* Install deterministic destruction hooks on QObject::~QObject (libQt_Core)
+   and QTreeWidgetItem::~QTreeWidgetItem / QTableWidgetItem::~QTableWidgetItem
+   (libQt_Gui). Idempotent; call once Qt symbols are loaded. */
+void objreg_install_dtor_hooks(void);
 
 /* Replay every registered entry into the ORIGINAL setters for the *current*
    g_lang. Must run on the GUI thread. For English (lang 0) it restores the
@@ -36,8 +42,10 @@ void objreg_ensure_filter(void);
    the filter QObject on it and retrofits existing registrations. */
 void objreg_attach_gui_thread(void);
 
-/* Recorded English source for a live object, or NULL. Used by livetrans to
-   restore tree/table items via the host's live item traversal. */
-extern "C" const char *objreg_lookup_en(void *obj, int kind, int col);
+/* Copy recorded English source for a live object into caller-supplied `buf`
+   (NUL-terminated) under the registry lock. Returns 1 if found and non-empty,
+   0 otherwise. Used by livetrans and installer. */
+extern "C" int objreg_lookup_en(void *obj, int kind, int col,
+                                char *buf, size_t buf_sz);
 
 #endif
