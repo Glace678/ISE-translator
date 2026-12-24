@@ -408,8 +408,26 @@ int prefs_language(void);
 
 static void build_language_menu(void *helpMenu)
 {
+    /* Capture existing first action of Help before creating the Language
+       submenu so we can position Language + separator at the top of Help. */
+    QList<void *> helpActs;
+    g_qt.widget_actions(helpMenu, &helpActs);
+    void *before = (helpActs.size() > 0) ? helpActs.at(0) : NULL;
+
     QString langTitle = QString::fromUtf8("Language");
-    void *langMenu = qt_new_menu(langTitle, helpMenu);
+    bool created_via_factory = false;
+    void *langMenu = NULL;
+    if (g_qt.menu_addMenu_str) {
+        langMenu = g_qt.menu_addMenu_str(helpMenu, &langTitle);
+        created_via_factory = (langMenu != NULL);
+    }
+    if (!langMenu) {
+        langMenu = qt_new_menu(langTitle, helpMenu);
+    }
+    if (!langMenu) {
+        flog_err("build_language_menu: failed to construct Language QMenu");
+        return;
+    }
     g_help_menu = helpMenu;
     g_language_menu = langMenu;
     /* Non-English startup: localize the injected menu's title. */
@@ -424,28 +442,38 @@ static void build_language_menu(void *helpMenu)
     int cur = prefs_language();
     for (int i = 0; i < LANG_COUNT; ++i) {
         QString label = QString::fromUtf8(g_lang_label[i]);
-        void *act = qt_new_action(label, langMenu);
-        g_qt.addAction_QWidget(langMenu, act);
+        void *act = NULL;
+        if (g_qt.menu_addAction_str) {
+            /* Factory method allocates QAction with Qt's exact internal size
+               and attaches it to langMenu in one step. */
+            act = g_qt.menu_addAction_str(langMenu, &label);
+        } else {
+            act = qt_new_action(label, langMenu);
+            if (act) g_qt.addAction_QWidget(langMenu, act);
+        }
+        if (!act) continue;
         g_qt.setCheckable(act, true);
         g_qt.setChecked(act, (i == cur));
         g_language_action[i] = act;
     }
 
-    /* Insert at the top of Help: Language, separator, existing items. */
-    QList<void *> helpActs;
-    g_qt.widget_actions(helpMenu, &helpActs);
-    int hn = helpActs.size();
-    if (hn > 0 && g_qt.menu_insertMenu && g_qt.menu_insertSeparator) {
-        void *before = helpActs.at(0);
-        g_qt.menu_insertMenu(helpMenu, before, langMenu);
-        g_qt.menu_insertSeparator(helpMenu, before);
-    } else {
+    /* Position at the top of Help: Language, separator, existing items. */
+    if (before && g_qt.menu_insertMenu && g_qt.menu_insertSeparator) {
+        if (created_via_factory && g_qt.removeAction_QWidget && g_qt.menuAction) {
+            void *ma = g_qt.menuAction(langMenu);
+            if (ma) g_qt.removeAction_QWidget(helpMenu, ma);
+        }
+        if (!created_via_factory || (g_qt.removeAction_QWidget && g_qt.menuAction)) {
+            g_qt.menu_insertMenu(helpMenu, before, langMenu);
+            g_qt.menu_insertSeparator(helpMenu, before);
+        }
+    } else if (!created_via_factory) {
         g_qt.menu_addSeparator(helpMenu);
         g_qt.menu_addMenu_menu(helpMenu, langMenu);
     }
 
     triggerhook_init();   /* GUI thread, Qt fully ready */
-    flog("Language menu built");
+    flog("Language menu built (factory=%d)", (int)created_via_factory);
 }
 
 void installer_try(void)

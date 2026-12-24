@@ -7,6 +7,8 @@
 #include <setjmp.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "adapter.h"
+#include "detour.h"
 #include "flog.h"
 #include "objreg.h"
 #include "datetime.h"
@@ -49,62 +51,20 @@ extern "C" void livetrans_learn_indexed(void *obj, int idx, const char *u);
    We inline-hook those setters, translate via the dictionary and pass a
    translated *copy* to the original (the caller's QString is never mutated).
 
-   Each target's prologue was hand-verified: the first L bytes are complete,
-   position-independent instructions and L >= 14 (the size of the detour).
-   The trampoline relocates those L bytes, then jumps back to real+L. */
+   Prologue instruction boundaries, RIP-relative operands, and jump thunks
+   are decoded and relocated dynamically at hook time via detour_install(). */
 
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                     (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { (ULONG_PTR)want - d, (ULONG_PTR)want + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
-}
-
-static void install_in(HMODULE gui, const char *name, int L,
+static void install_in(HMODULE mod, const char *name,
                        void *handler, void **orig)
 {
-    if (!gui) return;
-    unsigned char *real = (unsigned char *)GetProcAddress(gui, name);
-    if (!real) { flog("uihook: missing export %s", name); return; }
-    if (L < 14) { flog("uihook: L<14 for %s", name); return; }
-
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("uihook: alloc failed %s", name); return; }
-    int o = 0;
-    memcpy(tr, real, L); o += L;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = real + L; o += 8;
-    *orig = tr;
-
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
-    flog("uihook installed %s L=%d tr=%p", name, L, tr);
+    detour_install(mod, name, handler, orig);
 }
 
-static void install_one(const char *name, int L, void *handler, void **orig)
+static void install_one(const char *name, void *handler, void **orig)
 {
-    install_in(GetModuleHandleW(L"libQt_Gui.dll"), name, L, handler, orig);
+    const IseVersionAdapter *a = adapter_active();
+    const wchar_t *gui_dll = (a && a->qt_gui_dll) ? a->qt_gui_dll : L"libQt_Gui.dll";
+    install_in(GetModuleHandleW(gui_dll), name, handler, orig);
 }
 
 /* Translate a QString; write result into out. Returns false when no entry. */
@@ -227,7 +187,7 @@ static const char *dbg_q2u(const QString *s)
     return _buf;
 }
 
-#define H1(KEY, NAME, L, KIND)                                                 \
+#define H1(KEY, NAME, KIND)                                                    \
 typedef void (*fn1_##KEY)(void *, const QString *);                            \
 static fn1_##KEY o1_##KEY;                                                     \
 static void __cdecl h1_##KEY(void *self, const QString *s) {                   \
@@ -236,11 +196,11 @@ static void __cdecl h1_##KEY(void *self, const QString *s) {                   \
     if (xlate(s, &r)) o1_##KEY(self, &r); else o1_##KEY(self, s);              \
 }                                                                              \
 static void setup_##KEY(void) {                                                \
-    install_one(NAME, L, (void *)h1_##KEY, (void **)&o1_##KEY);                \
+    install_one(NAME, (void *)h1_##KEY, (void **)&o1_##KEY);                   \
 }
 
 /* Shape 2: (this, int column/index, const QString*) */
-#define H2(KEY, NAME, L, KIND)                                                 \
+#define H2(KEY, NAME, KIND)                                                    \
 typedef void (*fn2_##KEY)(void *, int, const QString *);                       \
 static fn2_##KEY o2_##KEY;                                                     \
 static void __cdecl h2_##KEY(void *self, int c, const QString *s) {            \
@@ -249,7 +209,7 @@ static void __cdecl h2_##KEY(void *self, int c, const QString *s) {            \
     if (xlate(s, &r)) o2_##KEY(self, c, &r); else o2_##KEY(self, c, s);        \
 }                                                                              \
 static void setup_##KEY(void) {                                                \
-    install_one(NAME, L, (void *)h2_##KEY, (void **)&o2_##KEY);                \
+    install_one(NAME, (void *)h2_##KEY, (void **)&o2_##KEY);                   \
 }
 
 /* ---- Safe delayed sweep: showEvent registers windows; QLabel::setText acts
@@ -448,8 +408,7 @@ static void __cdecl our_lbl_setText(void *self, const QString *s)
 }
 static void setup_LabelText(void)
 {
-    install_one("?setText@QLabel@@QEAAXAEBVQString@@@Z", 17,
-                (void *)our_lbl_setText, (void **)&orig_lbl_setText);
+    install_one("?setText@QLabel@@QEAAXAEBVQString@@@Z", (void *)our_lbl_setText, (void **)&orig_lbl_setText);
 }
 
 /* paintEvent ticker. */
@@ -495,8 +454,7 @@ static void __cdecl our_paintEvent(void *self, void *pe)
 }
 static void setup_PaintEvent(void)
 {
-    install_one("?paintEvent@QWidget@@MEAAXPEAVQPaintEvent@@@Z", 15,
-                (void *)our_paintEvent, (void **)&orig_paintEvent);
+    install_one("?paintEvent@QWidget@@MEAAXPEAVQPaintEvent@@@Z", (void *)our_paintEvent, (void **)&orig_paintEvent);
 }
 
 /* QDialog::exec: synchronous sweep before modal loop starts.
@@ -528,8 +486,7 @@ static int __cdecl our_dialog_exec(void *self)
 }
 static void setup_DialogExec(void)
 {
-    install_one("?exec@QDialog@@QEAAHXZ", 17,
-                (void *)our_dialog_exec, (void **)&orig_dialog_exec);
+    install_one("?exec@QDialog@@QEAAHXZ", (void *)our_dialog_exec, (void **)&orig_dialog_exec);
 }
 /* WindowTitle: translate title (sweep removed -- caused AV on startup) */
 typedef void (*fn_setWindowTitle)(void *, const QString *);
@@ -560,12 +517,11 @@ static void __cdecl our_setWindowTitle(void *self, const QString *s)
 }
 static void setup_WindowTitle(void)
 {
-    install_one("?setWindowTitle@QWidget@@QEAAXAEBVQString@@@Z", 15,
-                (void *)our_setWindowTitle, (void **)&orig_setWindowTitle);
+    install_one("?setWindowTitle@QWidget@@QEAAXAEBVQString@@@Z", (void *)our_setWindowTitle, (void **)&orig_setWindowTitle);
 }
-H1(GroupBox,     "?setTitle@QGroupBox@@QEAAXAEBVQString@@@Z",        15, OBJ_GROUPBOX)
-H2(TreeItem,     "?setText@QTreeWidgetItem@@QEAAXHAEBVQString@@@Z",  15, OBJ_TREEITEM)
-H1(TableItem,    "?setText@QTableWidgetItem@@QEAAXAEBVQString@@@Z",  18, OBJ_TABLEITEM)
+H1(GroupBox,     "?setTitle@QGroupBox@@QEAAXAEBVQString@@@Z", OBJ_GROUPBOX)
+H2(TreeItem,     "?setText@QTreeWidgetItem@@QEAAXHAEBVQString@@@Z", OBJ_TREEITEM)
+H1(TableItem,    "?setText@QTableWidgetItem@@QEAAXAEBVQString@@@Z", OBJ_TABLEITEM)
 /* Button setText: original + sweep ticker */
 typedef void (*fn_btn_setText)(void *, const QString *);
 static fn_btn_setText orig_btn_setText;
@@ -578,10 +534,9 @@ static void __cdecl our_btn_setText(void *self, const QString *s)
 }
 static void setup_Button(void)
 {
-    install_one("?setText@QAbstractButton@@QEAAXAEBVQString@@@Z", 17,
-                (void *)our_btn_setText, (void **)&orig_btn_setText);
+    install_one("?setText@QAbstractButton@@QEAAXAEBVQString@@@Z", (void *)our_btn_setText, (void **)&orig_btn_setText);
 }
-H2(TabText,      "?setTabText@QTabWidget@@QEAAXHAEBVQString@@@Z",    20, OBJ_TABTEXT)
+H2(TabText,      "?setTabText@QTabWidget@@QEAAXHAEBVQString@@@Z", OBJ_TABTEXT)
 /* Action setText: original + sweep ticker */
 typedef void (*fn_act_setText)(void *, const QString *);
 static fn_act_setText orig_act_setText;
@@ -625,8 +580,7 @@ static void __cdecl our_act_setText(void *self, const QString *s)
 }
 static void setup_ActionText(void)
 {
-    install_one("?setText@QAction@@QEAAXAEBVQString@@@Z", 15,
-                (void *)our_act_setText, (void **)&orig_act_setText);
+    install_one("?setText@QAction@@QEAAXAEBVQString@@@Z", (void *)our_act_setText, (void **)&orig_act_setText);
 }
 /* R-01: QMessageBox body text (Tcl dpm_DisplayMessageBox goes here, not QLabel::setText) */
 /* QMessageBox::setText / setInformativeText -- with diagnostic logging */
@@ -649,8 +603,7 @@ static void __cdecl our_qmsg_setText(void *self, const QString *s)
 }
 static void setup_MsgBoxText(void)
 {
-    install_one("?setText@QMessageBox@@QEAAXAEBVQString@@@Z", 14,
-                (void *)our_qmsg_setText, (void **)&orig_qmsg_setText);
+    install_one("?setText@QMessageBox@@QEAAXAEBVQString@@@Z", (void *)our_qmsg_setText, (void **)&orig_qmsg_setText);
 }
 
 static fn_qmsg_setText orig_qmsg_info;
@@ -671,8 +624,7 @@ static void __cdecl our_qmsg_info(void *self, const QString *s)
 }
 static void setup_MsgBoxInformative(void)
 {
-    install_one("?setInformativeText@QMessageBox@@QEAAXAEBVQString@@@Z", 20,
-                (void *)our_qmsg_info, (void **)&orig_qmsg_info);
+    install_one("?setInformativeText@QMessageBox@@QEAAXAEBVQString@@@Z", (void *)our_qmsg_info, (void **)&orig_qmsg_info);
 }
 
 /* QMessageBox static warning() -- real export:
@@ -701,8 +653,7 @@ static int __cdecl our_qmsg_warning(void *parent, const QString *title,
 }
 static void setup_MsgBoxCtor(void)
 {
-    install_one("?warning@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1HHH@Z", 16,
-                (void *)our_qmsg_warning, (void **)&orig_qmsg_warning);
+    install_one("?warning@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1HHH@Z", (void *)our_qmsg_warning, (void **)&orig_qmsg_warning);
 }
 
 /* QLabel::paintEvent: fix mojibake on first paint of qt_msgbox_label.
@@ -741,12 +692,11 @@ static void __cdecl our_lbl_paint(void *self, void *pe)
 }
 static void setup_LblPaint(void)
 {
-    install_one("?paintEvent@QLabel@@MEAAXPEAVQPaintEvent@@@Z", 14,
-                (void *)our_lbl_paint, (void **)&orig_lbl_paint);
+    install_one("?paintEvent@QLabel@@MEAAXPEAVQPaintEvent@@@Z", (void *)our_lbl_paint, (void **)&orig_lbl_paint);
 }
 /* R-01: QTextEdit::setPlainText -- IMessageDlg body is a multi-line QTextBrowser/QTextEdit.
    QTextBrowser inherits QTextEdit, so one hook covers both. */
-H1(TextPlain,    "?setPlainText@QTextEdit@@QEAAXAEBVQString@@@Z",       15, 99)
+H1(TextPlain,    "?setPlainText@QTextEdit@@QEAAXAEBVQString@@@Z", 99)
 
 /* QTextEdit::append: console/transcript lines, AND the Getting-Started
    (welcome) QTextBrowser, which ISE populates via append() rather than
@@ -814,8 +764,7 @@ static void __cdecl our_append(void *self, const QString *s)
 }
 static void setup_TextAppend(void)
 {
-    install_one("?append@QTextEdit@@QEAAXAEBVQString@@@Z", 17,
-                (void *)our_append, (void **)&orig_append);
+    install_one("?append@QTextEdit@@QEAAXAEBVQString@@@Z", (void *)our_append, (void **)&orig_append);
 }
 
 /* Clear and re-append every remembered Getting-Started browser for the
@@ -848,39 +797,11 @@ extern "C" void uihook_rerender_appends(void)
     flog("uihook_rerender_appends: %d browsers, lang=%d", g_app_n, lang);
 }
 
-/* Install over an exported thunk that ends in a relative E9 jmp (e.g.
-   QTextEdit::insertPlainText). The trampoline reproduces the PI prefix,
-   then jumps to the absolute jmp target. Handler shape: (this, QString*). */
+/* Jump thunks (E9 rel32 / FF 25 disp32) are decoded and relocated dynamically
+   by detour_install() via install_one(). */
 static void install_jmp_thunk(const char *name, void *handler, void **orig)
 {
-    HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
-    if (!gui) return;
-    unsigned char *real = (unsigned char *)GetProcAddress(gui, name);
-    if (!real) { flog("thunk: missing %s", name); return; }
-    int e9 = -1;
-    for (int i = 0; i < 24; ++i) if (real[i] == 0xE9) { e9 = i; break; }
-    if (e9 < 0) { flog("thunk: no E9 in %s", name); return; }
-    long rel = (long) *(int *)(real + e9 + 1);
-    unsigned char *target = real + e9 + 5 + rel;
-
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("thunk: alloc failed %s", name); return; }
-    int o = 0;
-    memcpy(tr, real, e9); o += e9;                 /* PI prefix */
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = target; o += 8;
-    *orig = tr;
-
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
-    flog("thunk installed %s prefix=%d", name, e9);
+    install_one(name, handler, orig);
 }
 
 typedef void (*fn_insPlain)(void *, const QString *);
@@ -1382,8 +1303,7 @@ extern "C" void uihook_rerender_html(void)
 }
 static void setup_setHtml(void)
 {
-    install_one("?setHtml@QTextEdit@@QEAAXAEBVQString@@@Z", 17,
-                (void *)our_setHtml, (void **)&orig_setHtml);
+    install_one("?setHtml@QTextEdit@@QEAAXAEBVQString@@@Z", (void *)our_setHtml, (void **)&orig_setHtml);
 }
 
 /* QTextEdit::setText: the Getting-Started (welcome) QTextBrowser is filled
@@ -1438,8 +1358,7 @@ static void __cdecl our_teSetText(void *self, const QString *s)
 }
 static void setup_teSetText(void)
 {
-    install_one("?setText@QTextEdit@@QEAAXAEBVQString@@@Z", 17,
-                (void *)our_teSetText, (void **)&orig_teSetText);
+    install_one("?setText@QTextEdit@@QEAAXAEBVQString@@@Z", (void *)our_teSetText, (void **)&orig_teSetText);
 }
 /* ==================================================================
    Active welcome-page discovery (fix71).
@@ -1724,8 +1643,7 @@ static void* __cdecl our_lblCtor(void *self, const QString *s, void *parent, int
 }
 static void setup_lblCtor(void)
 {
-    install_one("??0QLabel@@QEAA@AEBVQString@@PEAVQWidget@@V?$QFlags@W4WindowType@Qt@@@@@Z",
-                21, (void *)our_lblCtor, (void **)&orig_lblCtor);
+    install_one("??0QLabel@@QEAA@AEBVQString@@PEAVQWidget@@V?$QFlags@W4WindowType@Qt@@@@@Z", (void *)our_lblCtor, (void **)&orig_lblCtor);
 }
 
 /* QLineEdit(QString text, QWidget* parent) ctor: read-only/no-frame line edits
@@ -1741,8 +1659,7 @@ static void* __cdecl our_leCtor(void *self, const QString *s, void *parent)
 }
 static void setup_leCtor(void)
 {
-    install_one("??0QLineEdit@@QEAA@AEBVQString@@PEAVQWidget@@@Z",
-                19, (void *)our_leCtor, (void **)&orig_leCtor);
+    install_one("??0QLineEdit@@QEAA@AEBVQString@@PEAVQWidget@@@Z", (void *)our_leCtor, (void **)&orig_leCtor);
 }
 
 /* ---- Transcript store (console hot re-render) -------------------------
@@ -1807,9 +1724,10 @@ static fn_sciLen orig_sciLen;
 static fn_sciLen sci_len_resolved(void)
 {
     if (orig_sciLen) return orig_sciLen;
-    HMODULE m = GetModuleHandleW(L"libSciEdit4.dll");
-    if (m) orig_sciLen = (fn_sciLen)GetProcAddress(
-                m, "?length@SciEdit4@@QEBAHXZ");
+    const IseVersionAdapter *a = adapter_active();
+    HMODULE m = adapter_get_sciedit_module();
+    if (m && a && a->sym_sciedit_length)
+        orig_sciLen = (fn_sciLen)GetProcAddress(m, a->sym_sciedit_length);
     return orig_sciLen;
 }
 
@@ -1878,9 +1796,10 @@ static fn_sciSetText orig_sciSetText;
 static fn_sciSetText sci_settext_resolved(void)
 {
     if (orig_sciSetText) return orig_sciSetText;
-    HMODULE m = GetModuleHandleW(L"libSciEdit4.dll");
-    if (m) orig_sciSetText = (fn_sciSetText)GetProcAddress(
-                m, "?setText@SciEdit4@@QEAAXAEBVQString@@@Z");
+    const IseVersionAdapter *a = adapter_active();
+    HMODULE m = adapter_get_sciedit_module();
+    if (m && a && a->sym_sciedit_setText)
+        orig_sciSetText = (fn_sciSetText)GetProcAddress(m, a->sym_sciedit_setText);
     return orig_sciSetText;
 }
 typedef int (*fn_sciIsRO)(void *);
@@ -1890,20 +1809,22 @@ static fn_sciSetRO orig_sciSetRO;
 static void sci_ro_resolved(void)
 {
     if (orig_sciSetRO) return;
-    HMODULE m = GetModuleHandleW(L"libSciEdit4.dll");
-    if (m) {
-        orig_sciIsRO = (fn_sciIsRO)GetProcAddress(
-            m, "?isReadOnly@SciEdit4@@QEBA_NXZ");
-        orig_sciSetRO = (fn_sciSetRO)GetProcAddress(
-            m, "?setReadOnly@SciEdit4@@UEAAX_N@Z");
+    const IseVersionAdapter *a = adapter_active();
+    HMODULE m = adapter_get_sciedit_module();
+    if (m && a) {
+        if (a->sym_sciedit_isReadOnly)
+            orig_sciIsRO = (fn_sciIsRO)GetProcAddress(m, a->sym_sciedit_isReadOnly);
+        if (a->sym_sciedit_setReadOnly)
+            orig_sciSetRO = (fn_sciSetRO)GetProcAddress(m, a->sym_sciedit_setReadOnly);
     }
 }
 static fn_sciClear sci_clear_resolved(void)
 {
     if (orig_sciClear) return orig_sciClear;
-    HMODULE m = GetModuleHandleW(L"libSciEdit4.dll");
-    if (m) orig_sciClear = (fn_sciClear)GetProcAddress(
-                m, "?clearAll@SciEdit4@@QEAAXXZ");
+    const IseVersionAdapter *a = adapter_active();
+    HMODULE m = adapter_get_sciedit_module();
+    if (m && a && a->sym_sciedit_clearAll)
+        orig_sciClear = (fn_sciClear)GetProcAddress(m, a->sym_sciedit_clearAll);
     return orig_sciClear;
 }
 extern "C" void uihook_rerender_sciconsole(void)
@@ -1997,8 +1918,7 @@ static void* __cdecl our_actCtor(void *self, const QString *s, void *parent)
 }
 static void setup_actCtor(void)
 {
-    install_one("??0QAction@@QEAA@AEBVQString@@PEAVQObject@@@Z", 21,
-                (void *)our_actCtor, (void **)&orig_actCtor);
+    install_one("??0QAction@@QEAA@AEBVQString@@PEAVQObject@@@Z", (void *)our_actCtor, (void **)&orig_actCtor);
 }
 
 /* QLineEdit::setText: a jmp thunk (prefix 11). Needed because the status line
@@ -2018,17 +1938,21 @@ static void setup_leSet(void)
                       (void *)our_leSet, (void **)&orig_leSet);
 }
 
-/* Late-loading modules (libSciEdit4) may not be present at uihook_init.
-   A small watcher thread installs their hooks once loaded. */
+/* Late-loading editor modules (per-adapter SciEdit DLL list) may not be
+   present at uihook_init. A small watcher thread installs their hooks once loaded. */
 static DWORD WINAPI late_thread(LPVOID)
 {
+    const IseVersionAdapter *a = adapter_active();
+    if (!a) return 0;
     for (int t = 0; t < 400; ++t) {           /* up to ~120 s */
-        HMODULE m = GetModuleHandleW(L"libSciEdit4.dll");
+        HMODULE m = adapter_get_sciedit_module();
         if (m) {
-            install_in(m, "?appendText@SciEdit4@@QEAAXAEBVQString@@_N1@Z", 15,
-                       (void *)our_sciAppend, (void **)&orig_sciAppend);
-            install_in(m, "?insertText@SciEdit4@@QEAAXHAEBVQString@@@Z", 15,
-                       (void *)our_sciInsert, (void **)&orig_sciInsert);
+            if (a->sym_sciedit_appendText)
+                install_in(m, a->sym_sciedit_appendText,
+                           (void *)our_sciAppend, (void **)&orig_sciAppend);
+            if (a->sym_sciedit_insertText)
+                install_in(m, a->sym_sciedit_insertText,
+                           (void *)our_sciInsert, (void **)&orig_sciInsert);
             break;
         }
         Sleep(300);
@@ -2125,14 +2049,10 @@ static int __cdecl our_qmb_quest(void *p, const QString *t, const QString *x,
 
 static void setup_QmbStatic(void)
 {
-    install_one("?warning@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1111HH@Z", 15,
-                (void *)our_qmb_warn, (void **)&orig_qmb_warn);
-    install_one("?critical@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1111HH@Z", 15,
-                (void *)our_qmb_crit, (void **)&orig_qmb_crit);
-    install_one("?information@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1111HH@Z", 15,
-                (void *)our_qmb_info, (void **)&orig_qmb_info);
-    install_one("?question@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1HHH@Z", 16,
-                (void *)our_qmb_quest, (void **)&orig_qmb_quest);
+    install_one("?warning@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1111HH@Z", (void *)our_qmb_warn, (void **)&orig_qmb_warn);
+    install_one("?critical@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1111HH@Z", (void *)our_qmb_crit, (void **)&orig_qmb_crit);
+    install_one("?information@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1111HH@Z", (void *)our_qmb_info, (void **)&orig_qmb_info);
+    install_one("?question@QMessageBox@@SAHPEAVQWidget@@AEBVQString@@1HHH@Z", (void *)our_qmb_quest, (void **)&orig_qmb_quest);
 }
 
 /* QMessageBox ctor detour: fix mojibake in title/text QString params.
@@ -2168,10 +2088,8 @@ static void* __cdecl our_qmb_ctor_i(void *self, int icon, const QString *t, cons
 
 static void setup_QmbCtor(void)
 {
-    install_one("??0QMessageBox@@QEAA@AEBVQString@@0W4Icon@0@HHHPEAVQWidget@@V?$QFlags@W4WindowType@Qt@@@@@Z", 22,
-                (void *)our_qmb_ctor_t, (void **)&orig_qmb_ctor_t);
-    install_one("??0QMessageBox@@QEAA@W4Icon@0@AEBVQString@@1V?$QFlags@W4StandardButton@QMessageBox@@@@PEAVQWidget@@V?$QFlags@W4WindowType@Qt@@@@@Z", 19,
-                (void *)our_qmb_ctor_i, (void **)&orig_qmb_ctor_i);
+    install_one("??0QMessageBox@@QEAA@AEBVQString@@0W4Icon@0@HHHPEAVQWidget@@V?$QFlags@W4WindowType@Qt@@@@@Z", (void *)our_qmb_ctor_t, (void **)&orig_qmb_ctor_t);
+    install_one("??0QMessageBox@@QEAA@W4Icon@0@AEBVQString@@1V?$QFlags@W4StandardButton@QMessageBox@@@@PEAVQWidget@@V?$QFlags@W4WindowType@Qt@@@@@Z", (void *)our_qmb_ctor_i, (void **)&orig_qmb_ctor_i);
 }
 
 /* QString::fromLocal8Bit(const char*, int) -- static, returns QString by value.
@@ -2206,8 +2124,7 @@ static void __cdecl our_fromLocal8Bit(void *retbuf, const char *str, int len)
 }
 static void setup_fromLocal8Bit(void)
 {
-    install_one("?fromLocal8Bit@QString@@SA?AV1@PEBDH@Z", 15,
-                (void *)our_fromLocal8Bit, (void **)&orig_fromLocal8Bit);
+    install_one("?fromLocal8Bit@QString@@SA?AV1@PEBDH@Z", (void *)our_fromLocal8Bit, (void **)&orig_fromLocal8Bit);
 }
 
 /* Replay a retranslated string into the ORIGINAL setter (trampoline), fully
@@ -2241,8 +2158,7 @@ static void __cdecl our_menu_popup(void *self, const void *pos, void *at)
 }
 static void setup_MenuPopup(void)
 {
-    install_one("?popup@QMenu@@QEAAXAEBVQPoint@@PEAVQAction@@@Z", 15,
-                (void *)our_menu_popup, (void **)&orig_menu_popup);
+    install_one("?popup@QMenu@@QEAAXAEBVQPoint@@PEAVQAction@@@Z", (void *)our_menu_popup, (void **)&orig_menu_popup);
 }
 
 /* ================================================================== */
@@ -2305,16 +2221,11 @@ static void* __cdecl our_gbCtor(void *self, const QString *s, void *parent)
 
 static void setup_v135_ctors(void)
 {
-    install_one("??0QPushButton@@QEAA@AEBVQString@@PEAVQWidget@@@Z", 21,
-                (void *)our_pb1Ctor, (void **)&orig_pb1Ctor);
-    install_one("??0QPushButton@@QEAA@AEBVQIcon@@AEBVQString@@PEAVQWidget@@@Z", 22,
-                (void *)our_pb2Ctor, (void **)&orig_pb2Ctor);
-    install_one("??0QCheckBox@@QEAA@AEBVQString@@PEAVQWidget@@@Z", 21,
-                (void *)our_cbCtor, (void **)&orig_cbCtor);
-    install_one("??0QRadioButton@@QEAA@AEBVQString@@PEAVQWidget@@@Z", 21,
-                (void *)our_rbCtor, (void **)&orig_rbCtor);
-    install_one("??0QGroupBox@@QEAA@AEBVQString@@PEAVQWidget@@@Z", 21,
-                (void *)our_gbCtor, (void **)&orig_gbCtor);
+    install_one("??0QPushButton@@QEAA@AEBVQString@@PEAVQWidget@@@Z", (void *)our_pb1Ctor, (void **)&orig_pb1Ctor);
+    install_one("??0QPushButton@@QEAA@AEBVQIcon@@AEBVQString@@PEAVQWidget@@@Z", (void *)our_pb2Ctor, (void **)&orig_pb2Ctor);
+    install_one("??0QCheckBox@@QEAA@AEBVQString@@PEAVQWidget@@@Z", (void *)our_cbCtor, (void **)&orig_cbCtor);
+    install_one("??0QRadioButton@@QEAA@AEBVQString@@PEAVQWidget@@@Z", (void *)our_rbCtor, (void **)&orig_rbCtor);
+    install_one("??0QGroupBox@@QEAA@AEBVQString@@PEAVQWidget@@@Z", (void *)our_gbCtor, (void **)&orig_gbCtor);
 }
 
 /* ---- QWidget::setVisible: after a window/page becomes visible, sweep.
@@ -2333,8 +2244,7 @@ static void __cdecl our_setVisible(void *self, unsigned char vis)
 }
 static void setup_v135_visible(void)
 {
-    install_one("?setVisible@QWidget@@UEAAX_N@Z", 22,
-                (void *)our_setVisible, (void **)&orig_setVisible);
+    install_one("?setVisible@QWidget@@UEAAX_N@Z", (void *)our_setVisible, (void **)&orig_setVisible);
 }
 
 /* ---- QStackedWidget page change: QWizard / property / options pages are
@@ -2363,8 +2273,7 @@ static void setup_stackpage(void)
     install_jmp_thunk("?setCurrentIndex@QStackedWidget@@QEAAXH@Z",
                       (void *)our_stackSetIndex, (void **)&orig_stackSetIndex);
     /* setCurrentWidget normal prologue, boundary at L=17. */
-    install_one("?setCurrentWidget@QStackedWidget@@QEAAXPEAVQWidget@@@Z", 17,
-                (void *)our_stackSetWidget, (void **)&orig_stackSetWidget);
+    install_one("?setCurrentWidget@QStackedWidget@@QEAAXPEAVQWidget@@@Z", (void *)our_stackSetWidget, (void **)&orig_stackSetWidget);
 }
 
 /* ---- QComboBox::setEditText: editable combos display a free-text value not
@@ -2397,13 +2306,12 @@ extern "C" void uihook_cb_set_text_raw(void *self, const QString *q)
 }
 static void setup_cbSetEdit(void)
 {
-    install_one("?setEditText@QComboBox@@QEAAXAEBVQString@@@Z", 18,
-                (void *)our_cbSetEdit, (void **)&orig_cbSetEdit);
+    install_one("?setEditText@QComboBox@@QEAAXAEBVQString@@@Z", (void *)our_cbSetEdit, (void **)&orig_cbSetEdit);
 }
 
 /* ---- tip setters (toolTip / statusTip / whatsThis): translate, no
    registry (hot-switch re-reads them via the property sweep). */
-#define H1_NOREG(KEY, NAME, L)                                                 \
+#define H1_NOREG(KEY, NAME)                                                    \
 typedef void (*fn1n_##KEY)(void *, const QString *);                            \
 static fn1n_##KEY o1n_##KEY;                                                    \
 static void __cdecl h1n_##KEY(void *self, const QString *s) {                   \
@@ -2417,45 +2325,16 @@ static void __cdecl h1n_##KEY(void *self, const QString *s) {                   
     if (xlate(s, &r)) o1n_##KEY(self, &r); else o1n_##KEY(self, s);           \
 }                                                                              \
 static void setup_##KEY(void) {                                                \
-    install_one(NAME, L, (void *)h1n_##KEY, (void **)&o1n_##KEY);             \
+    install_one(NAME, (void *)h1n_##KEY, (void **)&o1n_##KEY);                 \
 }
 
-H1_NOREG(WToolTip,  "?setToolTip@QWidget@@QEAAXAEBVQString@@@Z",  15)
-H1_NOREG(AToolTip,  "?setToolTip@QAction@@QEAAXAEBVQString@@@Z",  15)
-H1_NOREG(AStatus,   "?setStatusTip@QAction@@QEAAXAEBVQString@@@Z", 15)
-H1_NOREG(AWhats,    "?setWhatsThis@QAction@@QEAAXAEBVQString@@@Z", 15)
+H1_NOREG(WToolTip,  "?setToolTip@QWidget@@QEAAXAEBVQString@@@Z")
+H1_NOREG(AToolTip,  "?setToolTip@QAction@@QEAAXAEBVQString@@@Z")
+H1_NOREG(AStatus,   "?setStatusTip@QAction@@QEAAXAEBVQString@@@Z")
+H1_NOREG(AWhats,    "?setWhatsThis@QAction@@QEAAXAEBVQString@@@Z")
 
-/* QWidget::setStatusTip/setWhatsThis are 14-byte FF25 import thunks:
-   8-byte PI prefix, then FF 25 rip-relative indirect jump. */
-static void install_ff25(const char *name, int prefix, void *handler, void **orig)
-{
-    unsigned char *real = (unsigned char *)GetProcAddress(
-        GetModuleHandleW(L"libQt_Gui.dll"), name);
-    if (!real) { flog("ff25: missing %s", name); return; }
-    if (real[prefix] != 0xFF || real[prefix + 1] != 0x25) {
-        flog("ff25: unexpected prologue for %s", name);
-        return;
-    }
-    long rel = *(long *)(real + prefix + 2);
-    unsigned char *target = real + prefix + 6 + rel;
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("ff25: alloc failed %s", name); return; }
-    int o = 0;
-    memcpy(tr, real, prefix); o += prefix;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = target; o += 8;
-    *orig = tr;
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
-    flog("ff25 installed %s prefix=%d", name, prefix);
-}
+/* QWidget::setStatusTip/setWhatsThis (including FF 25 RIP-relative import
+   thunks) are decoded and relocated dynamically by detour_install(). */
 typedef void (*fn_wtip)(void *, const QString *);
 static fn_wtip orig_WStatus, orig_WWhats;
 static void __cdecl our_WStatus(void *self, const QString *s)
@@ -2470,10 +2349,10 @@ static void __cdecl our_WWhats(void *self, const QString *s)
 }
 static void setup_v135_thunk_tips(void)
 {
-    install_ff25("?setStatusTip@QWidget@@QEAAXAEBVQString@@@Z", 11,
-                 (void *)our_WStatus, (void **)&orig_WStatus);
-    install_ff25("?setWhatsThis@QWidget@@QEAAXAEBVQString@@@Z", 11,
-                 (void *)our_WWhats, (void **)&orig_WWhats);
+    install_one("?setStatusTip@QWidget@@QEAAXAEBVQString@@@Z",
+                (void *)our_WStatus, (void **)&orig_WStatus);
+    install_one("?setWhatsThis@QWidget@@QEAAXAEBVQString@@@Z",
+                (void *)our_WWhats, (void **)&orig_WWhats);
 }
 
 /* ---- QToolTip::showText (static): 3-arg and 4-arg(QRect) overloads. */
@@ -2493,10 +2372,8 @@ static void __cdecl our_tt4(const void *pt, const QString *s, void *w, const voi
 }
 static void setup_v135_tooltip(void)
 {
-    install_one("?showText@QToolTip@@SAXAEBVQPoint@@AEBVQString@@PEAVQWidget@@@Z", 15,
-                (void *)our_tt3, (void **)&orig_tt3);
-    install_one("?showText@QToolTip@@SAXAEBVQPoint@@AEBVQString@@PEAVQWidget@@AEBVQRect@@@Z", 19,
-                (void *)our_tt4, (void **)&orig_tt4);
+    install_one("?showText@QToolTip@@SAXAEBVQPoint@@AEBVQString@@PEAVQWidget@@@Z", (void *)our_tt3, (void **)&orig_tt3);
+    install_one("?showText@QToolTip@@SAXAEBVQPoint@@AEBVQString@@PEAVQWidget@@AEBVQRect@@@Z", (void *)our_tt4, (void **)&orig_tt4);
 }
 static void log_loaded_modules(void)
 {

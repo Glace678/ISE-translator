@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include "qt4sym.h"
+#include "adapter.h"
 #include "flog.h"
 
 extern void hook_init(void);
@@ -531,6 +532,7 @@ extern "C" void iseln_bootstrap(void)
     }
     mojibake_init();   /* Win32 MessageBox IAT hooks (no Qt dependency) */
     bool symbols_ok = false;
+    bool probe_done = false;
     /* Keep retrying for several minutes: the real Project Navigator window
        (MainWindowBase) can appear well after the early ClipHost shell, and a
        getmessage hook attached to the splash thread may go quiet once that
@@ -540,15 +542,27 @@ extern "C" void iseln_bootstrap(void)
         HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
         HMODULE base = GetModuleHandleW(L"libQt_Core.dll");
         if (gui && base) {
+            if (!probe_done) {
+                probe_done = true;
+                if (!adapter_probe_runtime()) {
+                    flog_err("bootstrap: incompatible ISE/Qt runtime (%s); skipping all Qt hooks",
+                             adapter_last_diagnostic());
+                    break;
+                }
+            }
             if (!symbols_ok) {
                 if (qt4_symbols_load()) {
                     symbols_ok = true;
-                    flog("symbols resolved");
+                    flog("symbols resolved (adapter=%s)",
+                         adapter_active() ? adapter_active()->name : "none");
                     install_purecall_handlers();
                     apphook_init();   /* before QApplication ctor runs */
                     popuphook_init(); /* before first QMenu popup */
                     tiphook_init();   /* before first tip loads */
                     uihook_init();    /* generic Qt text setters; also drives CIT pump */
+                } else {
+                    flog_err("bootstrap: required Qt symbols missing; disabling hooks cleanly");
+                    break;
                 }
             }
             if (symbols_ok) {

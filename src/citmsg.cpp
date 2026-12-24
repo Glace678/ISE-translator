@@ -35,6 +35,7 @@ typedef BOOL (WINAPI *PFN_EPM)(HANDLE, HMODULE*, DWORD, LPDWORD, DWORD);
 typedef BOOL (WINAPI *PFN_GMBNW)(HANDLE, HMODULE, LPWSTR, DWORD);
 #include <stdio.h>
 #include <stdlib.h>
+#include "adapter.h"
 #include "flog.h"
 
 extern "C" char cit_thunk;   /* asm thunk label (citmsg.S) */
@@ -494,18 +495,62 @@ static int __cdecl our_GetValue(void *this_, void **ppv)
     return r;
 }
 
+/* Walk a module's PE Import Address Table (OriginalFirstThunk + FirstThunk)
+   and patch the first named import containing `import_substr`. */
+static int cit_patch_iat_by_import_name(HMODULE mod, const char *import_substr,
+                                        void *replacement, void **orig_out)
+{
+    if (!mod || !import_substr || !*import_substr || !replacement || !orig_out)
+        return 0;
+    unsigned char *base = (unsigned char *)mod;
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return 0;
+    IMAGE_DATA_DIRECTORY *impdir =
+        &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!impdir->VirtualAddress || !impdir->Size) return 0;
+
+    IMAGE_IMPORT_DESCRIPTOR *imp =
+        (IMAGE_IMPORT_DESCRIPTOR *)(base + impdir->VirtualAddress);
+    for (; imp->Name; ++imp) {
+        if (!imp->OriginalFirstThunk || !imp->FirstThunk) continue;
+        IMAGE_THUNK_DATA *orig_t =
+            (IMAGE_THUNK_DATA *)(base + imp->OriginalFirstThunk);
+        IMAGE_THUNK_DATA *iat_t =
+            (IMAGE_THUNK_DATA *)(base + imp->FirstThunk);
+        for (; orig_t->u1.AddressOfData; ++orig_t, ++iat_t) {
+            if (IMAGE_SNAP_BY_ORDINAL(orig_t->u1.Ordinal)) continue;
+            IMAGE_IMPORT_BY_NAME *ibn =
+                (IMAGE_IMPORT_BY_NAME *)(base + orig_t->u1.AddressOfData);
+            if (!strstr((const char *)ibn->Name, import_substr)) continue;
+            DWORD oldp = 0;
+            if (VirtualProtect(&iat_t->u1.Function, sizeof(void *),
+                               PAGE_READWRITE, &oldp)) {
+                *orig_out = (void *)(ULONG_PTR)iat_t->u1.Function;
+                iat_t->u1.Function = (ULONG_PTR)replacement;
+                VirtualProtect(&iat_t->u1.Function, sizeof(void *), oldp, &oldp);
+                return 1;
+            }
+            return 0;
+        }
+    }
+    return 0;
+}
+
 extern "C" void cit_hook_getvalue(void)
 {
-    HMODULE hStub = GetModuleHandleW(L"libGuiI_Stub.dll");
+    const IseVersionAdapter *a = adapter_active();
+    const wchar_t *stub_dll = (a && a->gui_stub_dll) ? a->gui_stub_dll : L"libGuiI_Stub.dll";
+    HMODULE hStub = GetModuleHandleW(stub_dll);
     if (!hStub) return;
-    unsigned char *base = (unsigned char *)hStub;
-    void **slot = (void **)(base + 0x432d8);
-    g_orig_GetValue = (fn_GetValue)*slot;
-    DWORD oldp;
-    if (VirtualProtect(slot, 8, PAGE_READWRITE, &oldp)) {
-        *slot = (void *)our_GetValue;
-        VirtualProtect(slot, 8, oldp, &oldp);
-        flog("CITHKV GetValue hooked orig=%p", g_orig_GetValue);
+    void *orig = NULL;
+    if (cit_patch_iat_by_import_name(hStub, "GetValue@",
+                                     (void *)our_GetValue, &orig)) {
+        g_orig_GetValue = (fn_GetValue)orig;
+        flog("CITHKV GetValue IAT hooked orig=%p", g_orig_GetValue);
+    } else {
+        flog("CITHKV GetValue IAT entry not found in %ls (skipped)", stub_dll);
     }
 }
 
@@ -563,9 +608,7 @@ static fn_msgboxA g_orig_msgboxA = NULL;
 static fn_msgboxA g_orig_slot3 = NULL;
 static fn_msgboxA g_orig_slot4 = NULL;
 static bool g_msgbox_patched = false;
-#define GFQ_MSGBOX_VT_RVA 0x52d28
 #define GFQ_MSGBOX_SLOT 2
-#define GFQ_MSGBOX_FN_RVA 0x39640
 
 static int __cdecl our_msgboxA(void *this_, const void *title, const void *text,
                                 int a, int b, int c, int d, int e, int f, int g)
@@ -592,26 +635,116 @@ static int __cdecl our_slot4(void *this_, const void *title, const void *text,
     return g_orig_slot4(this_, title, text, a, b, c, d, e, f, g);
 }
 
+/* Check whether `addr` falls inside an executable section of `mod`. */
+static int cit_addr_in_exec_section(HMODULE mod, const void *addr)
+{
+    if (!mod || !addr) return 0;
+    const unsigned char *base = (const unsigned char *)mod;
+    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return 0;
+    const IMAGE_SECTION_HEADER *sec = IMAGE_FIRST_SECTION(nt);
+    const unsigned char *p = (const unsigned char *)addr;
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        const unsigned char *s0 = base + sec->VirtualAddress;
+        const unsigned char *s1 = s0 + sec->Misc.VirtualSize;
+        if (p >= s0 && p < s1) return 1;
+    }
+    return 0;
+}
+
+/* Dynamically resolve an export in `mod` whose mangled name contains both
+   `sub1` and `sub2` (if non-NULL). */
+static void *cit_find_export_matching(HMODULE mod, const char *sub1, const char *sub2)
+{
+    if (!mod || !sub1) return NULL;
+    unsigned char *base = (unsigned char *)mod;
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return NULL;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return NULL;
+    IMAGE_DATA_DIRECTORY *expdir =
+        &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    if (!expdir->VirtualAddress || !expdir->Size) return NULL;
+    IMAGE_EXPORT_DIRECTORY *exp =
+        (IMAGE_EXPORT_DIRECTORY *)(base + expdir->VirtualAddress);
+    DWORD *names = (DWORD *)(base + exp->AddressOfNames);
+    for (DWORD i = 0; i < exp->NumberOfNames; ++i) {
+        const char *name = (const char *)(base + names[i]);
+        if (!strstr(name, sub1)) continue;
+        if (sub2 && !strstr(name, sub2)) continue;
+        return (void *)GetProcAddress(mod, name);
+    }
+    return NULL;
+}
+
 extern "C" void cit_patch_msgbox_vtable(void)
 {
     if (g_msgbox_patched) return;
-    HMODULE hGfq = GetModuleHandleW(L"libGui_Gfq.dll");
+    const IseVersionAdapter *a = adapter_active();
+    const wchar_t *gfq_dll = (a && a->gfq_dll) ? a->gfq_dll : L"libGui_Gfq.dll";
+    HMODULE hGfq = GetModuleHandleW(gfq_dll);
     if (!hGfq) return;
-    unsigned char *base = (unsigned char *)hGfq;
-    void **vt = (void **)(base + GFQ_MSGBOX_VT_RVA);
-    void *expect = (void *)(base + GFQ_MSGBOX_FN_RVA);
-    MEMORY_BASIC_INFORMATION mbi;
-    if (!VirtualQuery(&vt[GFQ_MSGBOX_SLOT], &mbi, sizeof(mbi))) return;
+
+    /* Dynamically resolve Gfq_CMessageDlg::MessageBox and optional exported vtable. */
+    void *expect = cit_find_export_matching(hGfq, "Gfq_CMessageDlg", "MessageBox");
+    if (!expect || !cit_addr_in_exec_section(hGfq, expect)) {
+        flog("MSGBOXVT-IMPL dynamic export for Gfq_CMessageDlg::MessageBox not found (skipped)");
+        return;
+    }
+
+    void **vt = (void **)cit_find_export_matching(hGfq, "??_7Gfq_CMessageDlg@@", NULL);
+    if (vt) {
+        if (!cit_readable(&vt[GFQ_MSGBOX_SLOT], sizeof(void *)) ||
+            vt[GFQ_MSGBOX_SLOT] != expect) {
+            vt = NULL;
+        }
+    }
+
+    /* If vtable symbol is not exported, scan read-only data sections of
+       libGui_Gfq.dll for a verified vtable whose slot 2 matches `expect`. */
+    if (!vt) {
+        unsigned char *base = (unsigned char *)hGfq;
+        IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+        IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+        IMAGE_SECTION_HEADER *sec = IMAGE_FIRST_SECTION(nt);
+        for (WORD i = 0; i < nt->FileHeader.NumberOfSections && !vt; ++i, ++sec) {
+            if (sec->Characteristics & IMAGE_SCN_MEM_EXECUTE) continue;
+            if (!(sec->Characteristics & IMAGE_SCN_MEM_READ)) continue;
+            size_t sz = sec->Misc.VirtualSize;
+            if (sz < 4 * sizeof(void *)) continue;
+            void **p = (void **)(base + sec->VirtualAddress);
+            size_t nptrs = sz / sizeof(void *);
+            for (size_t k = GFQ_MSGBOX_SLOT; k + 2 < nptrs; ++k) {
+                if (p[k] != expect) continue;
+                void **cand = &p[k - GFQ_MSGBOX_SLOT];
+                if (cit_addr_in_exec_section(hGfq, cand[0]) &&
+                    cit_addr_in_exec_section(hGfq, cand[1]) &&
+                    cit_addr_in_exec_section(hGfq, cand[2])) {
+                    vt = cand;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!vt) {
+        flog("MSGBOXVT-IMPL dynamic vtable verification failed for %p (skipped)", expect);
+        return;
+    }
+
     void *cur = vt[GFQ_MSGBOX_SLOT];
-    flog("MSGBOXVT-IMPL verify slot2 cur=%p expect=%p", cur, expect);
-    if (cur != expect) return;
+    flog("MSGBOXVT-IMPL verified vt=%p slot%d cur=%p", vt, GFQ_MSGBOX_SLOT, cur);
     g_orig_msgboxA = (fn_msgboxA)cur;
-    DWORD oldp;
-    if (VirtualProtect(&vt[GFQ_MSGBOX_SLOT], 8, PAGE_READWRITE, &oldp)) {
+    DWORD oldp = 0;
+    if (VirtualProtect(&vt[GFQ_MSGBOX_SLOT], sizeof(void *), PAGE_READWRITE, &oldp)) {
         vt[GFQ_MSGBOX_SLOT] = (void *)&our_msgboxA;
-        VirtualProtect(&vt[GFQ_MSGBOX_SLOT], 8, oldp, &oldp);
+        VirtualProtect(&vt[GFQ_MSGBOX_SLOT], sizeof(void *), oldp, &oldp);
         g_msgbox_patched = true;
-        flog("MSGBOXPATCH-IMPL vt=%p idx=%d orig=%p thunk=%p", vt, GFQ_MSGBOX_SLOT, cur, (void *)&our_msgboxA);
+        flog("MSGBOXPATCH-IMPL vt=%p idx=%d orig=%p thunk=%p",
+             vt, GFQ_MSGBOX_SLOT, cur, (void *)&our_msgboxA);
     }
 }
 
@@ -665,16 +798,17 @@ extern "C" void cit_patch_gfq_setters(void)
 
 extern "C" void cit_hook_getinstance(void)
 {
-    HMODULE hCore = GetModuleHandleW(L"libCitI_CoreStub.dll");
+    const IseVersionAdapter *a = adapter_active();
+    const wchar_t *core_stub = (a && a->cit_core_stub_dll) ? a->cit_core_stub_dll : L"libCitI_CoreStub.dll";
+    HMODULE hCore = GetModuleHandleW(core_stub);
     if (!hCore) return;
-    unsigned char *base = (unsigned char *)hCore;
-    void **slot = (void **)(base + 0xa1b0);
-    g_orig_GetInstance = (fn_GetInstance)*slot;
-    DWORD oldp;
-    if (VirtualProtect(slot, 8, PAGE_READWRITE, &oldp)) {
-        *slot = (void *)our_GetInstance;
-        VirtualProtect(slot, 8, oldp, &oldp);
-        flog("CITHKGI GetInstance hooked orig=%p", g_orig_GetInstance);
+    void *orig = NULL;
+    if (cit_patch_iat_by_import_name(hCore, "GetInstance@InstanceTable",
+                                     (void *)our_GetInstance, &orig)) {
+        g_orig_GetInstance = (fn_GetInstance)orig;
+        flog("CITHKGI GetInstance IAT hooked orig=%p", g_orig_GetInstance);
+    } else {
+        flog("CITHKGI GetInstance IAT entry not found in %ls (skipped)", core_stub);
     }
 }
 
@@ -1241,14 +1375,11 @@ extern "C" void cit_poll_active(void)
             }
         }
         flog("CITFORCE gfq=%p", (void *)h2);
-        /* CITFORCE2: force-map suspect shell/project-manager modules early */
+        /* CITFORCE2: force-map per-adapter shell/project-manager plugin modules */
         {
-            static const wchar_t *suspects[] = {
-                L"libPn_ProjectMgr4Plugin.dll", L"libTtC_FullPlugin.dll",
-                L"libInst_XilinxNotifyPlugin.dll", L"libGDev_Qt.dll",
-                L"libPn_LangTempl4Plugin.dll", NULL
-            };
-            for (int s = 0; suspects[s]; s++) {
+            const IseVersionAdapter *a = adapter_active();
+            const wchar_t * const *suspects = (a && a->cit_plugin_dlls) ? a->cit_plugin_dlls : NULL;
+            for (int s = 0; suspects && suspects[s]; s++) {
                 HMODULE hx = GetModuleHandleW(suspects[s]);
                 if (!hx && h) {
                     wchar_t p[1024];

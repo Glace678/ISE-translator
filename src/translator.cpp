@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "adapter.h"
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -685,8 +686,28 @@ const char *dict_lookup(const char *s)
     return dict_lookup_norm(s, li);
 }
 
-/* QTranslator::translate real implementation RVA (vtable slot check). */
-#define TRANSLATE_RVA 0x10D8E0
+/* Resolve QTranslator::translate dynamically by exported mangled name from
+   libQt_Core.dll (per active ABI adapter). Never rely on a hardcoded RVA. */
+static void *resolve_qtranslator_translate(HMODULE core)
+{
+    if (!core) return NULL;
+    const IseVersionAdapter *a = adapter_active();
+    void *fn = NULL;
+    if (a && a->sym_qtranslator_translate_3)
+        fn = (void *)GetProcAddress(core, a->sym_qtranslator_translate_3);
+    if (!fn && a && a->sym_qtranslator_translate_4)
+        fn = (void *)GetProcAddress(core, a->sym_qtranslator_translate_4);
+    if (!fn) {
+#if defined(_WIN64)
+        fn = (void *)GetProcAddress(core, "?translate@QTranslator@@UEBA?AVQString@@PEBD00@Z");
+        if (!fn) fn = (void *)GetProcAddress(core, "?translate@QTranslator@@UEBA?AVQString@@PEBD00H@Z");
+#else
+        fn = (void *)GetProcAddress(core, "?translate@QTranslator@@UBE?AVQString@@PBD00@Z");
+        if (!fn) fn = (void *)GetProcAddress(core, "?translate@QTranslator@@UBE?AVQString@@PBD00H@Z");
+#endif
+    }
+    return fn;
+}
 
 /* Virtual ABI for a const member returning QString:
    RCX=this, RDX=retbuf, R8=context, R9=source,
@@ -737,21 +758,37 @@ void translator_ensure(void)
     g_qt.fromUtf8(&nullq, NULL, -1);
     g_null_d = nullq.d;
 
-    void *mem = qt_alloc(128);
+    size_t tr_sz = adapter_sizeof_qtranslator();
+    if (tr_sz == 0) {
+        flog_err("translator: unvalidated QTranslator size (no active adapter); aborting");
+        return;
+    }
+
+    HMODULE core = GetModuleHandleW(L"libQt_Core.dll");
+    void *want = resolve_qtranslator_translate(core);
+    if (!want) {
+        flog_err("translator: QTranslator::translate export NOT found; ABORTED (English fallback)");
+        return;
+    }
+
+    void *mem = qt_alloc(tr_sz);
+    if (!mem) {
+        flog_err("translator: qt_alloc(%zu) failed", tr_sz);
+        return;
+    }
+    memset(mem, 0, tr_sz);
     g_qt.ctor_QTranslator(mem, NULL);
     g_translator = mem;
 
     void **vt = *(void ***)mem;
-    HMODULE core = GetModuleHandleW(L"libQt_Core.dll");
-    void *want = (void *)((char *)core + TRANSLATE_RVA);
-    int slot = 11, found = -1;
+    int slot = -1, found = -1;
     for (int i = 0; i < 32; ++i)
         if (vt[i] == want) { found = i; slot = i; break; }
-    flog("translate slot=%d (match=%d)", slot, found);
+    flog("translate slot=%d (match=%d target=%p)", slot, found, want);
 
     if (found < 0) {
-        /* RVA drift: do NOT blindly patch a wrong virtual. Abort and leave the
-           original vtable intact; Qt falls back to source strings (English). */
+        /* Vtable mismatch: do NOT blindly patch a wrong virtual. Abort and leave
+           the original vtable intact; Qt falls back to source strings (English). */
         flog_err("translate slot NOT found, translator patch ABORTED (English fallback)");
         return;
     }
