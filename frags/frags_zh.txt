@@ -1,0 +1,934 @@
+# Xilinx ISE 14.7 HTML fragments (zh)
+No Errors Found=未发现错误
+No Warnings Found=未发现警告
+<B>Project File:</B>=<B>工程文件：</B>
+<B>Module Name:</B>=<B>模块名称：</B>
+<B>Target Device:</B>=<B>目标器件：</B>
+<B>Product Version:</B>=<B>产品版本：</B>
+<b>Parser Errors:</b>=<b>解析器错误：</b>
+<B>Implementation State:</B>=<B>实现状态：</B>
+<B>Design Goal:</B>=<B>设计目标：</B>
+<B>Design Strategy:</B>=<B>设计策略：</B>
+<B>Environment:</B>=<B>环境：</B>
+<B>Routing Results:</B>=<B>布线结果：</B>
+<B>Timing Constraints:</B>=<B>时序约束：</B>
+<B>Final Timing Score:</B>=<B>最终时序得分：</B>
+<B>Errors:</B>=<B>错误：</B>
+<B>Warnings:</B>=<B>警告：</B>
+<B>Errors</B>=<B>错误</B>
+<B>Warnings</B>=<B>警告</B>
+<B>Infos</B>=<B>信息</B>
+<B>Report Name</B>=<B>报告名称</B>
+<B>Status</B>=<B>状态</B>
+<B>Generated</B>=<B>生成时间</B>
+<B>Report</B>=<B>报告</B>
+<B>Flip Flops Used</B>=<B>已用触发器</B>
+<B>LUTs Used</B>=<B>已用 LUT</B>
+<B>BRAMS Used</B>=<B>已用 BRAM</B>
+<b>Date Generated:</b>=<b>生成日期：</b>
+<B> Environment Settings </B>=<B> 环境设置 </B>
+Post-PAR Static Timing Report=布局布线后静态时序报告
+Place and Route Report=布局布线报告
+Synthesis Report=综合报告
+Translation Report=转换报告
+Map Report=Map 报告
+Power Report=功耗报告
+Bitgen Report=Bitgen 报告
+ISIM Simulator Log=ISIM 仿真器日志
+Project Status (=工程状态 (
+No Errors=无错误
+No Warnings=无警告
+>Current<=>当前<
+>New<=>新建<
+Detailed Reports=详细报告
+Secondary Reports=辅助报告
+Open Report In New Tab=在新标签页打开报告
+Project Status=工程状态
+<B>Device Utilization Summary</B>=<B>器件利用率摘要</B>
+<B>Logic Utilization</B>=<B>逻辑利用率</B>
+<B>Used</B>=<B>已用</B>
+<B>Available</B>=<B>可用</B>
+<B>Utilization</B>=<B>利用率</B>
+<B>Note(s)</B>=<B>备注</B>
+Total Number of 4 input LUTs=4 输入 LUT 的总数量
+Number of Slice Flip Flops=Slice 触发器的数量
+Number of occupied Slices=已占用 Slice 的数量
+Number of Slices containing only related logic=仅含相关逻辑的 Slice 数量
+Number of Slices containing unrelated logic=含无关逻辑的 Slice 数量
+Number of 4 input LUTs=4 输入 LUT 的数量
+Number of BUFGMUXs=BUFGMUX 的数量
+Number of bonded =已绑定数量：
+Average Fanout of Non-Clock Nets=非时钟网络的平均扇出
+<TD>Mapped</TD>=<TD>已映射</TD>
+<TD>Out of Date</TD>=<TD>已过期</TD>
+<TD>Synthesized</TD>=<TD>已综合</TD>
+<TD>Translated</TD>=<TD>已转换</TD>
+<TD>Placed</TD>=<TD>已布局</TD>
+<TD>Routed</TD>=<TD>已布线</TD>
+<TD>Up To Date</TD>=<TD>最新</TD>
+<TD>Queued</TD>=<TD>已排队</TD>
+<TD>Running</TD>=<TD>运行中</TD>
+<TD>Aborted</TD>=<TD>已中止</TD>
+Xilinx Default (unlocked)=Xilinx 默认（已解锁）
+System Settings=系统设置
+Balanced=均衡
+Bitgen=Bitgen
+<h3 align=center><b>Welcome to the ISE® Design Suite</b></h3>	<h3 align=center><b>欢迎使用 ISE® 设计套件</b></h3>
+<a href="HELP_TUTORIALS">Tutorials on the Web</a><br>	<a href="HELP_TUTORIALS">网络教程</a><br>
+<a href="HELP_DESIGN_RESOURCES">Design Resources</a><br>	<a href="HELP_DESIGN_RESOURCES">设计资源</a><br>
+<a href="HELP_APP_NOTES">Application Notes</a>	<a href="HELP_APP_NOTES">应用笔记</a>
+<B>Performance Summary</B>=<B>性能摘要</B>
+<B>Pinout Data:</B>=<B>引脚分配数据：</B>
+<B>Clock Data:</B>=<B>时钟数据：</B>
+Performance Summary=性能摘要
+Pinout Data:=引脚分配数据：
+Pinout Report=引脚分配报告
+Clock Data:=时钟数据：
+Clock Report=时钟报告
+Programming File Generated=已生成编程文件
+All Signals Completely Routed=所有信号均已完全布线
+(Timing Report)=（时序报告）
+WebTalk Report=WebTalk 报告
+WebTalk Log File=WebTalk 日志文件
+
+; ISE Help TOC titles - multiword only (longest first)
+Using RTL Coding and Synthesis Techniques to Reduce Area Utilization and Power Consumption	使用 RTL 编码和综合技术降低面积利用率和功耗
+Creating an Analyze Against User Specified Paths by Defining Clock and I/O Timing report	通过定义时钟和 I/O 时序创建针对用户指定路径的分析报告
+Creating an Analyze Against User Specified Paths by Defining Endpoints Report	通过定义端点创建针对用户指定路径的分析报告
+Floorplanning and Assigning Placement Constraints with the PlanAhead Tool	使用 PlanAhead 工具进行布局规划并分配布局约束
+XST User Guide for Virtex-4, Virtex-5, Spartan-3, and Newer CPLD Devices	Virtex-4、Virtex-5、Spartan-3 及更新 CPLD 器件的 XST 用户指南
+Creating an Analyze Against Auto Generated Timing Constraints Report	创建针对自动生成时序约束的分析报告
+Viewing a Technology Schematic - Synplify or Synplify Pro Software	查看技术原理图 - Synplify 或 Synplify Pro 软件
+Creating Boundary-Scan Files without Cable and Board Connection	在无电缆和电路板连接的情况下创建边界扫描文件
+Specifying Registers to be Placed in Input/Output Blocks (IOBs)	指定要放入输入/输出块 (IOB) 的寄存器
+Introduction to Indirect Programming - SPI or BPI Flash Memory	间接编程简介 - SPI 或 BPI Flash 存储器
+Creating Boundary-Scan Files with Cable and Board Connection	通过电缆和电路板连接创建边界扫描文件
+Viewing an RTL Schematic - Synplify or Synplify Pro Software	查看 RTL 原理图 - Synplify 或 Synplify Pro 软件
+XST User Guide for Virtex-6, Spartan-6, and 7 Series Devices	Virtex-6、Spartan-6 和 7 系列器件的 XST 用户指南
+Displaying Attributes for a Symbol Instance in a Schematic	显示原理图中符号实例的属性
+Specifying a Feedback Path Delay for DCM/PLL/MMCM Analysis	为 DCM/PLL/MMCM 分析指定反馈路径延迟
+Writing Operations to Boundary-Scan Files (SVF/STAPL/XSVF)	将操作写入边界扫描文件 (SVF/STAPL/XSVF)
+Exchanging Power Information With Xilinx Power Estimator	与 Xilinx 功耗估算器交换功耗信息
+Exploring Implementation Results with the PlanAhead Tool	使用 PlanAhead 工具探索实现结果
+Using Synthesis Techniques to Improve Timing Performance	使用综合技术改进时序性能
+Importing Power Information from Xilinx Power Estimator	从 Xilinx 功耗估算器导入功耗信息
+Running the Generate Programming File Process for CPLDs	运行 CPLD 的生成编程文件进程
+Running the Generate Programming File Process for FPGAs	运行 FPGA 的生成编程文件进程
+What if the Design Exceeds the Power or Thermal Budget?	如果设计超出功耗或热预算怎么办？
+Creating a Constraint Audit File from the Command Line	从命令行创建约束审计文件
+Creating a Constraint Audit File in Constraints Editor	在约束编辑器中创建约束审计文件
+Programming an SPI or BPI Flash Memory through an FPGA	通过 FPGA 编程 SPI 或 BPI Flash 存储器
+Adding a Bus Tap with Automatic Wiring and Net Naming	通过自动布线和网络命名添加总线分接点
+Exporting Power Information to Xilinx Power Estimator	导出功耗信息到 Xilinx 功耗估算器
+Opening a Design from Constraints Editor (Standalone)	从约束编辑器打开设计（独立模式）
+Setting Background Display Preferences in a Schematic	设置原理图中的背景显示首选项
+Setting Command Line Options Using Process Properties	使用进程属性设置命令行选项
+Using Synplify or Synplify Pro Software for Synthesis	使用 Synplify 或 Synplify Pro 软件进行综合
+Checking for Obsolete Symbol Instances Automatically	自动检查过时的符号实例
+Adding Generated IP to a Design in a Schematic Flow	在原理图流程中向设计添加生成的 IP
+Obtaining a Full System Hardware Evaluation License	获取完整系统硬件评估许可证
+Zynq-7000 All Programmable SoC Operations in iMPACT	iMPACT 中的 Zynq-7000 全可编程 SoC 操作
+Adding Generated IP to a Project Navigator Project	向 Project Navigator 工程添加生成的 IP
+Generating and Executing SVF, XSVF, or STAPL Files	生成并执行 SVF、XSVF 或 STAPL 文件
+Setting Background Display Preferences in a Symbol	设置符号中的背景显示首选项
+Analyzing Power Consumption Using XPower Analyzer	使用 XPower Analyzer 分析功耗
+Naming Symbol Instances Using Auto-Increment Mode	使用自增模式命名符号实例
+Opening Constraints Editor from Project Navigator	从 Project Navigator 打开约束编辑器
+Grouping Constraints by DCM/PLL/MMCM Output Pins	按 DCM/PLL/MMCM 输出引脚对约束分组
+Opening Constraints Editor from the Command Line	从命令行打开约束编辑器
+Popping to a Symbol Instance's Calling Schematic	弹出到符号实例的调用原理图
+Finding Design Areas Where Power Can be Reduced	查找可降低功耗的设计区域
+Configuring Devices Using Boundary Scan (JTAG)	使用边界扫描 (JTAG) 配置器件
+Displaying Attributes for a Net in a Schematic	显示原理图中网络的属性
+Reducing Runtime and Preserving Design Results	降低运行时间并保留设计结果
+Changing the Orientation of a Symbol Instance	更改符号实例的方向
+Creating a Timing Constraints Analysis Report	创建时序约束分析报告
+Preferences Dialog Box - Timing Analyzer Page	首选项对话框 - 时序分析器页
+Starting the CORE Generator within Xilinx ISE	在 Xilinx ISE 中启动 CORE Generator
+Working with Microprocessor and Peripheral IP	使用微处理器和外设 IP
+iMPACT Flows Panel and iMPACT Processes Panel	iMPACT 流程面板和 iMPACT 进程面板
+Analyzing Post-Place and Route Static Timing	分析布局布线后静态时序
+Changing Values for Multiple Design Elements	更改多个设计元件的值
+Changing the Text Font Size of an I/O Marker	更改 I/O 标记的文本字体大小
+Copying and Pasting Nets Using Paste Special	使用选择性粘贴复制并粘贴网络
+Cross Probing from the Design Summary Report	从设计摘要报告交叉探测
+Displaying a Timing Report for Cross Probing	显示用于交叉探测的时序报告
+Multiple Bitstream Configuration (MultiBoot)	多比特流配置 (MultiBoot)
+Returning to the Previous View and Next View	返回上一视图和下一视图
+Accessing iMPACT from a Command-Line Prompt	从命令行提示符访问 iMPACT
+Adding Block Contents and Surrounding Logic	添加块内容和周围逻辑
+Adding a Copy of a Source File to a Project	向工程添加源文件副本
+Alphabetical Listing of Batch Mode Commands	批处理模式命令的字母顺序列表
+Changing the Default Output Capacitive Load	更改默认输出容性负载
+ChipScope Pro Software and Cores User Guide	ChipScope Pro 软件和内核用户指南
+Copying and Pasting from the Console Window	从控制台窗口复制并粘贴
+Creating BPI PROM Files -- Paralleled PROMs	创建 BPI PROM 文件 -- 并行 PROM
+Creating a PROM File for a Spartan-3AN FPGA	为 Spartan-3AN FPGA 创建 PROM 文件
+Defining Locations for Messages and Reports	定义消息和报告的位置
+Implementation Strategies using FPGA Editor	使用 FPGA Editor 的实现策略
+Memory Use and Runtime Strategies for FPGAs	FPGA 的内存使用和运行时策略
+Performing CORE Generator Operations in ISE	在 ISE 中执行 CORE Generator 操作
+Setting Printing Preferences for Schematics	设置原理图的打印首选项
+Understanding XPower Analyzer Power Reports	了解 XPower Analyzer 功耗报告
+Using Message Filters from the Command Line	从命令行使用消息过滤器
+Xilinx Trademarks and Copyright Information	Xilinx 商标和版权信息
+Categorical Listing of Batch Mode Commands	批处理模式命令的分类列表
+Changing an Attribute Value in a Schematic	更改原理图中的属性值
+Configuring or Programming a Target Device	配置或编程目标器件
+Grouping Constraints by Combinatorial Pins	按组合逻辑引脚对约束分组
+Grouping Constraints by Instance/Hierarchy	按实例/层次对约束分组
+Popping to an Instance's Calling Schematic	弹出到实例的调用原理图
+RTL and Technology Viewers Explorer Wizard	RTL 和技术查看器资源管理向导
+Technology Viewer - Timing View Schematics	技术查看器 - 时序视图原理图
+Changing the Orientation of an I/O Marker	更改 I/O 标记的方向
+Connecting a Partial Bus to an I/O Marker	将部分总线连接到 I/O 标记
+Creating BPI PROM Files -- MultiBoot FPGA	创建 BPI PROM 文件 -- MultiBoot FPGA
+Creating SPI PROM Files -- MultiBoot FPGA	创建 SPI PROM 文件 -- MultiBoot FPGA
+Creating a Constraints Interaction Report	创建约束交互报告
+Defining Coefficient Values in a COE File	在 COE 文件中定义系数值
+Experimenting with Implementation Options	尝试实现选项
+Getting Information about a Xilinx Symbol	获取有关 Xilinx 符号的信息
+Migrating Projects from Previous Releases	从早期版本迁移工程
+Opening and Navigating the Design Summary	打开并浏览设计摘要
+Performing the Power Consumption Analysis	执行功耗分析
+Running the Place and Route (PAR) Process	运行布局布线 (PAR) 进程
+Setting Color Preferences for New Objects	为新建对象设置颜色首选项
+Understanding the Front-End Design Parser	了解前端设计解析器
+Adding I/O Markers to an Empty Schematic	向空原理图添加 I/O 标记
+Creating an Area Group from a Time Group	从时间组创建区域组
+Defining Memory Contents for RAM and ROM	为 RAM 和 ROM 定义存储器内容
+Does the Design Meet the Thermal Budget?	设计是否满足热预算？
+Generating an HDL Template from a Symbol	从符号生成 HDL 模板
+I/O Pin Planning with the PlanAhead Tool	使用 PlanAhead 工具进行 I/O 引脚规划
+Intellectual Property and Cores Overview	知识产权和内核概述
+Node Activity Rate - Order of Precedence	节点活动率 - 优先级顺序
+Power Reduction Strategies for Synthesis	用于综合的功耗降低策略
+Preparing a Schematic for Verilog Output	为 Verilog 输出准备原理图
+Specifying MaxDelay and MaxSkew for Nets	为网络指定 MaxDelay 和 MaxSkew
+Technology Viewer - Timing View Overview	技术查看器 - 时序视图概述
+Understanding the Power Analysis Reports	了解功耗分析报告
+Changing an Attribute Value in a Symbol	更改符号中的属性值
+ChipScope Pro Tool Debugging Strategies	ChipScope Pro 工具调试策略
+Creating BPI PROM Files -- Single FPGAs	创建 BPI PROM 文件 -- 单 FPGA
+Design Performance Techniques for FPGAs	FPGA 的设计性能技术
+Disconnecting Branches from I/O Markers	断开分支与 I/O 标记的连接
+Enabling and Disabling Tip Dialog Boxes	启用和禁用提示对话框
+Groups for Input and Output Constraints	用于输入和输出约束的组
+Programming and Reading eFUSE Registers	编程和读取 eFUSE 寄存器
+Running the ChipScope Pro Core Inserter	运行 ChipScope Pro 核插入器
+Running the Translate Process for CPLDs	运行 CPLD 的转换进程
+Running the Translate Process for FPGAs	运行 FPGA 的转换进程
+Schematic and Symbol Editors Components	原理图和符号编辑器组件
+Showing Start and End Markers for a Net	显示网络的起始和结束标记
+Specifying Instances and Pins to Ignore	指定要忽略的实例和引脚
+Changing Design Element Activity Rates	更改设计元件活动率
+Changing the Polarity of an I/O Marker	更改 I/O 标记的极性
+Configuration and Programming Overview	配置和编程概述
+Creating SPI PROM Files - Single FPGAs	创建 SPI PROM 文件 - 单 FPGA
+Does the Design Meet the Power Budget?	设计是否满足功耗预算？
+Generating an SVF, XSVF, or STAPL File	生成 SVF、XSVF 或 STAPL 文件
+Getting the Latest IP and Tool Updates	获取最新的 IP 和工具更新
+Grouping Constraints by Through Points	按经过点对约束分组
+Schematic and Symbol Editors Interface	原理图和符号编辑器界面
+Schematic and Symbol Editors Workspace	原理图和符号编辑器工作区
+Showing or Hiding Messages and Reports	显示或隐藏消息和报告
+Specifying an Independent Clock Period	指定独立时钟周期
+Using Precision Software for Synthesis	使用 Precision 软件进行综合
+Viewing Constraints Interaction Report	查看约束交互报告
+Adding Files to System ACE CF Devices	向 System ACE CF 器件添加文件
+ChipScope Pro Tool Debugging Overview	ChipScope Pro 工具调试概述
+Clock Name - For Asynchronous Signals	时钟名称 - 用于异步信号
+Creating an Unconstrained Path Report	创建未约束路径报告
+Floorplanning with the PlanAhead Tool	使用 PlanAhead 工具进行布局规划
+Generating a Symbol from an EDIF File	从 EDIF 文件生成符号
+Naming Nets Using Auto-Increment Mode	使用自增模式命名网络
+Performing In-System Design Debugging	执行在系统设计调试
+Preparing a Schematic for VHDL Output	为 VHDL 输出准备原理图
+Reals, Times, Realtimes, and Integers	实数、时间、实数时间和整数
+Schematic and Symbol Editors Overview	原理图和符号编辑器概述
+Specifying a Global Clock to Pad Time	指定全局时钟到焊盘时间
+Synthesis and Simulation Design Guide	综合和仿真设计指南
+Using Synplify Software for Synthesis	使用 Synplify 软件进行综合
+Viewing Answer Records for an IP Core	查看 IP 核的答复记录
+Viewing Information about a Schematic	查看有关原理图的信息
+Viewing a Netlist File as a Schematic	将网表文件作为原理图查看
+Working with System Generator Modules	使用 System Generator 模块
+Adding Code Using Language Templates	使用语言模板添加代码
+Analyzing Clock Resource Utilization	分析时钟资源利用率
+Analyzing Synchronous Element Timing	分析同步元件时序
+BRAM Enable Rate (%) - For Block RAM	BRAM 使能率 (%) - 用于块 RAM
+Configuring and Programming a Device	配置和编程器件
+Creating Generic Parallel PROM Files	创建通用并行 PROM 文件
+Creating or Editing a Symbol Library	创建或编辑符号库
+Drawing Wires with Automatic Routing	用自动布线绘制导线
+Generating a Symbol from an NGC File	从 NGC 文件生成符号
+Generating a Target PROM or ACE File	生成目标 PROM 或 ACE 文件
+Grouping Downstream Elements by Nets	按网络对下游元素分组
+Importing a Custom Compile File List	导入自定义编译文件列表
+Initializing the Boundary-Scan Chain	初始化边界扫描链
+Introduction to Boundary-Scan (JTAG)	边界扫描 (JTAG) 简介
+Mixed-Language Design Considerations	混合语言设计注意事项
+RTL and Technology Viewers Interface	RTL 和技术查看器界面
+RTL and Technology Viewers Workspace	RTL 和技术查看器工作区
+Schematic to HDL Netlist Conventions	原理图到 HDL 网表约定
+Show Clock Path in Technology Viewer	在技术查看器中显示时钟路径
+Specifying Miscellaneous Constraints	指定杂项约束
+Specifying Slow/Fast Path Exceptions	指定慢速/快速路径例外
+Using the Constraints Editor Windows	使用约束编辑器窗口
+Viewing a Technology Schematic - XST	查看技术原理图 - XST
+Viewing a Timing Path as a Schematic	将时序路径作为原理图查看
+Zooming Using the Zoom Select Button	使用缩放选择按钮缩放
+BRAM Write Rate (%) - For Block RAM	BRAM 写入率 (%) - 用于块 RAM
+Closing the Constraints Editor View	关闭约束编辑器视图
+Connecting Signals to External Pins	将信号连接到外部引脚
+Contacting Xilinx Technical Support	联系 Xilinx 技术支持
+Generating a Template from a Symbol	从符号生成模板
+Generating an Advanced Power Report	生成高级功耗报告
+Getting Information about an Object	获取有关对象的信息
+Implementation Improvement Overview	实现改进概述
+Implementation Strategies for CPLDs	CPLD 的实现策略
+Managing CORE Generator IP Catalogs	管理 CORE Generator IP 目录
+PROM File Formatter Storage Targets	PROM 文件格式化器存储目标
+RTL and Technology Viewers Overview	RTL 和技术查看器概述
+Setting the Schematic Check Options	设置原理图检查选项
+Show Data Path in Technology Viewer	在技术查看器中显示数据路径
+Specifying a Global Pad to Pad Time	指定全局焊盘到焊盘时间
+Stop Writing to Boundary-Scan Files	停止写入边界扫描文件
+Tools for Use During Implementation	实现期间使用的工具
+Updating Tool and IP (XilinxNotify)	更新工具和 IP (XilinxNotify)
+Viewing an IP Core Product Web Page	查看 IP 核产品网页
+Views in the XPower Analyzer Window	XPower Analyzer 窗口中的视图
+Working with Architecture Wizard IP	使用架构向导 IP
+Working with CORE Generator Tool IP	使用 CORE Generator 工具 IP
+Working with Objects in a Schematic	在原理图中使用对象
+Working with Project Source Control	使用工程源代码控制
+Working with Source Control Systems	使用源代码控制系统
+Available Boundary-Scan Operations	可用边界扫描操作
+Creating Custom Language Templates	创建自定义语言模板
+Creating an Offsets Summary Report	创建偏移摘要报告
+Cross Probing from Timing Analyzer	从时序分析器交叉探测
+Development System Reference Guide	开发系统参考指南
+Enabling or Disabling Path Tracing	启用或禁用路径跟踪
+Generating System ACE MPM/SC Files	生成 System ACE MPM/SC 文件
+Generating and Viewing a Schematic	生成并查看原理图
+Grouping Constraints by Clock Edge	按时钟沿对约束分组
+Grouping Upstream Elements by Nets	按网络对上游元素分组
+Keyboard Shortcuts (Function Keys)	键盘快捷键（功能键）
+Managing the Configuration Project	管理配置工程
+RTL and Technology Viewers Toolbar	RTL 和技术查看器工具栏
+Reading the eFUSE Control Register	读取 eFUSE 控制寄存器
+Schematic Design Flow (Standalone)	原理图设计流程（独立模式）
+Schematic and Symbol Editors Files	原理图和符号编辑器文件
+Setting CORE Generator Preferences	设置 CORE Generator 首选项
+Setting the eFUSE Control Register	设置 eFUSE 控制寄存器
+Specifying a Relative Clock Period	指定相对时钟周期
+Tutorials and Video Demonstrations	教程和视频演示
+Updating Obsolete Symbol Instances	更新过时的符号实例
+Verifying Performance Requirements	验证性能要求
+Viewing a Block in a New Schematic	在新原理图中查看块
+Working with Verilog Include Files	使用 Verilog 包含文件
+XPower Analyzer Accuracy Checklist	XPower Analyzer 精度检查清单
+Accessing iMPACT for CPLD Designs	访问用于 CPLD 设计的 iMPACT
+Accessing iMPACT for FPGA Designs	访问用于 FPGA 设计的 iMPACT
+Adding Text Using Auto-Completion	使用自动补全添加文本
+Adding a Source File to a Project	向工程添加源文件
+Additional Simulation Information	其他仿真信息
+Boundary-Scan State Machine Debug	边界扫描状态机调试
+CORE Generator Project Properties	CORE Generator 工程属性
+Common Issues and Debug Solutions	常见问题和调试解决方案
+Converting End of Line Characters	转换行尾字符
+Creating an Output Register Group	创建输出寄存器组
+Cross Probing to HDL Source Files	交叉探测到 HDL 源文件
+Displaying Attributes in a Symbol	显示符号中的属性
+Displaying a Symbol Instance Name	显示符号实例名称
+Drawing Wires with Manual Routing	用手动布线绘制导线
+Editing a Symbol from a Schematic	从原理图编辑符号
+Implementation Overview for CPLDs	CPLD 的实现概述
+Implementation Overview for FPGAs	FPGA 的实现概述
+Initializing Memory and Registers	初始化存储器和寄存器
+Schematic and Symbol Editors Help	原理图和符号编辑器帮助
+Setting Display and Print Options	设置显示和打印选项
+Setting I/O External Terminations	设置 I/O 外部端接
+Setting the Analysis Effort Level	设置分析工作量级别
+Spartan-3A MultiBoot Descriptions	Spartan-3A MultiBoot 说明
+Spartan-3E MultiBoot Descriptions	Spartan-3E MultiBoot 说明
+Specifying Asynchronous Registers	指定异步寄存器
+Specifying Constraints on Outputs	指定输出上的约束
+Understanding the ISE Design Flow	了解 ISE 设计流程
+Using Design Goals and Strategies	使用设计目标和策略
+Using Symbols from Other Projects	使用其他工程中的符号
+Using the ISE Viewing Environment	使用 ISE 查看环境
+Viewing Attributes in a Schematic	查看原理图中的属性
+Working with Messages and Reports	使用消息和报告
+Working with Project Source Files	使用工程源文件
+Xilinx Power Estimator User Guide	Xilinx 功耗估算器用户指南
+Analyzing Implementation Results	分析实现结果
+Analyzing Post-Map Static Timing	分析 Map 后静态时序
+Configuring Messages and Reports	配置消息和报告
+Creating Xilinx Flash/PROM Files	创建 Xilinx Flash/PROM 文件
+Creating a Lower-Level Schematic	创建下层原理图
+Creating an Input Register Group	创建输入寄存器组
+Creating and Editing a Schematic	创建和编辑原理图
+Cross Probing from Other Windows	从其他窗口交叉探测
+Exploring Implementation Results	探索实现结果
+FPGA Editor Debugging Strategies	FPGA Editor 调试策略
+Hiding or Showing Block Contents	隐藏或显示块内容
+Implementation Analysis Overview	实现分析概述
+Importing Existing Customized IP	导入现有定制 IP
+Improving Implementation Results	改进实现结果
+Instantiating a Black Box Symbol	例化黑盒符号
+Moving Branch and Wire Endpoints	移动分支和导线端点
+Naming Multiple Symbol Instances	命名多个符号实例
+Opening the Boundary Scan Window	打开边界扫描窗口
+Recovering from a System Failure	从系统故障中恢复
+Setting Environmental Properties	设置环境属性
+Setting the Symbol Check Options	设置符号检查选项
+Showing All Block Inputs/Outputs	显示所有块输入/输出
+Spartan-6 MultiBoot Descriptions	Spartan-6 MultiBoot 说明
+Specifying Constraints on Inputs	指定输入上的约束
+Understanding OFFSET Constraints	了解 OFFSET 约束
+Understanding PERIOD Constraints	了解 PERIOD 约束
+Verilog Design Flow (Standalone)	Verilog 设计流程（独立模式）
+Wrapping Text to the Window Size	文本按窗口大小换行
+XPower Analyzer CPLD Design Flow	XPower Analyzer CPLD 设计流程
+XPower Analyzer FPGA Design Flow	XPower Analyzer FPGA 设计流程
+Analyzing Implementation Errors	分析实现错误
+Byte Peripheral Interface (BPI)	字节外设接口 (BPI)
+Changing Default Activity Rates	更改默认活动率
+Changing the Voltage ID Setting	更改电压 ID 设置
+Checking Schematics and Symbols	检查原理图和符号
+Core Customization GUI Overview	内核定制 GUI 概述
+Defining I/O Pin Configurations	定义 I/O 引脚配置
+Getting Information about a LUT	获取有关 LUT 的信息
+Highlighting an Instance or Net	高亮显示实例或网络
+Introduction to eFUSE Registers	eFUSE 寄存器简介
+Non-Volatile FPGA (Spartan-3AN)	非易失 FPGA (Spartan-3AN)
+Printing to a Custom Paper Size	打印到自定义纸张大小
+RTL and Technology Viewers Help	RTL 和技术查看器帮助
+SPI, BPI, and NAND PROM Support	SPI、BPI 和 NAND PROM 支持
+Setting Auto-Scroll Preferences	设置自动滚动首选项
+Specifying Operating Conditions	指定工作条件
+Viewing Timing Analysis Reports	查看时序分析报告
+Virtex-5 MultiBoot Descriptions	Virtex-5 MultiBoot 说明
+Virtex-6 MultiBoot Descriptions	Virtex-6 MultiBoot 说明
+Working with Buses and Bus Taps	使用总线和总线分接点
+Working with Language Templates	使用语言模板
+Zooming Using the Select Button	使用选择按钮缩放
+Adding IP Cores to Your Design	向您的设计添加 IP 核
+Adding a Bus Tap During Wiring	布线期间添加总线分接点
+Copying and Pasting a Net Name	复制并粘贴网络名称
+Creating a Custom Color Scheme	创建自定义配色方案
+Creating a Top-Level Schematic	创建顶层原理图
+Defining Placement Constraints	定义布局约束
+Entering and Updating a Design	输入和更新设计
+Generating System ACE CF Files	生成 System ACE CF 文件
+Loading an iMPACT Project File	加载 iMPACT 工程文件
+Merging Bits into a Single Bus	将多个位合并为单条总线
+Navigating with Go To Commands	用转到命令导航
+Pushing into a Symbol Instance	进入符号实例
+Running and Stopping Processes	运行和停止进程
+Searching for Text in a Report	在报告中搜索文本
+Searching the Design Hierarchy	搜索设计层次结构
+Selecting Block Pin Annotation	选择块引脚标注
+Setting a Custom Compile Order	设置自定义编译顺序
+Show Clock Path in FPGA Editor	在 FPGA Editor 中显示时钟路径
+Specifying a Global Setup Time	指定全局建立时间
+Timing Analyzer Help for CPLDs	CPLD 的时序分析器帮助
+Understanding the Project File	了解工程文件
+Viewing Objects in a Hierarchy	查看层次中的对象
+Viewing Reports in HTML Format	以 HTML 格式查看报告
+Viewing Reports in Text Format	以文本格式查看报告
+Viewing an RTL Schematic - XST	查看 RTL 原理图 - XST
+Adjusting the Cooling Airflow	调整冷却气流
+Analyzing Unconstrained Paths	分析未约束路径
+Assigning a Constant to a Bus	为总线分配常量
+Command Line Tools User Guide	命令行工具用户指南
+Creating Custom Color Schemes	创建自定义颜色方案
+Creating a Customized IP Core	创建定制 IP 核
+Creating an Output Time Group	创建输出时间组
+Creating and Managing Symbols	创建和管理符号
+Display Slack Equation Window	显示裕量 (Slack) 方程窗口
+Editing ASYNC_REG Constraints	编辑 ASYNC_REG 约束
+Keyboard Shortcuts (Ctrl Key)	键盘快捷键（Ctrl 键）
+Optimizing Design Constraints	优化设计约束
+Optimizing Timing Performance	优化时序性能
+Saving an iMPACT Project File	保存 iMPACT 工程文件
+Show Data Path in FPGA Editor	在 FPGA Editor 中显示数据路径
+Showing Formatting Characters	显示格式化字符
+Specifying Global Constraints	指定全局约束
+Timing Constraints Strategies	时序约束策略
+Using Core Customization GUIs	使用内核定制 GUI
+Using the Timing Objects List	使用时序对象列表
+VHDL Design Flow (Standalone)	VHDL 设计流程（独立模式）
+Viewing an IP Core Data Sheet	查看 IP 核数据手册
+Working with Netlist-Based IP	使用基于网表的 IP
+Working with Symbol Instances	使用符号实例
+Adding Attributes to Objects	向对象添加属性
+Adding Input or Output Cones	添加输入或输出逻辑锥
+Adding a Bus Pin to a Symbol	向符号添加总线引脚
+Analyzing Device Utilization	分析器件利用率
+CORE Generator Command Files	CORE Generator 命令文件
+CORE Generator Tool Commands	CORE Generator 工具命令
+Constraints Editor Interface	约束编辑器界面
+Converting Text to Lowercase	文本转换为小写
+Converting Text to Uppercase	文本转换为大写
+Creating a Copy of a Project	创建工程副本
+Creating an Input Time Group	创建输入时间组
+Creating an Output Pad Group	创建输出焊盘组
+Disabling Timing Constraints	禁用时序约束
+Generic Parallel PROM Screen	通用并行 PROM 界面
+Instantiating a Clock Buffer	例化时钟缓冲器
+Keyboard Shortcuts (Alt Key)	键盘快捷键（Alt 键）
+Rules for Xilinx Constraints	Xilinx 约束的规则
+Setting Default Enable Rates	设置默认使能率
+Setting Junction Temperature	设置结温
+Setting the Background Color	设置背景颜色
+Setting the Color of Objects	设置对象颜色
+Sharing Custom Color Schemes	共享自定义颜色方案
+Showing New Objects in Color	以彩色显示新建对象
+Specifying Multi-cycle Paths	指定多周期路径
+Specifying Timing Exceptions	指定时序例外
+Timing Analyzer Output Files	时序分析器输出文件
+Using Synplify for Synthesis	使用 Synplify 进行综合
+Viewing Messages and Reports	查看消息和报告
+Adding a Bubble to a Symbol	向符号添加气泡
+Aligning I/O Marker Origins	对齐 I/O 标记原点
+Analyzing Power Consumption	分析功耗
+Analyzing Timing Exceptions	分析时序例外
+Arranging Workspace Windows	排列工作区窗口
+Batch Command Definitions A	批处理命令定义 A
+Batch Command Definitions B	批处理命令定义 B
+Batch Command Definitions C	批处理命令定义 C
+Batch Command Definitions D	批处理命令定义 D
+Batch Command Definitions E	批处理命令定义 E
+Batch Command Definitions F	批处理命令定义 F
+Batch Command Definitions G	批处理命令定义 G
+Batch Command Definitions H	批处理命令定义 H
+Batch Command Definitions I	批处理命令定义 I
+Batch Command Definitions L	批处理命令定义 L
+Batch Command Definitions P	批处理命令定义 P
+Batch Command Definitions Q	批处理命令定义 Q
+Batch Command Definitions R	批处理命令定义 R
+Batch Command Definitions S	批处理命令定义 S
+Batch Command Definitions V	批处理命令定义 V
+CORE Generator Command Line	CORE Generator 命令行
+Command Line and Batch Mode	命令行和批处理模式
+Command Line vs. Batch Mode	命令行与批处理模式
+Constraints Editor Overview	约束编辑器概述
+Creating Clock to Pad Times	创建时钟到焊盘时间
+Creating Iterated Instances	创建迭代实例
+Creating a Timegroup Report	创建时间组报告
+Creating an Input Pad Group	创建输入焊盘组
+Default Activity Rates View	默认活动率视图
+Defining Timing Constraints	定义时序约束
+Editing a Clock to Pad Time	编辑时钟到焊盘时间
+Getting the Latest Software	获取最新软件
+Implementing the Top Module	实现顶层模块
+Manually Creating the Chain	手动创建链
+Output Load (pF) - For I/Os	输出负载 (pF) - 用于 I/O
+Programming eFUSE Registers	编程 eFUSE 寄存器
+Remote Device Configuration	远程器件配置
+Setting Ambient Temperature	设置环境温度
+Specifying the Output Files	指定输出文件
+Starting the CORE Generator	启动 CORE Generator
+The Clock Period Constraint	时钟周期约束
+Timing Analyzer Input Files	时序分析器输入文件
+Understanding Power Reports	了解功耗报告
+Updating the Power Analysis	更新功耗分析
+Using SmartGuide Technology	使用 SmartGuide 技术
+Viewing Boundary-Scan Files	查看边界扫描文件
+Viewing Version Information	查看版本信息
+Working with State Machines	使用状态机
+Working with VHDL Libraries	使用 VHDL 库
+XPower Analyzer Terminology	XPower Analyzer 术语
+Zynq-7000 Devices in iMPACT	iMPACT 中的 Zynq-7000 器件
+CORE Generator Main Window	CORE Generator 主窗口
+Changing the Target Device	更改目标器件
+Closing the CORE Generator	关闭 CORE Generator
+Commenting a Block of Text	注释文本块
+Creating a Project Archive	创建工程归档
+Creating and Editing Files	创建和编辑文件
+Finding Instances and Nets	查找实例和网络
+Finding and Replacing Text	查找和替换文本
+Getting a Software License	获取软件许可证
+I/O Pin Planning with PACE	使用 PACE 进行 I/O 引脚规划
+ISE Design Suite Tutorials	ISE 设计套件教程
+Project Navigator Overview	Project Navigator 概述
+Reducing Power Consumption	降低功耗
+Resetting All Path Filters	复位所有路径过滤器
+Setting Process Properties	设置进程属性
+Showing the Next Drive Pin	显示下一个驱动引脚
+Specifying Paths to Ignore	指定要忽略的路径
+Viewing Clocks in a Design	查看设计中的时钟
+Working with Reported Data	使用报告的数据
+Adding Notes and Graphics	添加注释和图形
+Adding Xilinx Constraints	添加 Xilinx 约束
+Adding a Bus Tap Manually	手动添加总线分接点
+Aligning Symbol Instances	对齐符号实例
+Area Reduction Strategies	面积缩减策略
+Batch Command Definitions	批处理命令定义
+Changing the Color Scheme	更改配色方案
+Commenting a Line of Text	注释文本行
+Configuration User Guides	配置用户指南
+Connecting a Net to a Bus	将网络连接到总线
+Constraints Entry Methods	约束输入方法
+Converting Spaces to Tabs	空格转换为制表符
+Converting Tabs to Spaces	制表符转换为空格
+Creating and Modifying IP	创建和修改 IP
+ISE Design Suite Overview	ISE 设计套件概述
+ISE Text Editor Interface	ISE 文本编辑器界面
+ISE Text Editor Workspace	ISE 文本编辑器工作区
+Listing Object Properties	列出对象属性
+Navigating with Bookmarks	用书签导航
+Opening an iMPACT Project	打开 iMPACT 工程
+PROM File Formatter Files	PROM 文件格式化器文件
+Power Estimation Features	功耗估算特性
+Reading the Device Status	读取器件状态
+Reducing Area Utilization	降低面积利用率
+Setting Color Preferences	设置颜色首选项
+Setting the Symbol Origin	设置符号原点
+Show in Technology Viewer	在技术查看器中显示
+Showing All Block Outputs	显示所有块输出
+Showing All Signal Blocks	显示所有信号块
+Showing the Next Load Pin	显示下一个负载引脚
+Specifying Nets to Ignore	指定要忽略的网络
+Stopping a Power Analysis	停止功耗分析
+Timing Closure User Guide	时序收敛用户指南
+Using the Project Browser	使用工程浏览器
+Viewing I/O Marker Traits	查看 I/O 标记特征
+Viewing the Bit/Bus Modes	查看位/总线模式
+Wiring a Schematic Design	为原理图设计布线
+Working with ISE Projects	使用 ISE 工程
+XPower Analyzer Interface	XPower Analyzer 界面
+Adding a Pin to a Symbol	向符号添加引脚
+Adding a Symbol Instance	添加符号实例
+CORE Generator Interface	CORE Generator 界面
+Command Line Conventions	命令行约定
+Constraints Editor Files	约束编辑器文件
+Creating a Clocks Report	创建时钟报告
+Executing XSVF/SVF Files	执行 XSVF/SVF 文件
+I/O Pin Data Information	I/O 引脚数据信息
+ISE Text Editor Overview	ISE 文本编辑器概述
+Miscellaneous Procedures	杂项过程
+Naming a Symbol Instance	命名符号实例
+Obtaining a Full License	获取完整许可证
+Operating System Support	操作系统支持
+Optional HTML Formatting	可选 HTML 格式化
+Pushing into an Instance	进入实例
+Report Analysis Overview	报告分析概述
+Schematic Editor Toolbar	原理图编辑器工具栏
+Searching for IP by Name	按名称搜索 IP
+Showing All Block Inputs	显示所有块输入
+Timing Analysis Concepts	时序分析概念
+Timing Analysis Overview	时序分析概述
+Timing Analyzer Features	时序分析器特性
+Timing Analyzer Overview	时序分析器概述
+Timing Constraints Panel	时序约束面板
+Using Command Line Tools	使用命令行工具
+Using Language Templates	使用语言模板
+Viewing the Available IP	查看可用 IP
+XPower Analyzer Overview	XPower Analyzer 概述
+Xilinx Flash/PROM Screen	Xilinx Flash/PROM 界面
+Analyzing Output Timing	分析输出时序
+Assigning Pin Locations	分配引脚位置
+CORE Generator Overview	CORE Generator 概述
+Changing a Sheet Number	更改图纸页编号
+Constraints Editor Help	约束编辑器帮助
+Constraints Editor View	约束编辑器视图
+Design Summary Overview	设计摘要概述
+Editing IOB Constraints	编辑 IOB 约束
+Editing Message Filters	编辑消息过滤器
+Generating a Tcl Script	生成 Tcl 脚本
+ISE Text Editor Toolbar	ISE 文本编辑器工具栏
+Opening Timing Analyzer	打开时序分析器
+Opening XPower Analyzer	打开 XPower Analyzer
+PlanAhead Tool Overview	PlanAhead 工具概述
+Power Analysis Overview	功耗分析概述
+Reading eFUSE Registers	读取 eFUSE 寄存器
+Regenerating an IP Core	重新生成 IP 核
+Running the Fit Process	运行适配进程
+Running the Map Process	运行 Map 进程
+Setting Display Options	设置显示选项
+Setting Project Options	设置工程选项
+Setting Supply Voltages	设置电源电压
+Setting the Web Browser	设置 Web 浏览器
+Showing and Hiding Text	显示和隐藏文本
+Simulation Environments	仿真环境
+Technology Viewer Files	技术查看器文件
+Working with Text Files	使用文本文件
+XPower Analyzer Toolbar	XPower Analyzer 工具栏
+Analyzing Design Setup	分析设计设置
+Analyzing Input Timing	分析输入时序
+Creating a New Project	创建新工程
+Creating a Source File	创建源文件
+Design Flow Within ISE	ISE 内的设计流程
+Documentation Overview	文档概述
+Editing a Title Symbol	编辑标题符号
+Files for Generated IP	生成的 IP 的文件
+Finding IP Information	查找 IP 信息
+Hardware Documentation	硬件文档
+Managing Project Files	管理工程文件
+Opening a Netlist File	打开网表文件
+Performance Strategies	性能策略
+Schematic Check Errors	原理图检查错误
+Setting Custom ThetaJA	设置自定义 ThetaJA
+Setting Pin Attributes	设置引脚属性
+Setting the PDF Viewer	设置 PDF 查看器
+Showing Related Panels	显示相关面板
+System ACE CF Settings	System ACE CF 设置
+The Clock Domains View	时钟域视图
+Timing Analysis Issues	时序分析问题
+Using Example Projects	使用示例工程
+Using the Design Views	使用设计视图
+Verilog Reserved Words	Verilog 保留字
+View by Category Panel	按类别查看面板
+Working with Processes	使用进程
+XPower Analyzer Window	XPower Analyzer 窗口
+XST Synthesis Overview	XST 综合概述
+Accuracy Designations	精度标示
+Adding a Title Symbol	添加标题符号
+By Resource Type View	按资源类型视图
+Command Line Switches	命令行开关
+Confidence Level View	置信度视图
+Constraining a Design	约束设计
+Creating a Net Report	创建网络报告
+Design Entry Overview	设计输入概述
+Disabling Constraints	禁用约束
+Editing a Source File	编辑源文件
+Functional Simulation	功能仿真
+Generating PROM Files	生成 PROM 文件
+Generic Parallel PROM	通用并行 PROM
+Highlighting Messages	高亮显示消息
+ISE Design Suite Help	ISE 设计套件帮助
+ISE Software Overview	ISE 软件概述
+Implementing a Design	实现设计
+Project Settings View	工程设置视图
+Removing an Attribute	移除属性
+Schematic Design Tips	原理图设计技巧
+Setting Figure Traits	设置图形特征
+Specifying Exceptions	指定例外
+Symbol Editor Toolbar	符号编辑器工具栏
+Symbols and Instances	符号和实例
+Synthesizing a Design	综合设计
+Using Message Filters	使用消息过滤器
+Vectorless Estimation	无矢量估算
+Working with Projects	使用工程
+XPower Analyzer Files	XPower Analyzer 文件
+Adding an I/O Marker	添加 I/O 标记
+Additional Resources	其他资源
+Architecture Support	架构支持
+Boundary-Scan Basics	边界扫描基础
+By Clock Domain View	按时钟域视图
+Chain Integrity Test	链完整性测试
+Checking a Schematic	检查原理图
+Command Line Options	命令行选项
+Connecting to Cables	连接到电缆
+Constraints Overview	约束概述
+Control Path Tracing	控制路径跟踪
+Creating Constraints	创建约束
+Creating Setup Times	创建建立时间
+Creating a Schematic	创建原理图
+Customizing a Report	自定义报告
+Deleting Constraints	删除约束
+Design Flow Overview	设计流程概述
+Editing a Constraint	编辑约束
+Editing a Setup Time	编辑建立时间
+Enabling Constraints	启用约束
+Entering Constraints	输入约束
+Highlighting Objects	高亮显示对象
+ISE Text Editor Help	ISE 文本编辑器帮助
+Indirect Programming	间接编程
+Modifying PROM Files	修改 PROM 文件
+Modifying an IP Core	修改 IP 核
+Naming Multiple Nets	命名多个网络
+Naming Your IP Cores	命名您的 IP 核
+PlanAhead User Guide	PlanAhead 用户指南
+Popup Menu Shortcuts	弹出菜单快捷键
+Printing a Schematic	打印原理图
+Querying Timing Data	查询时序数据
+Removing I/O Markers	移除 I/O 标记
+Selecting a UCF File	选择 UCF 文件
+Showing New Messages	显示新消息
+Simulation Libraries	仿真库
+System ACE CF Screen	System ACE CF 界面
+Timing Analyzer Help	时序分析器帮助
+Timing Analyzer Tips	时序分析器技巧
+Timing Analyzer View	时序分析器视图
+Timing Report Window	时序报告窗口
+Using the Tools Menu	使用工具菜单
+Video Demonstrations	视频演示
+XPower Analyzer Help	XPower Analyzer 帮助
+Adding an Attribute	添加属性
+Batch Mode Examples	批处理模式示例
+Batch Mode Overview	批处理模式概述
+Boundary-Scan Files	边界扫描文件
+CORE Generator Help	CORE Generator 帮助
+Configuration Debug	配置调试
+Creating PROM Files	创建 PROM 文件
+Data2MEM User Guide	Data2MEM 用户指南
+Drawing a Rectangle	绘制矩形
+Editing Constraints	编辑约束
+Hiding Line Numbers	隐藏行号
+Hiding an Attribute	隐藏属性
+Linux Cable Drivers	Linux 电缆驱动
+PROM File Formatter	PROM 文件格式化器
+Regular Expressions	正则表达式
+Saving a New Report	保存新报告
+Setting Color Rules	设置颜色规则
+Setting Preferences	设置首选项
+Show in FPGA Editor	在 FPGA Editor 中显示
+Simulating a Design	仿真设计
+Simulation Overview	仿真概述
+Symbol Check Errors	符号检查错误
+Timing Objects List	时序对象列表
+Timing Report Index	时序报告索引
+Undoing All Changes	撤销所有更改
+Upgrading a Project	升级工程
+Using Filter by Net	使用按网络过滤
+Using Find in Files	使用在文件中查找
+Using a Partial Bus	使用部分总线
+VHDL Reserved Words	VHDL 保留字
+Viewing Constraints	查看约束
+Working with Blocks	使用块
+Working with Cables	使用电缆
+Working with Sheets	使用图纸页
+Clock to Pad Times	时钟到焊盘时间
+Comparing Projects	比较工程
+Creating Bookmarks	创建书签
+Creating a Project	创建工程
+Deleting Bookmarks	删除书签
+Device Information	器件信息
+Filtering Commands	过滤命令
+Filtering Messages	过滤消息
+Generating Reports	生成报告
+Keyboard Shortcuts	键盘快捷键
+Launch FPGA Editor	启动 FPGA Editor
+Naming Conventions	命名约定
+Pad to Setup Times	焊盘到建立时间
+Schematic Overview	原理图概述
+Sorting Schematics	对原理图排序
+Splitting a Window	拆分窗口
+Tcl Reserved Words	Tcl 保留字
+Timing Report Body	时序报告正文
+UCF Reserved Words	UCF 保留字
+Using Path Tracing	使用路径跟踪
+Using SmartXplorer	使用 SmartXplorer
+Viewing Project IP	查看工程 IP
+Working with Tools	使用工具
+Xilinx Flash/PROMs	Xilinx Flash/PROM
+Xilinx IP Overview	Xilinx IP 概述
+Analyzing Reports	分析报告
+By Hierarchy View	按层次视图
+Changing Settings	更改设置
+Checking a Symbol	检查符号
+Closing a Project	关闭工程
+Constraints Guide	约束指南
+Creating a Symbol	创建符号
+Opening a Project	打开工程
+Printing a Report	打印报告
+Reordering Sheets	重新排序图纸页
+Selecting Objects	选择对象
+Source File Types	源文件类型
+Text Color Coding	文本颜色编码
+Text Power Report	文本功耗报告
+Timing Simulation	时序仿真
+Using FPGA Editor	使用 FPGA Editor
+Using Preferences	使用首选项
+WebTalk in iMPACT	iMPACT 中的 WebTalk
+Working with Nets	使用网络
+Adding a Bus Tap	添加总线分接点
+Analyzing Timing	分析时序
+Attribute Traits	属性特征
+Basic Path Types	基本路径类型
+Closing a Design	关闭设计
+Closing a Report	关闭报告
+Deleting a Sheet	删除图纸页
+Drawing a Circle	绘制圆
+FPGA Editor Help	FPGA Editor 帮助
+Inserting a File	插入文件
+Libraries Guides	库指南
+Navigating Files	浏览文件
+Opening a Design	打开设计
+Project IP Panel	工程 IP 面板
+RTL Viewer Files	RTL 查看器文件
+Reference Guides	参考指南
+Removing Objects	移除对象
+Resizing a Sheet	调整图纸页大小
+Running Analysis	运行分析
+Saving a Project	保存工程
+Supported Cables	支持的电缆
+Tagging Messages	标记消息
+The Outputs View	输出视图
+Verifying Pinout	验证引脚分配
+iMPACT Interface	iMPACT 界面
+Adding a Buffer	添加缓冲器
+Analyzing Power	分析功耗
+COE File Syntax	COE 文件语法
+Converting Text	转换文本
+Creating Groups	创建组
+Creating a File	创建文件
+Getting Started	入门
+ISim User Guide	ISim 用户指南
+MultiBoot PROMs	MultiBoot PROM
+Quiescent Power	静态功耗
+Running a Query	运行查询
+Saving Settings	保存设置
+The Inputs View	输入视图
+Toggle Rate (%)	翻转率 (%)
+iMPACT Overview	iMPACT 概述
+iMPACT Toolbars	iMPACT 工具栏
+Adding a Sheet	添加图纸页
+Creating a Bus	创建总线
+Drawing a Line	绘制直线
+Drawing an Arc	绘制圆弧
+Indenting Text	缩进文本
+Moving Objects	移动对象
+Nets and Buses	网络和总线
+Opening a File	打开文件
+Reserved Words	保留字
+Selecting Text	选择文本
+Aligning Text	对齐文本
+Dynamic Power	动态功耗
+Naming a Port	命名端口
+One Step XSVF	单步 XSVF
+Options Panel	选项面板
+Saving a File	保存文件
+Symbols Panel	符号面板
+System ACE CF	System ACE CF
+Adding a Net	添加网络
+Close Design	关闭设计
+Color Legend	颜色图例
+Command Line	命令行
+Design Flows	设计流程
+Details View	详细信息视图
+Editing Text	编辑文本
+Finding Text	查找文本
+HDL Overview	HDL 概述
+IP Licensing	IP 许可
+IP and Cores	IP 和内核
+Moving Wires	移动导线
+Naming a Bus	命名总线
+Naming a Net	命名网络
+One Step SVF	单步 SVF
+Summary View	摘要视图
+Test Benches	测试平台
+Text Markers	文本标记
+iMPACT Files	iMPACT 文件
+Adding Text	添加文本
+CPLD Design	CPLD 设计
+Design Flow	设计流程
+I/O Markers	I/O 标记
+IDCODE Test	IDCODE 测试
+Open Design	打开设计
+Signal Rate	信号速率
+User Guides	用户指南
+iMPACT Help	iMPACT 帮助
+Batch Mode	批处理模式
+Finding IP	查找 IP
+Using Help	使用帮助
+BPI Flash	BPI Flash
+ISim Help	ISim 帮助
+PACE Help	PACE 帮助
+SPI Flash	SPI Flash
+XCO Files	XCO 文件
+Xilinx IP	Xilinx IP

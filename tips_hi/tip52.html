@@ -1,0 +1,29 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+   <meta name="GENERATOR" content="Mozilla/4.79 [en]C-CCK-MCD   (Windows NT 5.0; U) [Netscape]">
+   <title>tip.html</title>
+</head>
+<body link="#0000FF" vlink="#800080">
+<i><u><font color="#663366">संश्लेषण और सिमुलेशन:</font></u></i>
+<p><u><font color="#660000">Always स्टेटमेंट</font></u> <b><font color="#660000">Verilog 2001</font></b> का उपयोग करते समय
+<b><font color="#660000">Verilog 95</font></b> की तुलना में अलग तरह से लिखे जा सकते हैं
+<p><b><u>Verilog 95</u></b>
+<blockquote><font color="#660000">always @(a or b or c)</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+<b><u>Verilog 2001</u></b>
+<blockquote><font color="#660000">always @(a, b, c)</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+या
+<blockquote><font color="#660000">always @*</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+या
+<blockquote><font color="#660000">always @(*)</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+</body>
+</html>

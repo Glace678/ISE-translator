@@ -1,0 +1,934 @@
+# Xilinx ISE 14.7 HTML fragments (ar)
+No Errors Found=لم يتم العثور على أخطاء
+No Warnings Found=لم يتم العثور على تحذيرات
+<B>Project File:</B>=<B>ملف المشروع:</B>
+<B>Module Name:</B>=<B>اسم الوحدة:</B>
+<B>Target Device:</B>=<B>الجهاز المستهدف:</B>
+<B>Product Version:</B>=<B>إصدار المنتج:</B>
+<b>Parser Errors:</b>=<b>أخطاء المحلل النحوي:</b>
+<B>Implementation State:</B>=<B>حالة التنفيذ:</B>
+<B>Design Goal:</B>=<B>هدف التصميم:</B>
+<B>Design Strategy:</B>=<B>استراتيجية التصميم:</B>
+<B>Environment:</B>=<B>البيئة:</B>
+<B>Routing Results:</B>=<B>نتائج التوجيه:</B>
+<B>Timing Constraints:</B>=<B>قيود التوقيت:</B>
+<B>Final Timing Score:</B>=<B>الدرجة النهائية للتوقيت:</B>
+<B>Errors:</B>=<B>الأخطاء:</B>
+<B>Warnings:</B>=<B>التحذيرات:</B>
+<B>Errors</B>=<B>الأخطاء</B>
+<B>Warnings</B>=<B>التحذيرات</B>
+<B>Infos</B>=<B>معلومات</B>
+<B>Report Name</B>=<B>اسم التقرير</B>
+<B>Status</B>=<B>الحالة</B>
+<B>Generated</B>=<B>تاريخ الإنشاء</B>
+<B>Report</B>=<B>تقرير</B>
+<B>Flip Flops Used</B>=<B>القلابات المستخدمة</B>
+<B>LUTs Used</B>=<B>جداول البحث المستخدمة (LUT)</B>
+<B>BRAMS Used</B>=<B>الذاكرة BRAM المستخدمة</B>
+<b>Date Generated:</b>=<b>تاريخ الإنشاء:</b>
+<B> Environment Settings </B>=<B> إعدادات البيئة </B>
+Post-PAR Static Timing Report=تقرير التوقيت الساكن بعد الوضع والتوجيه
+Place and Route Report=تقرير الوضع والتوجيه
+Synthesis Report=تقرير التركيب
+Translation Report=تقرير التحويل
+Map Report=تقرير Map
+Power Report=تقرير استهلاك الطاقة
+Bitgen Report=تقرير Bitgen
+ISIM Simulator Log=ملف وقائع المحاكي ISIM
+Project Status (=حالة المشروع (
+No Errors=لا توجد أخطاء
+No Warnings=لا توجد تحذيرات
+>Current<=>الحالي<
+>New<=>جديد<
+Detailed Reports=تقارير تفصيلية
+Secondary Reports=تقارير ثانوية
+Open Report In New Tab=فتح التقرير في علامة تبويب جديدة
+Project Status=حالة المشروع
+<B>Device Utilization Summary</B>=<B>ملخص استخدام الجهاز</B>
+<B>Logic Utilization</B>=<B>استخدام المنطق</B>
+<B>Used</B>=<B>المستخدم</B>
+<B>Available</B>=<B>المتاح</B>
+<B>Utilization</B>=<B>نسبة الاستخدام</B>
+<B>Note(s)</B>=<B>ملاحظة</B>
+Total Number of 4 input LUTs=العدد الإجمالي لجداول البحث رباعية الإدخال
+Number of Slice Flip Flops=عدد قلابات الشرائح
+Number of occupied Slices=عدد الشرائح المشغولة
+Number of Slices containing only related logic=عدد الشرائح التي تحتوي فقط على منطق مترابط
+Number of Slices containing unrelated logic=عدد الشرائح التي تحتوي على منطق غير مترابط
+Number of 4 input LUTs=عدد جداول البحث رباعية الإدخال
+Number of BUFGMUXs=عدد عناصر BUFGMUX
+Number of bonded =عدد الموصولة من 
+Average Fanout of Non-Clock Nets=متوسط تفرع الخرج للشبكات غير التابعة للساعة
+<TD>Mapped</TD>=<TD>تم تعيينه</TD>
+<TD>Out of Date</TD>=<TD>قديم</TD>
+<TD>Synthesized</TD>=<TD>تم تركيبه</TD>
+<TD>Translated</TD>=<TD>تم تحويله</TD>
+<TD>Placed</TD>=<TD>تم وضعه</TD>
+<TD>Routed</TD>=<TD>تم توجيهه</TD>
+<TD>Up To Date</TD>=<TD>محدّث</TD>
+<TD>Queued</TD>=<TD>في قائمة الانتظار</TD>
+<TD>Running</TD>=<TD>قيد التشغيل</TD>
+<TD>Aborted</TD>=<TD>أُلغي</TD>
+Xilinx Default (unlocked)=الافتراضي من Xilinx (غير مقفل)
+System Settings=إعدادات النظام
+Balanced=متوازن
+Bitgen=Bitgen
+<h3 align=center><b>Welcome to the ISE® Design Suite</b></h3>	<h3 align=center><b>مرحبًا بك في مجموعة تصميم ISE®</b></h3>
+<a href="HELP_TUTORIALS">Tutorials on the Web</a><br>	<a href="HELP_TUTORIALS">دروس على الويب</a><br>
+<a href="HELP_DESIGN_RESOURCES">Design Resources</a><br>	<a href="HELP_DESIGN_RESOURCES">موارد التصميم</a><br>
+<a href="HELP_APP_NOTES">Application Notes</a>	<a href="HELP_APP_NOTES">مذكرات التطبيق</a>
+<B>Performance Summary</B>=<B>ملخص الأداء</B>
+<B>Pinout Data:</B>=<B>بيانات توزيع الدبابيس:</B>
+<B>Clock Data:</B>=<B>بيانات الساعة:</B>
+Performance Summary=ملخص الأداء
+Pinout Data:=بيانات توزيع الدبابيس:
+Pinout Report=تقرير توزيع الدبابيس
+Clock Data:=بيانات الساعة:
+Clock Report=تقرير الساعة
+Programming File Generated=تم إنشاء ملف البرمجة
+All Signals Completely Routed=تم توجيه جميع الإشارات بالكامل
+(Timing Report)=(تقرير التوقيت)
+WebTalk Report=تقرير WebTalk
+WebTalk Log File=ملف وقائع WebTalk
+
+; ISE Help TOC titles - multiword only (longest first)
+Using RTL Coding and Synthesis Techniques to Reduce Area Utilization and Power Consumption	استخدام تقنيات كتابة شيفرة RTL والتركيب لتقليل استهلاك المساحة والطاقة
+Creating an Analyze Against User Specified Paths by Defining Clock and I/O Timing report	إنشاء تقرير التحليل مقابل المسارات المحددة من المستخدم بتعريف توقيت الساعة وI/O
+Creating an Analyze Against User Specified Paths by Defining Endpoints Report	إنشاء تقرير التحليل مقابل المسارات المحددة من المستخدم بتعريف نقاط النهاية
+Floorplanning and Assigning Placement Constraints with the PlanAhead Tool	تخطيط الشريحة (Floorplanning) وتعيين قيود التموضع باستخدام أداة PlanAhead
+XST User Guide for Virtex-4, Virtex-5, Spartan-3, and Newer CPLD Devices	دليل مستخدم XST لأجهزة Virtex-4 وVirtex-5 وSpartan-3 وأجهزة CPLD الأحدث
+Creating an Analyze Against Auto Generated Timing Constraints Report	إنشاء تقرير التحليل مقابل قيود التوقيت المولدة تلقائياً
+Viewing a Technology Schematic - Synplify or Synplify Pro Software	عرض مخطط تخطيطي للتقنية - برنامج Synplify أو Synplify Pro
+Creating Boundary-Scan Files without Cable and Board Connection	إنشاء ملفات المسح الحدودي بدون اتصال الكابل واللوحة
+Specifying Registers to be Placed in Input/Output Blocks (IOBs)	تحديد المُسجِّلات المطلوب وضعها في كتل الإدخال/الإخراج (IOBs)
+Introduction to Indirect Programming - SPI or BPI Flash Memory	مقدمة إلى البرمجة غير المباشرة - ذاكرة فلاش SPI أو BPI
+Creating Boundary-Scan Files with Cable and Board Connection	إنشاء ملفات المسح الحدودي مع اتصال الكابل واللوحة
+Viewing an RTL Schematic - Synplify or Synplify Pro Software	عرض مخطط تخطيطي RTL - برنامج Synplify أو Synplify Pro
+XST User Guide for Virtex-6, Spartan-6, and 7 Series Devices	دليل مستخدم XST لأجهزة Virtex-6 وSpartan-6 وأجهزة 7 Series
+Displaying Attributes for a Symbol Instance in a Schematic	عرض سمات مثيل رمز في مخطط الدائرة
+Specifying a Feedback Path Delay for DCM/PLL/MMCM Analysis	تحديد تأخير مسار التغذية الراجعة لتحليل DCM/PLL/MMCM
+Writing Operations to Boundary-Scan Files (SVF/STAPL/XSVF)	كتابة العمليات إلى ملفات المسح الحدودي (SVF/STAPL/XSVF)
+Exchanging Power Information With Xilinx Power Estimator	تبادل معلومات الطاقة مع Xilinx Power Estimator
+Exploring Implementation Results with the PlanAhead Tool	استكشاف نتائج التنفيذ باستخدام أداة PlanAhead
+Using Synthesis Techniques to Improve Timing Performance	استخدام تقنيات التركيب لتحسين أداء التوقيت
+Importing Power Information from Xilinx Power Estimator	استيراد معلومات الطاقة من Xilinx Power Estimator
+Running the Generate Programming File Process for CPLDs	تشغيل عملية توليد ملف البرمجة لوحدات CPLD
+Running the Generate Programming File Process for FPGAs	تشغيل عملية توليد ملف البرمجة لوحدات FPGA
+What if the Design Exceeds the Power or Thermal Budget?	ماذا لو تجاوز التصميم ميزانية الطاقة أو الحرارة؟
+Creating a Constraint Audit File from the Command Line	إنشاء ملف تدقيق القيود من سطر الأوامر
+Creating a Constraint Audit File in Constraints Editor	إنشاء ملف تدقيق القيود في محرر القيود
+Programming an SPI or BPI Flash Memory through an FPGA	برمجة ذاكرة فلاش SPI أو BPI عبر رقاقة FPGA
+Adding a Bus Tap with Automatic Wiring and Net Naming	إضافة وصلة ناقل مع التوصيل التلقائي وتسمية الشبكات
+Exporting Power Information to Xilinx Power Estimator	تصدير معلومات الطاقة إلى Xilinx Power Estimator
+Opening a Design from Constraints Editor (Standalone)	فتح تصميم من محرر القيود (المستقل)
+Setting Background Display Preferences in a Schematic	تعيين تفضيلات عرض الخلفية في مخطط
+Setting Command Line Options Using Process Properties	تعيين خيارات سطر الأوامر باستخدام خصائص العملية
+Using Synplify or Synplify Pro Software for Synthesis	استخدام برنامج Synplify أو Synplify Pro للتركيب
+Checking for Obsolete Symbol Instances Automatically	الفحص التلقائي عن مثيلات الرموز المتقادمة
+Adding Generated IP to a Design in a Schematic Flow	إضافة نوى IP المولدة إلى تصميم في تدفق المخططات التخطيطية
+Obtaining a Full System Hardware Evaluation License	الحصول على ترخيص تقييم كامل لعتاد النظام
+Zynq-7000 All Programmable SoC Operations in iMPACT	عمليات Zynq-7000 All Programmable SoC في iMPACT
+Adding Generated IP to a Project Navigator Project	إضافة نوى IP المولدة إلى مشروع Project Navigator
+Generating and Executing SVF, XSVF, or STAPL Files	إنشاء وتنفيذ ملفات SVF أو XSVF أو STAPL
+Setting Background Display Preferences in a Symbol	تعيين تفضيلات عرض الخلفية في رمز
+Analyzing Power Consumption Using XPower Analyzer	تحليل استهلاك الطاقة باستخدام XPower Analyzer
+Naming Symbol Instances Using Auto-Increment Mode	تسمية مثيلات الرموز باستخدام وضع الزيادة التلقائية
+Opening Constraints Editor from Project Navigator	فتح محرر القيود من مستكشف المشروع
+Grouping Constraints by DCM/PLL/MMCM Output Pins	تجميع القيود حسب دبابيس إخراج DCM/PLL/MMCM
+Opening Constraints Editor from the Command Line	فتح محرر القيود من سطر الأوامر
+Popping to a Symbol Instance's Calling Schematic	الرجوع إلى المخطط المستدعي لمثيل الرمز
+Finding Design Areas Where Power Can be Reduced	العثور على مناطق التصميم التي يمكن فيها تقليل الطاقة
+Configuring Devices Using Boundary Scan (JTAG)	تهيئة الأجهزة باستخدام المسح الحدودي (JTAG)
+Displaying Attributes for a Net in a Schematic	عرض سمات شبكة توصيل (Net) في مخطط الدائرة
+Reducing Runtime and Preserving Design Results	تقليل زمن التنفيذ والحفاظ على نتائج التصميم
+Changing the Orientation of a Symbol Instance	تغيير اتجاه مثيل رمز
+Creating a Timing Constraints Analysis Report	إنشاء تقرير تحليل قيود التوقيت
+Preferences Dialog Box - Timing Analyzer Page	مربع حوار التفضيلات - صفحة محلل التوقيت
+Starting the CORE Generator within Xilinx ISE	تشغيل CORE Generator داخل Xilinx ISE
+Working with Microprocessor and Peripheral IP	العمل مع نوى IP للمعالجات الدقيقة والأجهزة الطرفية
+iMPACT Flows Panel and iMPACT Processes Panel	لوحة تدفقات iMPACT ولوحة عمليات iMPACT
+Analyzing Post-Place and Route Static Timing	تحليل التوقيت الساكن بعد الوضع والتوجيه
+Changing Values for Multiple Design Elements	تغيير القيم لعدة عناصر تصميم
+Changing the Text Font Size of an I/O Marker	تغيير حجم خط النص لعلامة I/O
+Copying and Pasting Nets Using Paste Special	نسخ الشبكات ولصقها باستخدام اللصق الخاص
+Cross Probing from the Design Summary Report	الفحص التبادلي من تقرير ملخص التصميم
+Displaying a Timing Report for Cross Probing	عرض تقرير التوقيت للفحص التبادلي
+Multiple Bitstream Configuration (MultiBoot)	التهيئة بتدفقات بتات متعددة (MultiBoot)
+Returning to the Previous View and Next View	العودة إلى العرض السابق والعرض التالي
+Accessing iMPACT from a Command-Line Prompt	الوصول إلى iMPACT من موجه سطر الأوامر
+Adding Block Contents and Surrounding Logic	إضافة محتويات الكتلة والمنطق المحيط
+Adding a Copy of a Source File to a Project	إضافة نسخة من ملف مصدري إلى مشروع
+Alphabetical Listing of Batch Mode Commands	قائمة أبجدية بأوامر وضع الدفعات
+Changing the Default Output Capacitive Load	تغيير الحمل السعوي الافتراضي للخرج
+ChipScope Pro Software and Cores User Guide	دليل مستخدم برمجيات وأنوية ChipScope Pro
+Copying and Pasting from the Console Window	النسخ واللصق من نافذة وحدة التحكم
+Creating BPI PROM Files -- Paralleled PROMs	إنشاء ملفات BPI PROM -- ذاكرات PROM متوازية
+Creating a PROM File for a Spartan-3AN FPGA	إنشاء ملف PROM لجهاز Spartan-3AN FPGA
+Defining Locations for Messages and Reports	تحديد مواقع الرسائل والتقارير
+Implementation Strategies using FPGA Editor	استراتيجيات التنفيذ باستخدام FPGA Editor
+Memory Use and Runtime Strategies for FPGAs	استراتيجيات استخدام الذاكرة وزمن التنفيذ لوحدات FPGA
+Performing CORE Generator Operations in ISE	تنفيذ عمليات CORE Generator في ISE
+Setting Printing Preferences for Schematics	تعيين تفضيلات الطباعة للمخططات
+Understanding XPower Analyzer Power Reports	فهم تقارير الطاقة في XPower Analyzer
+Using Message Filters from the Command Line	استخدام مرشحات الرسائل من سطر الأوامر
+Xilinx Trademarks and Copyright Information	معلومات العلامات التجارية وحقوق النشر لشركة Xilinx
+Categorical Listing of Batch Mode Commands	قائمة مصنفة لأوامر الوضع الدفعي
+Changing an Attribute Value in a Schematic	تغيير قيمة خاصية في مخطط تخطيطي
+Configuring or Programming a Target Device	تهيئة أو برمجة جهاز مستهدف
+Grouping Constraints by Combinatorial Pins	تجميع القيود حسب الدبابيس التوافقية
+Grouping Constraints by Instance/Hierarchy	تجميع القيود حسب المثيل/التسلسل الهرمي
+Popping to an Instance's Calling Schematic	الرجوع إلى المخطط المستدعي للمثيل
+RTL and Technology Viewers Explorer Wizard	معالج مستكشف عارضي RTL والتقنية
+Technology Viewer - Timing View Schematics	Technology Viewer - مخططات عرض التوقيت
+Changing the Orientation of an I/O Marker	تغيير اتجاه علامة I/O
+Connecting a Partial Bus to an I/O Marker	توصيل ناقل جزئي بعلامة I/O
+Creating BPI PROM Files -- MultiBoot FPGA	إنشاء ملفات BPI PROM -- أجهزة MultiBoot FPGA
+Creating SPI PROM Files -- MultiBoot FPGA	إنشاء ملفات SPI PROM -- أجهزة MultiBoot FPGA
+Creating a Constraints Interaction Report	إنشاء تقرير تفاعل القيود
+Defining Coefficient Values in a COE File	تحديد قيم المعاملات في ملف COE
+Experimenting with Implementation Options	تجربة خيارات التنفيذ
+Getting Information about a Xilinx Symbol	الحصول على معلومات حول رمز Xilinx
+Migrating Projects from Previous Releases	ترحيل المشاريع من الإصدارات السابقة
+Opening and Navigating the Design Summary	فتح ملخص التصميم والتنقل فيه
+Performing the Power Consumption Analysis	إجراء تحليل استهلاك الطاقة
+Running the Place and Route (PAR) Process	تشغيل عملية الوضع والتوجيه (PAR)
+Setting Color Preferences for New Objects	تعيين تفضيلات الألوان للكائنات الجديدة
+Understanding the Front-End Design Parser	فهم المحلل النحوي الأمامي للتصميم
+Adding I/O Markers to an Empty Schematic	إضافة علامات I/O إلى مخطط تخطيطي فارغ
+Creating an Area Group from a Time Group	إنشاء مجموعة مساحة من مجموعة زمنية
+Defining Memory Contents for RAM and ROM	تحديد محتويات الذاكرة لـ RAM و ROM
+Does the Design Meet the Thermal Budget?	هل يفي التصميم بالميزانية الحرارية؟
+Generating an HDL Template from a Symbol	إنشاء قالب HDL من رمز
+I/O Pin Planning with the PlanAhead Tool	تخطيط دبابيس الإدخال والإخراج (I/O) باستخدام أداة PlanAhead
+Intellectual Property and Cores Overview	نظرة عامة على الملكية الفكرية والنوى
+Node Activity Rate - Order of Precedence	معدل نشاط العقدة - ترتيب الأولوية
+Power Reduction Strategies for Synthesis	استراتيجيات تقليل الطاقة أثناء التركيب المنطقي
+Preparing a Schematic for Verilog Output	تحضير مخطط لإخراج Verilog
+Specifying MaxDelay and MaxSkew for Nets	تحديد MaxDelay وMaxSkew للشبكات
+Technology Viewer - Timing View Overview	Technology Viewer - نظرة عامة على عرض التوقيت
+Understanding the Power Analysis Reports	فهم تقارير تحليل الطاقة
+Changing an Attribute Value in a Symbol	تغيير قيمة خاصية في رمز
+ChipScope Pro Tool Debugging Strategies	استراتيجيات التصحيح بأداة ChipScope Pro
+Creating BPI PROM Files -- Single FPGAs	إنشاء ملفات BPI PROM -- أجهزة FPGA مفردة
+Design Performance Techniques for FPGAs	تقنيات أداء التصميم لشرائح FPGA
+Disconnecting Branches from I/O Markers	فصل الفروع عن علامات الإدخال والإخراج (I/O)
+Enabling and Disabling Tip Dialog Boxes	تمكين وتعطيل مربعات حوار التلميحات
+Groups for Input and Output Constraints	مجموعات قيود الإدخال والإخراج
+Programming and Reading eFUSE Registers	برمجة مُسجِّلات eFUSE وقراءتها
+Running the ChipScope Pro Core Inserter	تشغيل أداة إدراج النواة في ChipScope Pro
+Running the Translate Process for CPLDs	تشغيل عملية التحويل (Translate) لوحدات CPLD
+Running the Translate Process for FPGAs	تشغيل عملية التحويل (Translate) لوحدات FPGA
+Schematic and Symbol Editors Components	مكونات محرري المخططات والرموز
+Showing Start and End Markers for a Net	إظهار علامتي البداية والنهاية للشبكة
+Specifying Instances and Pins to Ignore	تحديد المثيلات والدبابيس المطلوب تجاهلها
+Changing Design Element Activity Rates	تغيير معدلات نشاط عناصر التصميم
+Changing the Polarity of an I/O Marker	تغيير قطبية علامة I/O
+Configuration and Programming Overview	نظرة عامة على التهيئة والبرمجة
+Creating SPI PROM Files - Single FPGAs	إنشاء ملفات SPI PROM - أجهزة FPGA مفردة
+Does the Design Meet the Power Budget?	هل يفي التصميم بميزانية الطاقة؟
+Generating an SVF, XSVF, or STAPL File	إنشاء ملف SVF أو XSVF أو STAPL
+Getting the Latest IP and Tool Updates	الحصول على أحدث تحديثات IP والأدوات
+Grouping Constraints by Through Points	تجميع القيود حسب نقاط العبور
+Schematic and Symbol Editors Interface	واجهة محرري المخططات والرموز
+Schematic and Symbol Editors Workspace	مساحة عمل محرري المخططات والرموز
+Showing or Hiding Messages and Reports	إظهار أو إخفاء الرسائل والتقارير
+Specifying an Independent Clock Period	تحديد فترة ساعة مستقلة
+Using Precision Software for Synthesis	استخدام برنامج Precision للتركيب
+Viewing Constraints Interaction Report	عرض تقرير تفاعل القيود
+Adding Files to System ACE CF Devices	إضافة الملفات إلى أجهزة System ACE CF
+ChipScope Pro Tool Debugging Overview	نظرة عامة على التصحيح بأداة ChipScope Pro
+Clock Name - For Asynchronous Signals	اسم الساعة - للإشارات غير المتزامنة
+Creating an Unconstrained Path Report	إنشاء تقرير المسارات غير المقيدة
+Floorplanning with the PlanAhead Tool	تخطيط الشريحة (Floorplanning) باستخدام أداة PlanAhead
+Generating a Symbol from an EDIF File	إنشاء رمز من ملف EDIF
+Naming Nets Using Auto-Increment Mode	تسمية الشبكات باستخدام وضع الزيادة التلقائية
+Performing In-System Design Debugging	إجراء تصحيح أخطاء التصميم داخل النظام
+Preparing a Schematic for VHDL Output	تحضير مخطط لإخراج VHDL
+Reals, Times, Realtimes, and Integers	الأعداد الحقيقية والأزمنة والأزمنة الحقيقية والأعداد الصحيحة
+Schematic and Symbol Editors Overview	نظرة عامة على محرري المخططات والرموز
+Specifying a Global Clock to Pad Time	تحديد الزمن العام من الساعة إلى الطرف (Clock to Pad)
+Synthesis and Simulation Design Guide	دليل تصميم التركيب والمحاكاة
+Using Synplify Software for Synthesis	استخدام برنامج Synplify للتركيب
+Viewing Answer Records for an IP Core	عرض وثائق الإجابات (Answer Records) لنواة IP
+Viewing Information about a Schematic	عرض معلومات حول المخطط التخطيطي
+Viewing a Netlist File as a Schematic	عرض ملف Netlist كمخطط تخطيطي
+Working with System Generator Modules	العمل مع وحدات System Generator
+Adding Code Using Language Templates	إضافة الشيفرة باستخدام قوالب اللغة
+Analyzing Clock Resource Utilization	تحليل استخدام موارد الساعة
+Analyzing Synchronous Element Timing	تحليل توقيت العناصر المتزامنة
+BRAM Enable Rate (%) - For Block RAM	معدل تمكين BRAM (%) - لذاكرة Block RAM
+Configuring and Programming a Device	تهيئة وبرمجة جهاز
+Creating Generic Parallel PROM Files	إنشاء ملفات PROM متوازية عامة
+Creating or Editing a Symbol Library	إنشاء مكتبة رموز أو تحريرها
+Drawing Wires with Automatic Routing	رسم الأسلاك بالتوجيه التلقائي
+Generating a Symbol from an NGC File	إنشاء رمز من ملف NGC
+Generating a Target PROM or ACE File	إنشاء ملف PROM أو ACE مستهدف
+Grouping Downstream Elements by Nets	تجميع العناصر اللاحقة حسب شبكات التوصيل (Nets)
+Importing a Custom Compile File List	استيراد قائمة ملفات تصريف مخصصة
+Initializing the Boundary-Scan Chain	تهيئة سلسلة المسح الحدودي
+Introduction to Boundary-Scan (JTAG)	مقدمة إلى المسح الحدودي (JTAG)
+Mixed-Language Design Considerations	اعتبارات التصميم متعدد اللغات
+RTL and Technology Viewers Interface	واجهة عارضي RTL والتقنية
+RTL and Technology Viewers Workspace	مساحة عمل عارضي RTL والتقنية
+Schematic to HDL Netlist Conventions	اصطلاحات التحويل من المخطط إلى قائمة توصيلات HDL
+Show Clock Path in Technology Viewer	إظهار مسار الساعة في Technology Viewer
+Specifying Miscellaneous Constraints	تحديد قيود متنوعة
+Specifying Slow/Fast Path Exceptions	تحديد استثناءات المسارات البطيئة/السريعة
+Using the Constraints Editor Windows	استخدام نوافذ Constraints Editor
+Viewing a Technology Schematic - XST	عرض مخطط تخطيطي للتقنية - XST
+Viewing a Timing Path as a Schematic	عرض مسار توقيت كمخطط تخطيطي
+Zooming Using the Zoom Select Button	التكبير والتصغير باستخدام زر تحديد التكبير
+BRAM Write Rate (%) - For Block RAM	معدل كتابة BRAM (%) - لذاكرة Block RAM
+Closing the Constraints Editor View	إغلاق عرض محرر القيود
+Connecting Signals to External Pins	توصيل الإشارات بالدبابيس الخارجية
+Contacting Xilinx Technical Support	الاتصال بالدعم الفني لشركة Xilinx
+Generating a Template from a Symbol	إنشاء قالب من رمز
+Generating an Advanced Power Report	إنشاء تقرير طاقة متقدم
+Getting Information about an Object	الحصول على معلومات حول كائن
+Implementation Improvement Overview	نظرة عامة على تحسين التنفيذ
+Implementation Strategies for CPLDs	استراتيجيات التنفيذ لشرائح CPLD
+Managing CORE Generator IP Catalogs	إدارة فهارس IP في CORE Generator
+PROM File Formatter Storage Targets	أهداف التخزين لمنسق ملفات PROM
+RTL and Technology Viewers Overview	نظرة عامة على عارضي RTL والتقنية
+Setting the Schematic Check Options	تعيين خيارات فحص المخطط
+Show Data Path in Technology Viewer	إظهار مسار البيانات في Technology Viewer
+Specifying a Global Pad to Pad Time	تحديد الزمن العام من الطرف إلى الطرف (Pad to Pad)
+Stop Writing to Boundary-Scan Files	إيقاف الكتابة إلى ملفات المسح الحدودي (Boundary-Scan)
+Tools for Use During Implementation	أدوات للاستخدام أثناء التنفيذ
+Updating Tool and IP (XilinxNotify)	تحديث الأداة ونواة IP (XilinxNotify)
+Viewing an IP Core Product Web Page	عرض صفحة ويب منتج نواة IP
+Views in the XPower Analyzer Window	طرق العرض في نافذة XPower Analyzer
+Working with Architecture Wizard IP	العمل مع نوى IP الخاصة بـ Architecture Wizard
+Working with CORE Generator Tool IP	العمل مع نوى IP لأداة CORE Generator
+Working with Objects in a Schematic	العمل مع الكائنات في المخطط التخطيطي
+Working with Project Source Control	العمل مع التحكم في مصادر المشروع
+Working with Source Control Systems	العمل مع أنظمة التحكم في المصادر
+Available Boundary-Scan Operations	عمليات المسح الحدودي المتاحة
+Creating Custom Language Templates	إنشاء قوالب لغة مخصصة
+Creating an Offsets Summary Report	إنشاء تقرير ملخص الإزاحات
+Cross Probing from Timing Analyzer	الفحص التبادلي من Timing Analyzer
+Development System Reference Guide	الدليل المرجعي لنظام التطوير
+Enabling or Disabling Path Tracing	تمكين تتبع المسارات أو تعطيله
+Generating System ACE MPM/SC Files	إنشاء ملفات System ACE MPM/SC
+Generating and Viewing a Schematic	إنشاء مخطط الدائرة وعرضه
+Grouping Constraints by Clock Edge	تجميع القيود حسب حافة الساعة
+Grouping Upstream Elements by Nets	تجميع العناصر السابقة حسب شبكات التوصيل (Nets)
+Keyboard Shortcuts (Function Keys)	اختصارات لوحة المفاتيح (مفاتيح الوظائف)
+Managing the Configuration Project	إدارة مشروع التهيئة
+RTL and Technology Viewers Toolbar	شريط أدوات عارضي RTL والتقنية
+Reading the eFUSE Control Register	قراءة مُسجِّل التحكم في eFUSE
+Schematic Design Flow (Standalone)	مسار تصميم المخططات (المستقل)
+Schematic and Symbol Editors Files	ملفات محرري المخططات والرموز
+Setting CORE Generator Preferences	تعيين تفضيلات CORE Generator
+Setting the eFUSE Control Register	تعيين مُسجِّل تحكم eFUSE
+Specifying a Relative Clock Period	تحديد فترة ساعة نسبية
+Tutorials and Video Demonstrations	البرامج التعليمية والعروض المرئية
+Updating Obsolete Symbol Instances	تحديث مثيلات الرموز المتقادمة
+Verifying Performance Requirements	التحقق من متطلبات الأداء
+Viewing a Block in a New Schematic	عرض كتلة في مخطط تخطيطي جديد
+Working with Verilog Include Files	العمل مع ملفات التضمين في Verilog
+XPower Analyzer Accuracy Checklist	قائمة التحقق من دقة XPower Analyzer
+Accessing iMPACT for CPLD Designs	الوصول إلى iMPACT لتصاميم CPLD
+Accessing iMPACT for FPGA Designs	الوصول إلى iMPACT لتصاميم FPGA
+Adding Text Using Auto-Completion	إضافة نص باستخدام الإكمال التلقائي
+Adding a Source File to a Project	إضافة ملف مصدري إلى مشروع
+Additional Simulation Information	معلومات محاكاة إضافية
+Boundary-Scan State Machine Debug	تصحيح آلة الحالة للمسح الحدودي
+CORE Generator Project Properties	خصائص مشروع CORE Generator
+Common Issues and Debug Solutions	المشكلات الشائعة وحلول التصحيح
+Converting End of Line Characters	تحويل أحرف نهاية السطر
+Creating an Output Register Group	إنشاء مجموعة مُسجِّلات خرج
+Cross Probing to HDL Source Files	الفحص التبادلي إلى ملفات مصدر HDL
+Displaying Attributes in a Symbol	عرض السمات في رمز
+Displaying a Symbol Instance Name	عرض اسم مثيل رمز
+Drawing Wires with Manual Routing	رسم الأسلاك بالتوجيه اليدوي
+Editing a Symbol from a Schematic	تحرير رمز من مخطط الدائرة
+Implementation Overview for CPLDs	نظرة عامة على التنفيذ لشرائح CPLD
+Implementation Overview for FPGAs	نظرة عامة على التنفيذ لشرائح FPGA
+Initializing Memory and Registers	تهيئة الذاكرة والمُسجِّلات
+Schematic and Symbol Editors Help	تعليمات محرري المخططات والرموز
+Setting Display and Print Options	تعيين خيارات العرض والطباعة
+Setting I/O External Terminations	تعيين الإنهاءات الخارجية لمنافذ I/O
+Setting the Analysis Effort Level	تعيين مستوى جهد التحليل
+Spartan-3A MultiBoot Descriptions	أوصاف MultiBoot في Spartan-3A
+Spartan-3E MultiBoot Descriptions	أوصاف MultiBoot في Spartan-3E
+Specifying Asynchronous Registers	تحديد المُسجِّلات غير المتزامنة
+Specifying Constraints on Outputs	تحديد القيود على المخرجات
+Understanding the ISE Design Flow	فهم مسار تصميم ISE
+Using Design Goals and Strategies	استخدام أهداف واستراتيجيات التصميم
+Using Symbols from Other Projects	استخدام رموز من مشاريع أخرى
+Using the ISE Viewing Environment	استخدام بيئة العرض في ISE
+Viewing Attributes in a Schematic	عرض السمات في مخطط
+Working with Messages and Reports	العمل مع الرسائل والتقارير
+Working with Project Source Files	العمل مع ملفات مصدر المشروع
+Xilinx Power Estimator User Guide	دليل مستخدم أداة تقدير الطاقة Xilinx Power Estimator
+Analyzing Implementation Results	تحليل نتائج التنفيذ
+Analyzing Post-Map Static Timing	تحليل التوقيت الثابت ما بعد Map
+Configuring Messages and Reports	تهيئة الرسائل والتقارير
+Creating Xilinx Flash/PROM Files	إنشاء ملفات Xilinx Flash/PROM
+Creating a Lower-Level Schematic	إنشاء مخطط تخطيطي لمستوى أدنى
+Creating an Input Register Group	إنشاء مجموعة مُسجِّلات دخل
+Creating and Editing a Schematic	إنشاء مخطط الدائرة وتحريره
+Cross Probing from Other Windows	الفحص التبادلي من النوافذ الأخرى
+Exploring Implementation Results	استكشاف نتائج التنفيذ
+FPGA Editor Debugging Strategies	استراتيجيات تصحيح الأخطاء في FPGA Editor
+Hiding or Showing Block Contents	إخفاء محتويات الكتلة أو إظهارها
+Implementation Analysis Overview	نظرة عامة على تحليل التنفيذ
+Importing Existing Customized IP	استيراد IP مخصص موجود
+Improving Implementation Results	تحسين نتائج التنفيذ
+Instantiating a Black Box Symbol	إنشاء مثيل لرمز صندوق أسود (Black Box)
+Moving Branch and Wire Endpoints	نقل نقاط نهاية الفروع والأسلاك
+Naming Multiple Symbol Instances	تسمية مثيلات رموز متعددة
+Opening the Boundary Scan Window	فتح نافذة المسح الحدودي
+Recovering from a System Failure	الاسترداد من عطل النظام
+Setting Environmental Properties	تعيين الخصائص البيئية
+Setting the Symbol Check Options	تعيين خيارات فحص الرمز
+Showing All Block Inputs/Outputs	إظهار جميع مدخلات/مخرجات الكتلة
+Spartan-6 MultiBoot Descriptions	أوصاف MultiBoot في Spartan-6
+Specifying Constraints on Inputs	تحديد القيود على المدخلات
+Understanding OFFSET Constraints	فهم قيود OFFSET
+Understanding PERIOD Constraints	فهم قيود PERIOD
+Verilog Design Flow (Standalone)	مسار تصميم Verilog (المستقل)
+Wrapping Text to the Window Size	التفاف النص حسب حجم النافذة
+XPower Analyzer CPLD Design Flow	تدفق تصميم CPLD في XPower Analyzer
+XPower Analyzer FPGA Design Flow	تدفق تصميم FPGA في XPower Analyzer
+Analyzing Implementation Errors	تحليل أخطاء التنفيذ
+Byte Peripheral Interface (BPI)	واجهة البايت الطرفية (BPI)
+Changing Default Activity Rates	تغيير معدلات النشاط الافتراضية
+Changing the Voltage ID Setting	تغيير إعداد معرف الجهد
+Checking Schematics and Symbols	فحص المخططات التخطيطية والرموز
+Core Customization GUI Overview	نظرة عامة على واجهة المستخدم الرسومية لتخصيص النواة
+Defining I/O Pin Configurations	تحديد تكوينات دبابيس الإدخال والإخراج (I/O)
+Getting Information about a LUT	الحصول على معلومات حول LUT
+Highlighting an Instance or Net	تمييز مثيل أو شبكة توصيل (Net)
+Introduction to eFUSE Registers	مقدمة إلى مُسجِّلات eFUSE
+Non-Volatile FPGA (Spartan-3AN)	رقاقة FPGA غير متطايرة (Spartan-3AN)
+Printing to a Custom Paper Size	الطباعة بحجم ورق مخصص
+RTL and Technology Viewers Help	تعليمات عارضي RTL والتقنية
+SPI, BPI, and NAND PROM Support	دعم ذواكر PROM من نوع SPI وBPI وNAND
+Setting Auto-Scroll Preferences	تعيين تفضيلات التمرير التلقائي
+Specifying Operating Conditions	تحديد ظروف التشغيل
+Viewing Timing Analysis Reports	عرض تقارير تحليل التوقيت
+Virtex-5 MultiBoot Descriptions	أوصاف MultiBoot لأجهزة Virtex-5
+Virtex-6 MultiBoot Descriptions	أوصاف MultiBoot لأجهزة Virtex-6
+Working with Buses and Bus Taps	العمل مع النواقل وتفرعات النواقل
+Working with Language Templates	العمل مع قوالب اللغة
+Zooming Using the Select Button	التكبير والتصغير باستخدام زر التحديد
+Adding IP Cores to Your Design	إضافة نوى IP إلى تصميمك
+Adding a Bus Tap During Wiring	إضافة وصلة ناقل أثناء التوصيل
+Copying and Pasting a Net Name	نسخ اسم شبكة ولصقه
+Creating a Custom Color Scheme	إنشاء نظام ألوان مخصص
+Creating a Top-Level Schematic	إنشاء مخطط تخطيطي للمستوى الأعلى
+Defining Placement Constraints	تحديد قيود التموضع
+Entering and Updating a Design	إدخال التصميم وتحديثه
+Generating System ACE CF Files	إنشاء ملفات System ACE CF
+Loading an iMPACT Project File	تحميل ملف مشروع iMPACT
+Merging Bits into a Single Bus	دمج البتات في ناقل واحد
+Navigating with Go To Commands	التنقل باستخدام أوامر الانتقال إلى
+Pushing into a Symbol Instance	الدخول إلى مثيل رمز
+Running and Stopping Processes	تشغيل العمليات وإيقافها
+Searching for Text in a Report	البحث عن نص في تقرير
+Searching the Design Hierarchy	البحث في التسلسل الهرمي للتصميم
+Selecting Block Pin Annotation	تحديد الشروح التوضيحية لدبابيس الكتلة
+Setting a Custom Compile Order	تعيين ترتيب تصريف مخصص
+Show Clock Path in FPGA Editor	إظهار مسار الساعة في FPGA Editor
+Specifying a Global Setup Time	تحديد زمن الإعداد العام
+Timing Analyzer Help for CPLDs	تعليمات Timing Analyzer لأجهزة CPLD
+Understanding the Project File	فهم ملف المشروع
+Viewing Objects in a Hierarchy	عرض الكائنات في التسلسل الهرمي
+Viewing Reports in HTML Format	عرض التقارير بتنسيق HTML
+Viewing Reports in Text Format	عرض التقارير بتنسيق نصي
+Viewing an RTL Schematic - XST	عرض مخطط تخطيطي RTL - XST
+Adjusting the Cooling Airflow	ضبط تدفق هواء التبريد
+Analyzing Unconstrained Paths	تحليل المسارات غير المقيدة
+Assigning a Constant to a Bus	تعيين قيمة ثابتة لناقل
+Command Line Tools User Guide	دليل مستخدم أدوات سطر الأوامر
+Creating Custom Color Schemes	إنشاء أنظمة ألوان مخصصة
+Creating a Customized IP Core	إنشاء نواة IP مخصصة
+Creating an Output Time Group	إنشاء مجموعة زمنية للخرج
+Creating and Managing Symbols	إنشاء الرموز وإدارتها
+Display Slack Equation Window	عرض نافذة معادلة هامش التوقيت (Slack)
+Editing ASYNC_REG Constraints	تحرير قيود ASYNC_REG
+Keyboard Shortcuts (Ctrl Key)	اختصارات لوحة المفاتيح (مفتاح Ctrl)
+Optimizing Design Constraints	تحسين قيود التصميم
+Optimizing Timing Performance	تحسين أداء التوقيت
+Saving an iMPACT Project File	حفظ ملف مشروع iMPACT
+Show Data Path in FPGA Editor	إظهار مسار البيانات في FPGA Editor
+Showing Formatting Characters	إظهار أحرف التنسيق
+Specifying Global Constraints	تحديد القيود العامة
+Timing Constraints Strategies	استراتيجيات قيود التوقيت
+Using Core Customization GUIs	استخدام واجهات تخصيص النوى الرسومية
+Using the Timing Objects List	استخدام قائمة كائنات التوقيت
+VHDL Design Flow (Standalone)	مسار تصميم VHDL (المستقل)
+Viewing an IP Core Data Sheet	عرض ورقة بيانات نواة IP
+Working with Netlist-Based IP	العمل مع نوى IP المعتمدة على Netlist
+Working with Symbol Instances	العمل مع مثيلات الرموز
+Adding Attributes to Objects	إضافة السمات إلى الكائنات
+Adding Input or Output Cones	إضافة مخاريط الدخل أو الخرج
+Adding a Bus Pin to a Symbol	إضافة دبوس ناقل إلى رمز
+Analyzing Device Utilization	تحليل استغلال موارد الجهاز
+CORE Generator Command Files	ملفات أوامر CORE Generator
+CORE Generator Tool Commands	أوامر أداة CORE Generator
+Constraints Editor Interface	واجهة محرر القيود
+Converting Text to Lowercase	تحويل النص إلى أحرف صغيرة
+Converting Text to Uppercase	تحويل النص إلى أحرف كبيرة
+Creating a Copy of a Project	إنشاء نسخة من مشروع
+Creating an Input Time Group	إنشاء مجموعة زمنية للدخل
+Creating an Output Pad Group	إنشاء مجموعة أطراف خرج
+Disabling Timing Constraints	تعطيل قيود التوقيت
+Generic Parallel PROM Screen	شاشة ذاكرة PROM متوازية عامة
+Instantiating a Clock Buffer	إنشاء مثيل لعازل الساعة (Clock Buffer)
+Keyboard Shortcuts (Alt Key)	اختصارات لوحة المفاتيح (مفتاح Alt)
+Rules for Xilinx Constraints	قواعد قيود Xilinx
+Setting Default Enable Rates	تعيين معدلات التمكين الافتراضية
+Setting Junction Temperature	تعيين درجة حرارة الوصلة
+Setting the Background Color	تعيين لون الخلفية
+Setting the Color of Objects	تعيين لون الكائنات
+Sharing Custom Color Schemes	مشاركة أنظمة الألوان المخصصة
+Showing New Objects in Color	إظهار الكائنات الجديدة بالألوان
+Specifying Multi-cycle Paths	تحديد المسارات متعددة الدورات
+Specifying Timing Exceptions	تحديد استثناءات التوقيت
+Timing Analyzer Output Files	ملفات إخراج Timing Analyzer
+Using Synplify for Synthesis	استخدام Synplify للتركيب
+Viewing Messages and Reports	عرض الرسائل والتقارير
+Adding a Bubble to a Symbol	إضافة فقاعة عكس إلى رمز
+Aligning I/O Marker Origins	محاذاة نقاط أصل علامات I/O
+Analyzing Power Consumption	تحليل استهلاك الطاقة
+Analyzing Timing Exceptions	تحليل استثناءات التوقيت
+Arranging Workspace Windows	ترتيب نوافذ مساحة العمل
+Batch Command Definitions A	تعريفات أوامر الوضع الدفعي A
+Batch Command Definitions B	تعريفات أوامر الوضع الدفعي B
+Batch Command Definitions C	تعريفات أوامر الوضع الدفعي C
+Batch Command Definitions D	تعريفات أوامر الوضع الدفعي D
+Batch Command Definitions E	تعريفات أوامر الوضع الدفعي E
+Batch Command Definitions F	تعريفات أوامر الوضع الدفعي F
+Batch Command Definitions G	تعريفات أوامر الوضع الدفعي G
+Batch Command Definitions H	تعريفات أوامر الوضع الدفعي H
+Batch Command Definitions I	تعريفات أوامر الوضع الدفعي I
+Batch Command Definitions L	تعريفات أوامر الوضع الدفعي L
+Batch Command Definitions P	تعريفات أوامر الوضع الدفعي P
+Batch Command Definitions Q	تعريفات أوامر الوضع الدفعي Q
+Batch Command Definitions R	تعريفات أوامر الوضع الدفعي R
+Batch Command Definitions S	تعريفات أوامر الوضع الدفعي S
+Batch Command Definitions V	تعريفات أوامر الوضع الدفعي V
+CORE Generator Command Line	سطر أوامر CORE Generator
+Command Line and Batch Mode	سطر الأوامر والوضع الدفعي
+Command Line vs. Batch Mode	سطر الأوامر مقابل الوضع الدفعي
+Constraints Editor Overview	نظرة عامة على محرر القيود
+Creating Clock to Pad Times	إنشاء أزمنة من الساعة إلى الطرف
+Creating Iterated Instances	إنشاء مثيلات متكررة
+Creating a Timegroup Report	إنشاء تقرير مجموعة زمنية
+Creating an Input Pad Group	إنشاء مجموعة أطراف دخل
+Default Activity Rates View	عرض معدلات النشاط الافتراضية
+Defining Timing Constraints	تحديد قيود التوقيت
+Editing a Clock to Pad Time	تحرير زمن الساعة إلى الطرف (Clock to Pad)
+Getting the Latest Software	الحصول على أحدث إصدار من البرنامج
+Implementing the Top Module	تنفيذ الوحدة العليا
+Manually Creating the Chain	إنشاء السلسلة يدويًا
+Output Load (pF) - For I/Os	حمل الخرج (pF) - لمنافذ I/O
+Programming eFUSE Registers	برمجة مُسجِّلات eFUSE
+Remote Device Configuration	تهيئة الجهاز عن بُعد
+Setting Ambient Temperature	تعيين درجة الحرارة المحيطة
+Specifying the Output Files	تحديد ملفات الإخراج
+Starting the CORE Generator	تشغيل CORE Generator
+The Clock Period Constraint	قيد فترة الساعة
+Timing Analyzer Input Files	ملفات إدخال Timing Analyzer
+Understanding Power Reports	فهم تقارير الطاقة
+Updating the Power Analysis	تحديث تحليل الطاقة
+Using SmartGuide Technology	استخدام تقنية SmartGuide
+Viewing Boundary-Scan Files	عرض ملفات المسح الحدودي (Boundary-Scan)
+Viewing Version Information	عرض معلومات الإصدار
+Working with State Machines	العمل مع آلات الحالة
+Working with VHDL Libraries	العمل مع مكتبات VHDL
+XPower Analyzer Terminology	مصطلحات XPower Analyzer
+Zynq-7000 Devices in iMPACT	أجهزة Zynq-7000 في iMPACT
+CORE Generator Main Window	النافذة الرئيسية لـ CORE Generator
+Changing the Target Device	تغيير الجهاز المستهدف
+Closing the CORE Generator	إغلاق CORE Generator
+Commenting a Block of Text	تعليق كتلة نصية
+Creating a Project Archive	إنشاء أرشيف مشروع
+Creating and Editing Files	إنشاء الملفات وتحريرها
+Finding Instances and Nets	البحث عن المثيلات وشبكات التوصيل (Nets)
+Finding and Replacing Text	البحث عن نص واستبداله
+Getting a Software License	الحصول على ترخيص البرنامج
+I/O Pin Planning with PACE	تخطيط دبابيس الإدخال والإخراج (I/O) باستخدام PACE
+ISE Design Suite Tutorials	الدروس التعليمية لـ ISE Design Suite
+Project Navigator Overview	نظرة عامة على مستكشف المشروع
+Reducing Power Consumption	تقليل استهلاك الطاقة
+Resetting All Path Filters	إعادة تعيين جميع مرشحات المسارات
+Setting Process Properties	تعيين خصائص العملية
+Showing the Next Drive Pin	إظهار دبوس القيادة التالي
+Specifying Paths to Ignore	تحديد المسارات المطلوب تجاهلها
+Viewing Clocks in a Design	عرض الساعات في التصميم
+Working with Reported Data	العمل مع البيانات الواردة في التقرير
+Adding Notes and Graphics	إضافة الملاحظات والرسومات
+Adding Xilinx Constraints	إضافة قيود Xilinx
+Adding a Bus Tap Manually	إضافة وصلة ناقل يدويًا
+Aligning Symbol Instances	محاذاة مثيلات الرموز
+Area Reduction Strategies	استراتيجيات تقليل المساحة
+Batch Command Definitions	تعريفات أوامر الوضع الدفعي
+Changing the Color Scheme	تغيير نظام الألوان
+Commenting a Line of Text	تعليق سطر نصي
+Configuration User Guides	أدلة مستخدم التهيئة
+Connecting a Net to a Bus	توصيل شبكة بناقل
+Constraints Entry Methods	طرق إدخال القيود
+Converting Spaces to Tabs	تحويل المسافات إلى علامات جدولة
+Converting Tabs to Spaces	تحويل علامات الجدولة إلى مسافات
+Creating and Modifying IP	إنشاء وحدات IP وتعديلها
+ISE Design Suite Overview	نظرة عامة على ISE Design Suite
+ISE Text Editor Interface	واجهة محرر نصوص ISE
+ISE Text Editor Workspace	مساحة عمل محرر نصوص ISE
+Listing Object Properties	سرد خصائص الكائن
+Navigating with Bookmarks	التنقل باستخدام الإشارات المرجعية
+Opening an iMPACT Project	فتح مشروع iMPACT
+PROM File Formatter Files	ملفات منسق ملفات PROM
+Power Estimation Features	ميزات تقدير الطاقة
+Reading the Device Status	قراءة حالة الجهاز
+Reducing Area Utilization	تقليل استهلاك المساحة
+Setting Color Preferences	تعيين تفضيلات الألوان
+Setting the Symbol Origin	تعيين نقطة أصل الرمز
+Show in Technology Viewer	إظهار في Technology Viewer
+Showing All Block Outputs	إظهار جميع مخرجات الكتلة
+Showing All Signal Blocks	إظهار جميع كتل الإشارات
+Showing the Next Load Pin	إظهار دبوس الحمل التالي
+Specifying Nets to Ignore	تحديد الشبكات المطلوب تجاهلها
+Stopping a Power Analysis	إيقاف تحليل الطاقة
+Timing Closure User Guide	دليل مستخدم استيفاء التوقيت (Timing Closure)
+Using the Project Browser	استخدام متصفح المشروع
+Viewing I/O Marker Traits	عرض سمات علامات الإدخال/الإخراج (I/O)
+Viewing the Bit/Bus Modes	عرض أوضاع البت/الناقل
+Wiring a Schematic Design	توصيل أسلاك تصميم مخطط تخطيطي
+Working with ISE Projects	العمل مع مشاريع ISE
+XPower Analyzer Interface	واجهة XPower Analyzer
+Adding a Pin to a Symbol	إضافة دبوس إلى رمز
+Adding a Symbol Instance	إضافة مثيل رمز
+CORE Generator Interface	واجهة CORE Generator
+Command Line Conventions	اصطلاحات سطر الأوامر
+Constraints Editor Files	ملفات محرر القيود
+Creating a Clocks Report	إنشاء تقرير الساعات
+Executing XSVF/SVF Files	تنفيذ ملفات XSVF/SVF
+I/O Pin Data Information	معلومات بيانات دبابيس الإدخال والإخراج (I/O)
+ISE Text Editor Overview	نظرة عامة على محرر نصوص ISE
+Miscellaneous Procedures	إجراءات متنوعة
+Naming a Symbol Instance	تسمية مثيل رمز
+Obtaining a Full License	الحصول على ترخيص كامل
+Operating System Support	دعم أنظمة التشغيل
+Optional HTML Formatting	تنسيق HTML الاختياري
+Pushing into an Instance	الدخول إلى مثيل
+Report Analysis Overview	نظرة عامة على تحليل التقارير
+Schematic Editor Toolbar	شريط أدوات محرر المخططات
+Searching for IP by Name	البحث عن IP بالاسم
+Showing All Block Inputs	إظهار جميع مدخلات الكتلة
+Timing Analysis Concepts	مفاهيم تحليل التوقيت
+Timing Analysis Overview	نظرة عامة على تحليل التوقيت
+Timing Analyzer Features	ميزات Timing Analyzer
+Timing Analyzer Overview	نظرة عامة على Timing Analyzer
+Timing Constraints Panel	لوحة قيود التوقيت
+Using Command Line Tools	استخدام أدوات سطر الأوامر
+Using Language Templates	استخدام قوالب اللغة
+Viewing the Available IP	عرض نوى IP المتاحة
+XPower Analyzer Overview	نظرة عامة على XPower Analyzer
+Xilinx Flash/PROM Screen	شاشة Xilinx Flash/PROM
+Analyzing Output Timing	تحليل توقيت الخرج
+Assigning Pin Locations	تعيين مواقع الدبابيس
+CORE Generator Overview	نظرة عامة على CORE Generator
+Changing a Sheet Number	تغيير رقم الورقة
+Constraints Editor Help	تعليمات محرر القيود
+Constraints Editor View	عرض محرر القيود
+Design Summary Overview	نظرة عامة على ملخص التصميم
+Editing IOB Constraints	تحرير قيود IOB
+Editing Message Filters	تحرير عوامل تصفية الرسائل
+Generating a Tcl Script	إنشاء نص برمجي بلغة Tcl
+ISE Text Editor Toolbar	شريط أدوات محرر نصوص ISE
+Opening Timing Analyzer	فتح محلل التوقيت
+Opening XPower Analyzer	فتح محلل XPower
+PlanAhead Tool Overview	نظرة عامة على أداة PlanAhead
+Power Analysis Overview	نظرة عامة على تحليل الطاقة
+Reading eFUSE Registers	قراءة مُسجِّلات eFUSE
+Regenerating an IP Core	إعادة توليد نواة IP
+Running the Fit Process	تشغيل عملية الملاءمة
+Running the Map Process	تشغيل عملية Map
+Setting Display Options	تعيين خيارات العرض
+Setting Project Options	تعيين خيارات المشروع
+Setting Supply Voltages	تعيين جهود التغذية
+Setting the Web Browser	تعيين متصفح الويب
+Showing and Hiding Text	إظهار النص وإخفاؤه
+Simulation Environments	بيئات المحاكاة
+Technology Viewer Files	ملفات Technology Viewer
+Working with Text Files	العمل مع الملفات النصية
+XPower Analyzer Toolbar	شريط أدوات XPower Analyzer
+Analyzing Design Setup	تحليل إعداد التصميم
+Analyzing Input Timing	تحليل توقيت الدخل
+Creating a New Project	إنشاء مشروع جديد
+Creating a Source File	إنشاء ملف مصدر
+Design Flow Within ISE	مسار التصميم داخل ISE
+Documentation Overview	نظرة عامة على الوثائق
+Editing a Title Symbol	تحرير رمز العنوان
+Files for Generated IP	ملفات IP المُنشأة
+Finding IP Information	البحث عن معلومات IP
+Hardware Documentation	وثائق العتاد
+Managing Project Files	إدارة ملفات المشروع
+Opening a Netlist File	فتح ملف قائمة التوصيلات
+Performance Strategies	استراتيجيات الأداء
+Schematic Check Errors	أخطاء فحص المخطط
+Setting Custom ThetaJA	تعيين قيمة ThetaJA مخصصة
+Setting Pin Attributes	تعيين سمات الدبابيس
+Setting the PDF Viewer	تعيين عارض ملفات PDF
+Showing Related Panels	إظهار اللوحات ذات الصلة
+System ACE CF Settings	إعدادات System ACE CF
+The Clock Domains View	عرض نطاقات الساعة
+Timing Analysis Issues	مشكلات تحليل التوقيت
+Using Example Projects	استخدام مشاريع الأمثلة
+Using the Design Views	استخدام عروض التصميم
+Verilog Reserved Words	الكلمات المحجوزة في Verilog
+View by Category Panel	لوحة العرض حسب الفئة
+Working with Processes	العمل مع العمليات
+XPower Analyzer Window	نافذة XPower Analyzer
+XST Synthesis Overview	نظرة عامة على التركيب المنطقي في XST
+Accuracy Designations	تصنيفات الدقة
+Adding a Title Symbol	إضافة رمز عنوان
+By Resource Type View	عرض حسب نوع المورد
+Command Line Switches	مفاتيح سطر الأوامر
+Confidence Level View	عرض مستوى الثقة
+Constraining a Design	تقييد تصميم
+Creating a Net Report	إنشاء تقرير شبكة
+Design Entry Overview	نظرة عامة على إدخال التصميم
+Disabling Constraints	تعطيل القيود
+Editing a Source File	تحرير ملف مصدر
+Functional Simulation	المحاكاة الوظيفية
+Generating PROM Files	إنشاء ملفات PROM
+Generic Parallel PROM	ذاكرة PROM متوازية عامة
+Highlighting Messages	تمييز الرسائل
+ISE Design Suite Help	تعليمات ISE Design Suite
+ISE Software Overview	نظرة عامة على برنامج ISE
+Implementing a Design	تنفيذ تصميم
+Project Settings View	عرض إعدادات المشروع
+Removing an Attribute	إزالة سمة
+Schematic Design Tips	نصائح تصميم المخططات
+Setting Figure Traits	تعيين سمات الأشكال
+Specifying Exceptions	تحديد الاستثناءات
+Symbol Editor Toolbar	شريط أدوات محرر الرموز
+Symbols and Instances	الرموز والمثيلات
+Synthesizing a Design	تركيب التصميم
+Using Message Filters	استخدام مرشحات الرسائل
+Vectorless Estimation	التقدير بدون متجهات اختبار
+Working with Projects	العمل مع المشاريع
+XPower Analyzer Files	ملفات XPower Analyzer
+Adding an I/O Marker	إضافة علامة I/O
+Additional Resources	موارد إضافية
+Architecture Support	دعم المعماريات
+Boundary-Scan Basics	أساسيات المسح الحدودي
+By Clock Domain View	عرض حسب نطاق الساعة
+Chain Integrity Test	اختبار سلامة السلسلة
+Checking a Schematic	فحص مخطط تخطيطي
+Command Line Options	خيارات سطر الأوامر
+Connecting to Cables	الاتصال بالكابلات
+Constraints Overview	نظرة عامة على القيود
+Control Path Tracing	تتبع مسار التحكم
+Creating Constraints	إنشاء القيود
+Creating Setup Times	إنشاء أزمنة الإعداد
+Creating a Schematic	إنشاء مخطط تخطيطي
+Customizing a Report	تخصيص تقرير
+Deleting Constraints	حذف القيود
+Design Flow Overview	نظرة عامة على مسار التصميم
+Editing a Constraint	تحرير قيد
+Editing a Setup Time	تحرير زمن الإعداد (Setup Time)
+Enabling Constraints	تمكين القيود
+Entering Constraints	إدخال القيود
+Highlighting Objects	تمييز الكائنات
+ISE Text Editor Help	تعليمات محرر نصوص ISE
+Indirect Programming	البرمجة غير المباشرة
+Modifying PROM Files	تعديل ملفات PROM
+Modifying an IP Core	تعديل نواة IP
+Naming Multiple Nets	تسمية شبكات متعددة
+Naming Your IP Cores	تسمية نوى IP الخاصة بك
+PlanAhead User Guide	دليل مستخدم PlanAhead
+Popup Menu Shortcuts	اختصارات القائمة المنبثقة
+Printing a Schematic	طباعة مخطط
+Querying Timing Data	الاستعلام عن بيانات التوقيت
+Removing I/O Markers	إزالة علامات I/O
+Selecting a UCF File	تحديد ملف UCF
+Showing New Messages	إظهار الرسائل الجديدة
+Simulation Libraries	مكتبات المحاكاة
+System ACE CF Screen	شاشة System ACE CF
+Timing Analyzer Help	تعليمات Timing Analyzer
+Timing Analyzer Tips	نصائح Timing Analyzer
+Timing Analyzer View	عرض Timing Analyzer
+Timing Report Window	نافذة تقرير التوقيت
+Using the Tools Menu	استخدام قائمة الأدوات
+Video Demonstrations	العروض المرئية
+XPower Analyzer Help	تعليمات XPower Analyzer
+Adding an Attribute	إضافة سمة
+Batch Mode Examples	أمثلة الوضع الدفعي
+Batch Mode Overview	نظرة عامة على الوضع الدفعي
+Boundary-Scan Files	ملفات المسح الحدودي
+CORE Generator Help	تعليمات CORE Generator
+Configuration Debug	تصحيح التهيئة
+Creating PROM Files	إنشاء ملفات PROM
+Data2MEM User Guide	دليل مستخدم Data2MEM
+Drawing a Rectangle	رسم مستطيل
+Editing Constraints	تحرير القيود
+Hiding Line Numbers	إخفاء أرقام الأسطر
+Hiding an Attribute	إخفاء سمة
+Linux Cable Drivers	برامج تشغيل الكابلات لنظام Linux
+PROM File Formatter	منسق ملفات PROM
+Regular Expressions	التعبيرات النمطية
+Saving a New Report	حفظ تقرير جديد
+Setting Color Rules	تعيين قواعد الألوان
+Setting Preferences	تعيين التفضيلات
+Show in FPGA Editor	إظهار في FPGA Editor
+Simulating a Design	محاكاة التصميم
+Simulation Overview	نظرة عامة على المحاكاة
+Symbol Check Errors	أخطاء فحص الرمز
+Timing Objects List	قائمة كائنات التوقيت
+Timing Report Index	فهرس تقرير التوقيت
+Undoing All Changes	التراجع عن جميع التغييرات
+Upgrading a Project	ترقية المشروع
+Using Filter by Net	استخدام التصفية حسب الشبكة
+Using Find in Files	استخدام البحث في الملفات
+Using a Partial Bus	استخدام ناقل جزئي
+VHDL Reserved Words	الكلمات المحجوزة في VHDL
+Viewing Constraints	عرض القيود
+Working with Blocks	العمل مع الكتل
+Working with Cables	العمل مع الكابلات
+Working with Sheets	العمل مع الأوراق
+Clock to Pad Times	أزمنة من الساعة إلى الطرف
+Comparing Projects	مقارنة المشاريع
+Creating Bookmarks	إنشاء إشارات مرجعية
+Creating a Project	إنشاء مشروع
+Deleting Bookmarks	حذف الإشارات المرجعية
+Device Information	معلومات الجهاز
+Filtering Commands	تصفية الأوامر
+Filtering Messages	تصفية الرسائل
+Generating Reports	إنشاء التقارير
+Keyboard Shortcuts	اختصارات لوحة المفاتيح
+Launch FPGA Editor	تشغيل FPGA Editor
+Naming Conventions	اصطلاحات التسمية
+Pad to Setup Times	أزمنة الإعداد من الطرف (Pad to Setup)
+Schematic Overview	نظرة عامة على المخطط
+Sorting Schematics	فرز المخططات
+Splitting a Window	تقسيم نافذة
+Tcl Reserved Words	الكلمات المحجوزة في Tcl
+Timing Report Body	متن تقرير التوقيت
+UCF Reserved Words	الكلمات المحجوزة في UCF
+Using Path Tracing	استخدام تتبع المسار
+Using SmartXplorer	استخدام SmartXplorer
+Viewing Project IP	عرض نوى IP للمشروع
+Working with Tools	العمل مع الأدوات
+Xilinx Flash/PROMs	شرائح Xilinx Flash/PROM
+Xilinx IP Overview	نظرة عامة على نوى Xilinx IP
+Analyzing Reports	تحليل التقارير
+By Hierarchy View	عرض حسب التسلسل الهرمي
+Changing Settings	تغيير الإعدادات
+Checking a Symbol	فحص رمز
+Closing a Project	إغلاق مشروع
+Constraints Guide	دليل القيود
+Creating a Symbol	إنشاء رمز
+Opening a Project	فتح مشروع
+Printing a Report	طباعة تقرير
+Reordering Sheets	إعادة ترتيب الأوراق
+Selecting Objects	تحديد الكائنات
+Source File Types	أنواع ملفات المصدر
+Text Color Coding	ترميز النص بالألوان
+Text Power Report	تقرير الطاقة النصي
+Timing Simulation	محاكاة التوقيت
+Using FPGA Editor	استخدام FPGA Editor
+Using Preferences	استخدام التفضيلات
+WebTalk in iMPACT	ميزة WebTalk في iMPACT
+Working with Nets	العمل مع الشبكات
+Adding a Bus Tap	إضافة وصلة ناقل
+Analyzing Timing	تحليل التوقيت
+Attribute Traits	سمات الخصائص
+Basic Path Types	أنواع المسارات الأساسية
+Closing a Design	إغلاق تصميم
+Closing a Report	إغلاق تقرير
+Deleting a Sheet	حذف ورقة
+Drawing a Circle	رسم دائرة
+FPGA Editor Help	تعليمات FPGA Editor
+Inserting a File	إدراج ملف
+Libraries Guides	أدلة المكتبات
+Navigating Files	التنقل بين الملفات
+Opening a Design	فتح تصميم
+Project IP Panel	لوحة IP للمشروع
+RTL Viewer Files	ملفات عارض RTL
+Reference Guides	الأدلة المرجعية
+Removing Objects	إزالة الكائنات
+Resizing a Sheet	تغيير حجم ورقة
+Running Analysis	تشغيل التحليل
+Saving a Project	حفظ مشروع
+Supported Cables	الكابلات المدعومة
+Tagging Messages	وسم الرسائل
+The Outputs View	عرض المخرجات
+Verifying Pinout	التحقق من توزيع الدبابيس
+iMPACT Interface	واجهة iMPACT
+Adding a Buffer	إضافة عازل (Buffer)
+Analyzing Power	تحليل الطاقة
+COE File Syntax	صيغة ملف COE
+Converting Text	تحويل النص
+Creating Groups	إنشاء المجموعات
+Creating a File	إنشاء ملف
+Getting Started	بدء الاستخدام
+ISim User Guide	دليل مستخدم ISim
+MultiBoot PROMs	ذواكر MultiBoot PROM
+Quiescent Power	طاقة السكون
+Running a Query	تشغيل استعلام
+Saving Settings	حفظ الإعدادات
+The Inputs View	عرض المدخلات
+Toggle Rate (%)	معدل التبديل (%)
+iMPACT Overview	نظرة عامة على iMPACT
+iMPACT Toolbars	أشرطة أدوات iMPACT
+Adding a Sheet	إضافة ورقة تخطيطية
+Creating a Bus	إنشاء ناقل
+Drawing a Line	رسم خط
+Drawing an Arc	رسم قوس
+Indenting Text	إضافة مسافة بادئة للنص
+Moving Objects	نقل الكائنات
+Nets and Buses	الشبكات والنواقل
+Opening a File	فتح ملف
+Reserved Words	الكلمات المحجوزة
+Selecting Text	تحديد النص
+Aligning Text	محاذاة النص
+Dynamic Power	الطاقة الديناميكية
+Naming a Port	تسمية منفذ
+One Step XSVF	XSVF بخطوة واحدة
+Options Panel	لوحة الخيارات
+Saving a File	حفظ ملف
+Symbols Panel	لوحة الرموز
+System ACE CF	System ACE CF
+Adding a Net	إضافة شبكة توصيل
+Close Design	إغلاق التصميم
+Color Legend	دليل الألوان
+Command Line	سطر الأوامر
+Design Flows	مسارات التصميم
+Details View	عرض التفاصيل
+Editing Text	تحرير النص
+Finding Text	البحث عن نص
+HDL Overview	نظرة عامة على HDL
+IP Licensing	ترخيص IP
+IP and Cores	وحدات IP والنوى
+Moving Wires	نقل الأسلاك
+Naming a Bus	تسمية ناقل
+Naming a Net	تسمية شبكة
+One Step SVF	SVF بخطوة واحدة
+Summary View	عرض الملخص
+Test Benches	منصات الاختبار (Test Benches)
+Text Markers	علامات النص
+iMPACT Files	ملفات iMPACT
+Adding Text	إضافة نص
+CPLD Design	تصميم CPLD
+Design Flow	مسار التصميم
+I/O Markers	علامات الإدخال والإخراج (I/O)
+IDCODE Test	اختبار IDCODE
+Open Design	فتح التصميم
+Signal Rate	معدل الإشارة
+User Guides	أدلة المستخدم
+iMPACT Help	تعليمات iMPACT
+Batch Mode	الوضع الدفعي
+Finding IP	البحث عن IP
+Using Help	استخدام التعليمات
+BPI Flash	ذاكرة فلاش BPI
+ISim Help	تعليمات ISim
+PACE Help	تعليمات PACE
+SPI Flash	ذاكرة فلاش SPI
+XCO Files	ملفات XCO
+Xilinx IP	نوى Xilinx IP

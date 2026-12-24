@@ -1,0 +1,99 @@
+# -*- coding: gbk -*-
+"""Emit the 176 ISim entries translated into all 9 non-English languages,
+as key=val lines per language, ready to append to each langs/lang_<code>.txt.
+Translations follow the existing per-language style in the dictionary."""
+import io, sys
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+KEYS_FILE = r"E:\ISE14.7_win\ISELangPlugin\build\isim_zh_new.txt"
+
+# Read the curated zh pairs as the source of truth (key -> zh).
+zh = {}
+for line in io.open(KEYS_FILE, encoding='utf-8'):
+    line = line.rstrip('\r\n')
+    if not line or '=' not in line: continue
+    k, v = line.split('=', 1)
+    zh[k] = v
+
+# Per-language translations. Each dict maps the ENGLISH key to that language.
+# Keep FPGA/EDA terms consistent with the existing dictionaries.
+L = {
+"es": {  # Spanish
+"&Add Marker":"&Agregar marcador","&Add To Wave Window":"&Agregar a la ventana de ondas",
+"&ASCII":"&ASCII","&Binary":"&Binario","&Break":"&Interrumpir","&Close  Ctrl+F4":"&Cerrar\tCtrl+F4",
+"&Cursors":"&Cursores","&Floating Ruler":"&Regla flotante","&Force Constant...":"&Forzar constante...",
+"&Go To Source Code":"&Ir al c車digo fuente","&Go To...":"&Ir a...","&Group":"&Agrupar",
+"&Hexadecimal":"&Hexadecimal","&Markers":"&Marcadores","&Next Marker":"&Marcador siguiente",
+"&Next Transition":"&Transici車n siguiente","&Octal":"&Octal","&Previous Marker":"&Marcador anterior",
+"&Previous Transition":"&Transici車n anterior","&Radix":"&Ra赤z","&Remove Force":"&Quitar forzado",
+"&Restart":"&Reiniciar","&Show Drivers":"&Mostrar controladores","&Signed Decimal":"&Decimal con signo",
+"&Snap To Transition":"&Ajustar a la transici車n","&Step":"&Paso","&Stop Searching":"&Detener b迆squeda",
+"&Ungroup":"&Desagrupar","&Unsigned Decimal":"&Decimal sin signo",
+"A Xilinx Application has encountered an unexpected error and will now terminate. For further assistance":"Una aplicaci車n Xilinx ha encontrado un error inesperado y se cerrar芍. Para m芍s ayuda",
+"A Xilinx Application has encountered an unexpected error. It is recommended that you save any unsaved w":"Una aplicaci車n Xilinx ha encontrado un error inesperado. Se recomienda guardar el trabajo no guardado",
+"A&dd Simulation Object...":"A&gregar objeto de simulaci車n...","Add Marker":"Agregar marcador",
+"Add Simulation Object...":"Agregar objeto de simulaci車n...","Add To Wave Configuration":"Agregar a la configuraci車n de ondas",
+"Adds a simualtion object to the waveform":"Agrega un objeto de simulaci車n a la forma de onda",
+"ASCII":"ASCII","Binary":"Binario","Break":"Interrumpir","Buffer":"B迆fer",
+"Changes the radix of the selected signal(s)":"Cambia la ra赤z de las se?ales seleccionadas",
+"Clear all":"Borrar todo","Collapses the selected elements into its parent bus":"Contrae los elementos seleccionados en su bus padre",
+"Combines the selected items into a group":"Combina los elementos seleccionados en un grupo","Constant":"Constante",
+"Creates a New Divider":"Crea un nuevo divisor","Creates a New Group":"Crea un nuevo grupo","Creates a New Virtual Bus":"Crea un nuevo bus virtual",
+"Delete All &Markers":"Eliminar todos los &marcadores","Delete All Markers":"Eliminar todos los marcadores","Event":"Evento",
+"Expands the selected bus to its individual bits":"Expande el bus seleccionado a sus bits individuales",
+"Floating Ruler":"Regla flotante","Force &Clock...":"Forzar &reloj...","Force a signal":"Forzar una se?al",
+"Force the selected signal to a constant value":"Fuerza la se?al seleccionada a un valor constante",
+"Force the selected signal to an alternating pattern (clock)":"Fuerza la se?al seleccionada a un patr車n alterno (reloj)",
+"Generate a clock":"Generar un reloj","Go To &Instantiation Source Code":"Ir al c車digo fuente de &instanciaci車n",
+"Go To &Latest Time":"Ir al &迆ltimo instante","Go To &Time 0":"Ir al &instante 0",
+"Go to Instantiation Source Code":"Ir al c車digo fuente de instanciaci車n","Go To Latest Time":"Ir al 迆ltimo instante",
+"Go To Source Code":"Ir al c車digo fuente","Go to the Next Marker":"Ir al marcador siguiente",
+"Go to the next transition":"Ir a la transici車n siguiente","Go to the Previous Marker":"Ir al marcador anterior",
+"Go to the previous transition":"Ir a la transici車n anterior","Go To Time 0":"Ir al instante 0","Go To...":"Ir a...",
+"Group":"Agrupar","Help Topic":"Tema de ayuda","Hexadecimal":"Hexadecimal","Inout":"Bidireccional","Input":"Entrada",
+"Internal Signal":"Se?al interna","ISim User Guide":"Gu赤a de usuario de ISim","Limit Elements":"Limitar elementos",
+"Limit the number of elements displayed":"Limita el n迆mero de elementos mostrados","Linkage":"Enlace","Markers":"Marcadores",
+"Memory Editor":"Editor de memoria","New &Virtual Bus":"Nuevo &bus virtual","New D&ivider":"Nuevo d&ivisor",
+"New Divider":"Nuevo divisor","New Gr&oup":"Nuevo gr&upo","New Group":"Nuevo grupo","New Virtual Bus":"Nuevo bus virtual",
+"Next Marker":"Marcador siguiente","Next Transition":"Transici車n siguiente","Octal":"Octal",
+"Opens ISim Help Topic":"Abre el tema de ayuda de ISim","Opens ISim Quick Reference Guide":"Abre la gu赤a de referencia r芍pida de ISim",
+"Opens ISim User Guide":"Abre la gu赤a de usuario de ISim","Output":"Salida","Pause":"Pausa",
+"Previous Marker":"Marcador anterior","Previous Transition":"Transici車n anterior","Quick Reference Guide":"Gu赤a de referencia r芍pida",
+"Radix":"Ra赤z","Re&launch":"Re&lanzar","Relaunch Simulation":"Relanzar simulaci車n",
+"Release a Forced signal":"Liberar una se?al forzada","Release force for the selected signal":"Libera el forzado de la se?al seleccionada",
+"Removes the group and moves the elements to the parent group":"Elimina el grupo y mueve los elementos al grupo padre",
+"Restart":"Reiniciar","Run &All":"Ejecutar &todo","Run All":"Ejecutar todo","Run For":"Ejecutar durante",
+"Run for the time specified on the toolbar":"Ejecuta durante el tiempo especificado en la barra de herramientas",
+"S&wap Cursors":"Intercambiar &cursores","Search":"Buscar","Select in Wave Configuration":"Seleccionar en configuraci車n de ondas",
+"Select in Wave Window":"Seleccionar en ventana de ondas","Set As Active Simulation":"Establecer como simulaci車n activa",
+"Show all elements":"Mostrar todos los elementos","Show Drivers":"Mostrar controladores","Show the drivers for the selected signal":"Muestra los controladores de la se?al seleccionada",
+"Signed Decimal":"Decimal con signo","Snap To Transition":"Ajustar a la transici車n","Step":"Paso","Stop Searching":"Detener b迆squeda",
+"Swap Cursors":"Intercambiar cursores","Sync Time":"Sincronizar tiempo","To Cu&rsors":"A los &cursores",
+"Toggle the filtering of Buffers":"Alterna el filtrado de b迆feres","Toggle the filtering of Constants":"Alterna el filtrado de constantes",
+"Toggle the filtering of Events":"Alterna el filtrado de eventos","Toggle the filtering of Inouts":"Alterna el filtrado de bidireccionales",
+"Toggle the filtering of Inputs":"Alterna el filtrado de entradas","Toggle the filtering of Internal Signals":"Alterna el filtrado de se?ales internas",
+"Toggle the filtering of Linkages":"Alterna el filtrado de enlaces","Toggle the filtering of Outputs":"Alterna el filtrado de salidas",
+"Toggle the filtering of Variables":"Alterna el filtrado de variables","Toggle the filtering of Verilog Blocks":"Alterna el filtrado de bloques Verilog",
+"Toggle the filtering of Verilog Modules":"Alterna el filtrado de m車dulos Verilog","Toggle the filtering of Verilog Processes":"Alterna el filtrado de procesos Verilog",
+"Toggle the filtering of Verilog Tasks":"Alterna el filtrado de tareas Verilog","Toggle the filtering of VHDL Blocks":"Alterna el filtrado de bloques VHDL",
+"Toggle the filtering of VHDL Entities":"Alterna el filtrado de entidades VHDL","Toggle the filtering of VHDL Packages":"Alterna el filtrado de paquetes VHDL",
+"Toggle the filtering of VHDL Processes":"Alterna el filtrado de procesos VHDL",
+"Turns the floating ruler on/off":"Activa/desactiva la regla flotante","Ungroup":"Desagrupar","Unsigned Decimal":"Decimal sin signo",
+"Use black background color scheme":"Usar esquema de color de fondo negro","Uses ASCII representation":"Usa representaci車n ASCII",
+"Uses binary representation":"Usa representaci車n binaria","Uses Default representation":"Usa representaci車n predeterminada",
+"Uses hexadecimal representation":"Usa representaci車n hexadecimal","Uses octal representation":"Usa representaci車n octal",
+"Uses signed decimal representation":"Usa representaci車n decimal con signo","Uses unsigned decimal representation":"Usa representaci車n decimal sin signo",
+"Variable":"Variable","Verilog Block":"Bloque Verilog","Verilog Process":"Proceso Verilog","Verilog Task":"Tarea Verilog",
+"VHDL Block":"Bloque VHDL","VHDL Entity":"Entidad VHDL","VHDL Process":"Proceso VHDL",
+"Wave O&bjects":"Objetos de &onda","Wave Objects":"Objetos de onda","Zoom to Cursors":"Zoom a los cursores",
+"Breakpoints":"Puntos de interrupci車n","Clear Console":"Limpiar consola","Instances and Processes":"Instancias y procesos",
+"Instance and Process Name":"Nombre de instancia y proceso","Block Type":"Tipo de bloque","Design Unit":"Unidad de dise?o",
+"Objects":"Objetos","Object Name":"Nombre de objeto","Data Type":"Tipo de datos","Compilation Log":"Registro de compilaci車n",
+"Memory":"Memoria","Search Results":"Resultados de b迆squeda","Simulation Objects":"Objetos de simulaci車n",
+},
+}
+print("zh keys:", len(zh))
+print("es entries:", len(L["es"]))
+missing = [k for k in zh if k not in L["es"]]
+print("missing es:", len(missing))
+for m in missing[:10]: print("  ", m)

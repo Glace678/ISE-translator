@@ -1,0 +1,934 @@
+# Xilinx ISE 14.7 HTML fragments (es)
+No Errors Found=No se encontraron errores
+No Warnings Found=No se encontraron advertencias
+<B>Project File:</B>=<B>Archivo de proyecto:</B>
+<B>Module Name:</B>=<B>Nombre del módulo:</B>
+<B>Target Device:</B>=<B>Dispositivo de destino:</B>
+<B>Product Version:</B>=<B>Versión del producto:</B>
+<b>Parser Errors:</b>=<b>Errores del analizador:</b>
+<B>Implementation State:</B>=<B>Estado de implementación:</B>
+<B>Design Goal:</B>=<B>Objetivo de diseño:</B>
+<B>Design Strategy:</B>=<B>Estrategia de diseño:</B>
+<B>Environment:</B>=<B>Entorno:</B>
+<B>Routing Results:</B>=<B>Resultados del enrutamiento:</B>
+<B>Timing Constraints:</B>=<B>Restricciones de temporización:</B>
+<B>Final Timing Score:</B>=<B>Puntuación final de temporización:</B>
+<B>Errors:</B>=<B>Errores:</B>
+<B>Warnings:</B>=<B>Advertencias:</B>
+<B>Errors</B>=<B>Errores</B>
+<B>Warnings</B>=<B>Advertencias</B>
+<B>Infos</B>=<B>Información</B>
+<B>Report Name</B>=<B>Nombre del informe</B>
+<B>Status</B>=<B>Estado</B>
+<B>Generated</B>=<B>Generado</B>
+<B>Report</B>=<B>Informe</B>
+<B>Flip Flops Used</B>=<B>Flip-flops utilizados</B>
+<B>LUTs Used</B>=<B>LUT utilizadas</B>
+<B>BRAMS Used</B>=<B>BRAM utilizadas</B>
+<b>Date Generated:</b>=<b>Fecha de generación:</b>
+<B> Environment Settings </B>=<B> Configuración del entorno </B>
+Post-PAR Static Timing Report=Informe de temporización estática tras emplazamiento y enrutamiento
+Place and Route Report=Informe de emplazamiento y enrutamiento
+Synthesis Report=Informe de síntesis
+Translation Report=Informe de conversión de netlist
+Map Report=Informe de Map
+Power Report=Informe de potencia
+Bitgen Report=Informe de Bitgen
+ISIM Simulator Log=Registro del simulador ISIM
+Project Status (=Estado del proyecto (
+No Errors=Sin errores
+No Warnings=Sin advertencias
+>Current<=>Actual<
+>New<=>Nuevo<
+Detailed Reports=Informes detallados
+Secondary Reports=Informes secundarios
+Open Report In New Tab=Abrir informe en una pestaña nueva
+Project Status=Estado del proyecto
+<B>Device Utilization Summary</B>=<B>Resumen de utilización del dispositivo</B>
+<B>Logic Utilization</B>=<B>Utilización de la lógica</B>
+<B>Used</B>=<B>Utilizado</B>
+<B>Available</B>=<B>Disponible</B>
+<B>Utilization</B>=<B>Utilización</B>
+<B>Note(s)</B>=<B>Nota(s)</B>
+Total Number of 4 input LUTs=Número total de LUT de 4 entradas
+Number of Slice Flip Flops=Número de flip-flops de slice
+Number of occupied Slices=Número de slices ocupadas
+Number of Slices containing only related logic=Número de slices que contienen solo lógica relacionada
+Number of Slices containing unrelated logic=Número de slices que contienen lógica no relacionada
+Number of 4 input LUTs=Número de LUT de 4 entradas
+Number of BUFGMUXs=Número de BUFGMUX
+Number of bonded =Número de elementos enlazados: 
+Average Fanout of Non-Clock Nets=Fanout medio de redes que no son de reloj
+<TD>Mapped</TD>=<TD>Mapeado</TD>
+<TD>Out of Date</TD>=<TD>Desactualizado</TD>
+<TD>Synthesized</TD>=<TD>Sintetizado</TD>
+<TD>Translated</TD>=<TD>Netlist convertida</TD>
+<TD>Placed</TD>=<TD>Emplazado</TD>
+<TD>Routed</TD>=<TD>Enrutado</TD>
+<TD>Up To Date</TD>=<TD>Actualizado</TD>
+<TD>Queued</TD>=<TD>En cola</TD>
+<TD>Running</TD>=<TD>Ejecutándose</TD>
+<TD>Aborted</TD>=<TD>Anulado</TD>
+Xilinx Default (unlocked)=Predeterminado de Xilinx (desbloqueado)
+System Settings=Configuración del sistema
+Balanced=Equilibrado
+Bitgen=Bitgen
+<h3 align=center><b>Welcome to the ISE® Design Suite</b></h3>	<h3 align=center><b>Bienvenido a la suite de diseño ISE®</b></h3>
+<a href="HELP_TUTORIALS">Tutorials on the Web</a><br>	<a href="HELP_TUTORIALS">Tutoriales en la web</a><br>
+<a href="HELP_DESIGN_RESOURCES">Design Resources</a><br>	<a href="HELP_DESIGN_RESOURCES">Recursos de diseño</a><br>
+<a href="HELP_APP_NOTES">Application Notes</a>	<a href="HELP_APP_NOTES">Notas de aplicación</a>
+<B>Performance Summary</B>=<B>Resumen de rendimiento</B>
+<B>Pinout Data:</B>=<B>Datos de pines:</B>
+<B>Clock Data:</B>=<B>Datos de reloj:</B>
+Performance Summary=Resumen de rendimiento
+Pinout Data:=Datos de pines:
+Pinout Report=Informe de asignación de pines
+Clock Data:=Datos de reloj:
+Clock Report=Informe de reloj
+Programming File Generated=Archivo de programación generado
+All Signals Completely Routed=Todas las señales completamente enrutadas
+(Timing Report)=(Informe de temporización)
+WebTalk Report=Informe WebTalk
+WebTalk Log File=Archivo de registro WebTalk
+
+; ISE Help TOC titles - multiword only (longest first)
+Using RTL Coding and Synthesis Techniques to Reduce Area Utilization and Power Consumption	Uso de técnicas de codificación RTL y síntesis para reducir la utilización de área y el consumo de potencia
+Creating an Analyze Against User Specified Paths by Defining Clock and I/O Timing report	Creación de un informe de Análisis frente a rutas especificadas por el usuario definiendo la temporización de reloj y E/S
+Creating an Analyze Against User Specified Paths by Defining Endpoints Report	Creación de un informe de Análisis frente a rutas especificadas por el usuario definiendo puntos finales
+Floorplanning and Assigning Placement Constraints with the PlanAhead Tool	Planificación de planta y asignación de restricciones de ubicación con la herramienta PlanAhead
+XST User Guide for Virtex-4, Virtex-5, Spartan-3, and Newer CPLD Devices	Guía del usuario de XST para dispositivos Virtex-4, Virtex-5, Spartan-3 y CPLD más recientes
+Creating an Analyze Against Auto Generated Timing Constraints Report	Creación de un informe de Análisis frente a restricciones de temporización generadas automáticamente
+Viewing a Technology Schematic - Synplify or Synplify Pro Software	Visualización de un esquema tecnológico - Software Synplify o Synplify Pro
+Creating Boundary-Scan Files without Cable and Board Connection	Creación de archivos Boundary-Scan sin conexión de cable y placa
+Specifying Registers to be Placed in Input/Output Blocks (IOBs)	Especificación de registros a ubicar en bloques de entrada/salida (IOB)
+Introduction to Indirect Programming - SPI or BPI Flash Memory	Introducción a la programación indirecta - Memoria Flash SPI o BPI
+Creating Boundary-Scan Files with Cable and Board Connection	Creación de archivos Boundary-Scan con conexión de cable y placa
+Viewing an RTL Schematic - Synplify or Synplify Pro Software	Visualización de un esquema RTL - Software Synplify o Synplify Pro
+XST User Guide for Virtex-6, Spartan-6, and 7 Series Devices	Guía del usuario de XST para dispositivos Virtex-6, Spartan-6 y 7 Series
+Displaying Attributes for a Symbol Instance in a Schematic	Visualización de atributos de una instancia de símbolo en un esquema
+Specifying a Feedback Path Delay for DCM/PLL/MMCM Analysis	Especificación de un retardo de ruta de realimentación para el análisis de DCM/PLL/MMCM
+Writing Operations to Boundary-Scan Files (SVF/STAPL/XSVF)	Escritura de operaciones en archivos Boundary-Scan (SVF/STAPL/XSVF)
+Exchanging Power Information With Xilinx Power Estimator	Intercambio de información de potencia con Xilinx Power Estimator
+Exploring Implementation Results with the PlanAhead Tool	Exploración de resultados de implementación con la herramienta PlanAhead
+Using Synthesis Techniques to Improve Timing Performance	Uso de técnicas de síntesis para mejorar el rendimiento de temporización
+Importing Power Information from Xilinx Power Estimator	Importación de información de potencia desde Xilinx Power Estimator
+Running the Generate Programming File Process for CPLDs	Ejecutar el proceso Generar archivo de programación para CPLD
+Running the Generate Programming File Process for FPGAs	Ejecutar el proceso Generar archivo de programación para FPGA
+What if the Design Exceeds the Power or Thermal Budget?	¿Qué sucede si el diseño supera el presupuesto térmico o de potencia?
+Creating a Constraint Audit File from the Command Line	Creación de un archivo de auditoría de restricciones desde la línea de comandos
+Creating a Constraint Audit File in Constraints Editor	Creación de un archivo de auditoría de restricciones en el Editor de restricciones
+Programming an SPI or BPI Flash Memory through an FPGA	Programar una memoria Flash SPI o BPI a través de una FPGA
+Adding a Bus Tap with Automatic Wiring and Net Naming	Agregar una derivación de bus con cableado automático y nombrado de redes
+Exporting Power Information to Xilinx Power Estimator	Exportación de información de potencia a Xilinx Power Estimator
+Opening a Design from Constraints Editor (Standalone)	Abrir un diseño desde Constraints Editor (independiente)
+Setting Background Display Preferences in a Schematic	Configurar las preferencias de visualización del fondo en un esquema
+Setting Command Line Options Using Process Properties	Configurar las opciones de línea de comandos mediante las propiedades del proceso
+Using Synplify or Synplify Pro Software for Synthesis	Uso del software Synplify o Synplify Pro para síntesis
+Checking for Obsolete Symbol Instances Automatically	Comprobación automática de instancias de símbolos obsoletas
+Adding Generated IP to a Design in a Schematic Flow	Agregar IP generada a un diseño en un flujo esquemático
+Obtaining a Full System Hardware Evaluation License	Obtener una licencia de evaluación completa de hardware del sistema
+Zynq-7000 All Programmable SoC Operations in iMPACT	Operaciones del SoC totalmente programable Zynq-7000 en iMPACT
+Adding Generated IP to a Project Navigator Project	Agregar IP generada a un proyecto de Project Navigator
+Generating and Executing SVF, XSVF, or STAPL Files	Generación y ejecución de archivos SVF, XSVF o STAPL
+Setting Background Display Preferences in a Symbol	Configurar las preferencias de visualización del fondo en un símbolo
+Analyzing Power Consumption Using XPower Analyzer	Análisis del consumo de potencia con XPower Analyzer
+Naming Symbol Instances Using Auto-Increment Mode	Nombrar instancias de símbolo mediante el modo de autoincremento
+Opening Constraints Editor from Project Navigator	Abrir Constraints Editor desde Project Navigator
+Grouping Constraints by DCM/PLL/MMCM Output Pins	Agrupación de restricciones por pines de salida de DCM/PLL/MMCM
+Opening Constraints Editor from the Command Line	Abrir Constraints Editor desde la línea de comandos
+Popping to a Symbol Instance's Calling Schematic	Subir al esquema que llama a una instancia de símbolo
+Finding Design Areas Where Power Can be Reduced	Búsqueda de áreas de diseño donde se puede reducir la potencia
+Configuring Devices Using Boundary Scan (JTAG)	Configuración de dispositivos mediante Boundary Scan (JTAG)
+Displaying Attributes for a Net in a Schematic	Visualización de atributos de una red en un esquema
+Reducing Runtime and Preserving Design Results	Reducir el tiempo de ejecución y conservar los resultados del diseño
+Changing the Orientation of a Symbol Instance	Cambio de la orientación de una instancia de símbolo
+Creating a Timing Constraints Analysis Report	Creación de un informe de análisis de restricciones de temporización
+Preferences Dialog Box - Timing Analyzer Page	Cuadro de diálogo Preferencias - Página de Timing Analyzer
+Starting the CORE Generator within Xilinx ISE	Inicio de CORE Generator dentro de Xilinx ISE
+Working with Microprocessor and Peripheral IP	Trabajo con IP de microprocesadores y periféricos
+iMPACT Flows Panel and iMPACT Processes Panel	Panel Flujos de iMPACT y panel Procesos de iMPACT
+Analyzing Post-Place and Route Static Timing	Analizar la temporización estática posterior al emplazamiento y enrutamiento
+Changing Values for Multiple Design Elements	Cambio de valores para múltiples elementos de diseño
+Changing the Text Font Size of an I/O Marker	Cambio del tamaño de fuente del texto de un marcador de E/S
+Copying and Pasting Nets Using Paste Special	Copia y pegado de redes mediante Pegado especial
+Cross Probing from the Design Summary Report	Sondeo cruzado desde el informe de resumen de diseño
+Displaying a Timing Report for Cross Probing	Visualización de un informe de temporización para sondeo cruzado
+Multiple Bitstream Configuration (MultiBoot)	Configuración de múltiples flujos de bits (MultiBoot)
+Returning to the Previous View and Next View	Volver a la vista anterior y a la vista siguiente
+Accessing iMPACT from a Command-Line Prompt	Acceso a iMPACT desde la línea de comandos
+Adding Block Contents and Surrounding Logic	Agregar contenido de bloques y lógica circundante
+Adding a Copy of a Source File to a Project	Agregar una copia de un archivo fuente a un proyecto
+Alphabetical Listing of Batch Mode Commands	Lista alfabética de comandos del modo por lotes
+Changing the Default Output Capacitive Load	Cambio de la carga capacitiva de salida predeterminada
+ChipScope Pro Software and Cores User Guide	Guía del usuario de software y núcleos de ChipScope Pro
+Copying and Pasting from the Console Window	Copia y pegado desde la ventana de la consola
+Creating BPI PROM Files -- Paralleled PROMs	Creación de archivos PROM BPI -- PROM en paralelo
+Creating a PROM File for a Spartan-3AN FPGA	Creación de un archivo PROM para una FPGA Spartan-3AN
+Defining Locations for Messages and Reports	Definición de ubicaciones para mensajes e informes
+Implementation Strategies using FPGA Editor	Estrategias de implementación con FPGA Editor
+Memory Use and Runtime Strategies for FPGAs	Estrategias de uso de memoria y tiempo de ejecución para FPGA
+Performing CORE Generator Operations in ISE	Realizar operaciones de CORE Generator en ISE
+Setting Printing Preferences for Schematics	Configuración de preferencias de impresión para esquemáticos
+Understanding XPower Analyzer Power Reports	Comprensión de los informes de potencia de XPower Analyzer
+Using Message Filters from the Command Line	Uso de filtros de mensajes desde la línea de comandos
+Xilinx Trademarks and Copyright Information	Información de marcas comerciales y derechos de autor de Xilinx
+Categorical Listing of Batch Mode Commands	Lista por categorías de comandos del modo por lotes
+Changing an Attribute Value in a Schematic	Cambio de un valor de atributo en un esquemático
+Configuring or Programming a Target Device	Configuración o programación de un dispositivo de destino
+Grouping Constraints by Combinatorial Pins	Agrupación de restricciones por pines combinacionales
+Grouping Constraints by Instance/Hierarchy	Agrupación de restricciones por instancia/jerarquía
+Popping to an Instance's Calling Schematic	Subir al esquema que llama a una instancia
+RTL and Technology Viewers Explorer Wizard	Asistente del explorador de los visores RTL y de tecnología
+Technology Viewer - Timing View Schematics	Technology Viewer - Esquemáticos de la vista de temporización
+Changing the Orientation of an I/O Marker	Cambio de la orientación de un marcador de E/S
+Connecting a Partial Bus to an I/O Marker	Conexión de un bus parcial a un marcador de E/S
+Creating BPI PROM Files -- MultiBoot FPGA	Creación de archivos PROM BPI -- FPGA MultiBoot
+Creating SPI PROM Files -- MultiBoot FPGA	Creación de archivos PROM SPI -- FPGA MultiBoot
+Creating a Constraints Interaction Report	Creación de un informe de interacción de restricciones
+Defining Coefficient Values in a COE File	Definición de valores de coeficientes en un archivo COE
+Experimenting with Implementation Options	Experimentación con opciones de implementación
+Getting Information about a Xilinx Symbol	Obtención de información sobre un símbolo de Xilinx
+Migrating Projects from Previous Releases	Migrar proyectos de versiones anteriores
+Opening and Navigating the Design Summary	Abrir y navegar por el Resumen de diseño
+Performing the Power Consumption Analysis	Realizar el análisis de consumo de potencia
+Running the Place and Route (PAR) Process	Ejecutar el proceso Place and Route (PAR)
+Setting Color Preferences for New Objects	Configurar las preferencias de color para nuevos objetos
+Understanding the Front-End Design Parser	Comprensión del analizador sintáctico de diseño front-end
+Adding I/O Markers to an Empty Schematic	Agregar marcadores de E/S a un esquemático vacío
+Creating an Area Group from a Time Group	Creación de un grupo de área a partir de un grupo de tiempo
+Defining Memory Contents for RAM and ROM	Definición del contenido de memoria para RAM y ROM
+Does the Design Meet the Thermal Budget?	¿Cumple el diseño con el presupuesto térmico?
+Generating an HDL Template from a Symbol	Generación de una plantilla HDL a partir de un símbolo
+I/O Pin Planning with the PlanAhead Tool	Planificación de pines de E/S con la herramienta PlanAhead
+Intellectual Property and Cores Overview	Descripción general de propiedad intelectual y núcleos
+Node Activity Rate - Order of Precedence	Tasa de actividad de nodo - Orden de precedencia
+Power Reduction Strategies for Synthesis	Estrategias de reducción de potencia para síntesis
+Preparing a Schematic for Verilog Output	Preparar un esquema para salida Verilog
+Specifying MaxDelay and MaxSkew for Nets	Especificación de MaxDelay y MaxSkew para redes
+Technology Viewer - Timing View Overview	Technology Viewer - Descripción general de la vista de temporización
+Understanding the Power Analysis Reports	Comprensión de los informes de análisis de potencia
+Changing an Attribute Value in a Symbol	Cambio de un valor de atributo en un símbolo
+ChipScope Pro Tool Debugging Strategies	Estrategias de depuración con la herramienta ChipScope Pro
+Creating BPI PROM Files -- Single FPGAs	Creación de archivos PROM BPI -- FPGA individuales
+Design Performance Techniques for FPGAs	Técnicas de rendimiento de diseño para FPGA
+Disconnecting Branches from I/O Markers	Desconexión de ramas de los marcadores de E/S
+Enabling and Disabling Tip Dialog Boxes	Habilitación y deshabilitación de cuadros de diálogo de sugerencias
+Groups for Input and Output Constraints	Grupos para restricciones de entrada y salida
+Programming and Reading eFUSE Registers	Programar y leer registros eFUSE
+Running the ChipScope Pro Core Inserter	Ejecutar ChipScope Pro Core Inserter
+Running the Translate Process for CPLDs	Ejecutar el proceso de conversión de netlist (Translate) para CPLD
+Running the Translate Process for FPGAs	Ejecutar el proceso de conversión de netlist (Translate) para FPGA
+Schematic and Symbol Editors Components	Componentes de los editores de esquemas y símbolos
+Showing Start and End Markers for a Net	Visualización de marcadores de inicio y fin de una red
+Specifying Instances and Pins to Ignore	Especificación de instancias y pines a ignorar
+Changing Design Element Activity Rates	Cambio de tasas de actividad de elementos de diseño
+Changing the Polarity of an I/O Marker	Cambio de la polaridad de un marcador de E/S
+Configuration and Programming Overview	Descripción general de configuración y programación
+Creating SPI PROM Files - Single FPGAs	Creación de archivos PROM SPI - FPGA individuales
+Does the Design Meet the Power Budget?	¿Cumple el diseño con el presupuesto de potencia?
+Generating an SVF, XSVF, or STAPL File	Generación de un archivo SVF, XSVF o STAPL
+Getting the Latest IP and Tool Updates	Obtención de las últimas actualizaciones de IP y herramientas
+Grouping Constraints by Through Points	Agrupación de restricciones por puntos de paso
+Schematic and Symbol Editors Interface	Interfaz de los editores de esquemas y símbolos
+Schematic and Symbol Editors Workspace	Espacio de trabajo de los editores de esquemas y símbolos
+Showing or Hiding Messages and Reports	Visualización u ocultación de mensajes e informes
+Specifying an Independent Clock Period	Especificación de un período de reloj independiente
+Using Precision Software for Synthesis	Uso del software Precision para síntesis
+Viewing Constraints Interaction Report	Visualización del informe de interacción de restricciones
+Adding Files to System ACE CF Devices	Agregar archivos a dispositivos System ACE CF
+ChipScope Pro Tool Debugging Overview	Descripción general de depuración con la herramienta ChipScope Pro
+Clock Name - For Asynchronous Signals	Nombre de reloj - Para señales asíncronas
+Creating an Unconstrained Path Report	Creación de un informe de rutas sin restricciones
+Floorplanning with the PlanAhead Tool	Planificación de planta con la herramienta PlanAhead
+Generating a Symbol from an EDIF File	Generación de un símbolo a partir de un archivo EDIF
+Naming Nets Using Auto-Increment Mode	Nombrar redes mediante el modo de autoincremento
+Performing In-System Design Debugging	Realizar la depuración del diseño en el sistema
+Preparing a Schematic for VHDL Output	Preparar un esquema para salida VHDL
+Reals, Times, Realtimes, and Integers	Tipos real, time, realtime e integer
+Schematic and Symbol Editors Overview	Descripción general de los editores de esquemas y símbolos
+Specifying a Global Clock to Pad Time	Especificación de un tiempo global de reloj a pad
+Synthesis and Simulation Design Guide	Guía de diseño de síntesis y simulación
+Using Synplify Software for Synthesis	Uso del software Synplify para síntesis
+Viewing Answer Records for an IP Core	Visualización de registros de respuestas para un núcleo IP
+Viewing Information about a Schematic	Visualización de información sobre un esquema
+Viewing a Netlist File as a Schematic	Visualización de un archivo netlist como esquema
+Working with System Generator Modules	Trabajo con módulos de System Generator
+Adding Code Using Language Templates	Agregar código usando plantillas de lenguaje
+Analyzing Clock Resource Utilization	Analizar la utilización de recursos de reloj
+Analyzing Synchronous Element Timing	Análisis de temporización de elementos síncronos
+BRAM Enable Rate (%) - For Block RAM	Tasa de habilitación de BRAM (%) - Para RAM de bloque
+Configuring and Programming a Device	Configuración y programación de un dispositivo
+Creating Generic Parallel PROM Files	Creación de archivos PROM paralelos genéricos
+Creating or Editing a Symbol Library	Creación o edición de una biblioteca de símbolos
+Drawing Wires with Automatic Routing	Dibujo de cables con enrutamiento automático
+Generating a Symbol from an NGC File	Generación de un símbolo a partir de un archivo NGC
+Generating a Target PROM or ACE File	Generación de un archivo PROM o ACE de destino
+Grouping Downstream Elements by Nets	Agrupación de elementos descendentes por redes
+Importing a Custom Compile File List	Importación de una lista personalizada de archivos de compilación
+Initializing the Boundary-Scan Chain	Inicialización de la cadena Boundary-Scan
+Introduction to Boundary-Scan (JTAG)	Introducción a Boundary-Scan (JTAG)
+Mixed-Language Design Considerations	Consideraciones de diseño en lenguaje mixto
+RTL and Technology Viewers Interface	Interfaz de los visores RTL y de tecnología
+RTL and Technology Viewers Workspace	Espacio de trabajo de los visores RTL y de tecnología
+Schematic to HDL Netlist Conventions	Convenciones de esquema a lista de conexiones HDL
+Show Clock Path in Technology Viewer	Mostrar ruta de reloj en Technology Viewer
+Specifying Miscellaneous Constraints	Especificación de restricciones varias
+Specifying Slow/Fast Path Exceptions	Especificación de excepciones de rutas lentas/rápidas
+Using the Constraints Editor Windows	Uso de las ventanas de Constraints Editor
+Viewing a Technology Schematic - XST	Visualización de un esquema tecnológico - XST
+Viewing a Timing Path as a Schematic	Visualización de una ruta de temporización como esquema
+Zooming Using the Zoom Select Button	Uso del zoom con el botón Selección de zoom
+BRAM Write Rate (%) - For Block RAM	Tasa de escritura de BRAM (%) - Para RAM de bloque
+Closing the Constraints Editor View	Cierre de la vista del Editor de restricciones
+Connecting Signals to External Pins	Conexión de señales a pines externos
+Contacting Xilinx Technical Support	Contacto con el soporte técnico de Xilinx
+Generating a Template from a Symbol	Generación de una plantilla a partir de un símbolo
+Generating an Advanced Power Report	Generación de un informe avanzado de potencia
+Getting Information about an Object	Obtención de información sobre un objeto
+Implementation Improvement Overview	Descripción general de la mejora de implementación
+Implementation Strategies for CPLDs	Estrategias de implementación para CPLD
+Managing CORE Generator IP Catalogs	Administrar catálogos de IP de CORE Generator
+PROM File Formatter Storage Targets	Destinos de almacenamiento del Formateador de archivos PROM
+RTL and Technology Viewers Overview	Descripción general de los visores RTL y de tecnología
+Setting the Schematic Check Options	Configuración de las opciones de comprobación de esquemáticos
+Show Data Path in Technology Viewer	Mostrar ruta de datos en Technology Viewer
+Specifying a Global Pad to Pad Time	Especificación de un tiempo global de pad a pad
+Stop Writing to Boundary-Scan Files	Detener la escritura en archivos Boundary-Scan
+Tools for Use During Implementation	Herramientas para usar durante la implementación
+Updating Tool and IP (XilinxNotify)	Actualización de herramientas e IP (XilinxNotify)
+Viewing an IP Core Product Web Page	Visualización de la página web del producto de un núcleo IP
+Views in the XPower Analyzer Window	Vistas en la ventana de XPower Analyzer
+Working with Architecture Wizard IP	Trabajo con IP de Architecture Wizard
+Working with CORE Generator Tool IP	Trabajo con IP de la herramienta CORE Generator
+Working with Objects in a Schematic	Trabajo con objetos en un esquema
+Working with Project Source Control	Trabajo con el control de código fuente del proyecto
+Working with Source Control Systems	Trabajo con sistemas de control de código fuente
+Available Boundary-Scan Operations	Operaciones de Boundary-Scan disponibles
+Creating Custom Language Templates	Creación de plantillas de lenguaje personalizadas
+Creating an Offsets Summary Report	Creación de un informe de resumen de offsets
+Cross Probing from Timing Analyzer	Sondeo cruzado desde Timing Analyzer
+Development System Reference Guide	Guía de referencia del sistema de desarrollo
+Enabling or Disabling Path Tracing	Habilitación o deshabilitación del seguimiento de rutas
+Generating System ACE MPM/SC Files	Generación de archivos System ACE MPM/SC
+Generating and Viewing a Schematic	Generación y visualización de un esquema
+Grouping Constraints by Clock Edge	Agrupación de restricciones por flanco de reloj
+Grouping Upstream Elements by Nets	Agrupación de elementos ascendentes por redes
+Keyboard Shortcuts (Function Keys)	Métodos abreviados de teclado (teclas de función)
+Managing the Configuration Project	Administrar el proyecto de configuración
+RTL and Technology Viewers Toolbar	Barra de herramientas de los visores RTL y de tecnología
+Reading the eFUSE Control Register	Leer el registro de control eFUSE
+Schematic Design Flow (Standalone)	Flujo de diseño esquemático (independiente)
+Schematic and Symbol Editors Files	Archivos de los editores de esquemas y símbolos
+Setting CORE Generator Preferences	Configurar las preferencias de CORE Generator
+Setting the eFUSE Control Register	Configuración del registro de control eFUSE
+Specifying a Relative Clock Period	Especificación de un período de reloj relativo
+Tutorials and Video Demonstrations	Tutoriales y demostraciones en vídeo
+Updating Obsolete Symbol Instances	Actualización de instancias de símbolos obsoletas
+Verifying Performance Requirements	Verificación de requisitos de rendimiento
+Viewing a Block in a New Schematic	Visualización de un bloque en un nuevo esquema
+Working with Verilog Include Files	Trabajo con archivos de inclusión Verilog
+XPower Analyzer Accuracy Checklist	Lista de verificación de precisión de XPower Analyzer
+Accessing iMPACT for CPLD Designs	Acceso a iMPACT para diseños CPLD
+Accessing iMPACT for FPGA Designs	Acceso a iMPACT para diseños FPGA
+Adding Text Using Auto-Completion	Agregar texto usando autocompletado
+Adding a Source File to a Project	Agregar un archivo fuente a un proyecto
+Additional Simulation Information	Información adicional de simulación
+Boundary-Scan State Machine Debug	Depuración de la máquina de estados Boundary-Scan
+CORE Generator Project Properties	Propiedades del proyecto de CORE Generator
+Common Issues and Debug Solutions	Problemas comunes y soluciones de depuración
+Converting End of Line Characters	Conversión de caracteres de fin de línea
+Creating an Output Register Group	Creación de un grupo de registros de salida
+Cross Probing to HDL Source Files	Sondeo cruzado hacia archivos fuente HDL
+Displaying Attributes in a Symbol	Visualización de atributos en un símbolo
+Displaying a Symbol Instance Name	Visualización del nombre de una instancia de símbolo
+Drawing Wires with Manual Routing	Dibujo de cables con enrutamiento manual
+Editing a Symbol from a Schematic	Edición de un símbolo desde un esquema
+Implementation Overview for CPLDs	Descripción general de implementación para CPLD
+Implementation Overview for FPGAs	Descripción general de implementación para FPGA
+Initializing Memory and Registers	Inicialización de memoria y registros
+Schematic and Symbol Editors Help	Ayuda de los editores de esquemas y símbolos
+Setting Display and Print Options	Configurar las opciones de visualización e impresión
+Setting I/O External Terminations	Establecer las terminaciones externas de E/S
+Setting the Analysis Effort Level	Configuración del nivel de esfuerzo de análisis
+Spartan-3A MultiBoot Descriptions	Descripciones de MultiBoot de Spartan-3A
+Spartan-3E MultiBoot Descriptions	Descripciones de MultiBoot de Spartan-3E
+Specifying Asynchronous Registers	Especificación de registros asíncronos
+Specifying Constraints on Outputs	Especificación de restricciones en salidas
+Understanding the ISE Design Flow	Comprensión del flujo de diseño de ISE
+Using Design Goals and Strategies	Uso de objetivos y estrategias de diseño
+Using Symbols from Other Projects	Uso de símbolos de otros proyectos
+Using the ISE Viewing Environment	Uso del entorno de visualización de ISE
+Viewing Attributes in a Schematic	Visualización de atributos en un esquemático
+Working with Messages and Reports	Trabajo con mensajes e informes
+Working with Project Source Files	Trabajo con archivos fuente del proyecto
+Xilinx Power Estimator User Guide	Guía del usuario de Xilinx Power Estimator
+Analyzing Implementation Results	Analizar resultados de implementación
+Analyzing Post-Map Static Timing	Analizar la temporización estática posterior a Map
+Configuring Messages and Reports	Configuración de mensajes e informes
+Creating Xilinx Flash/PROM Files	Creación de archivos Flash/PROM de Xilinx
+Creating a Lower-Level Schematic	Creación de un esquemático de nivel inferior
+Creating an Input Register Group	Creación de un grupo de registros de entrada
+Creating and Editing a Schematic	Creación y edición de un esquema
+Cross Probing from Other Windows	Sondeo cruzado desde otras ventanas
+Exploring Implementation Results	Exploración de resultados de implementación
+FPGA Editor Debugging Strategies	Estrategias de depuración de FPGA Editor
+Hiding or Showing Block Contents	Ocultación o visualización del contenido de bloques
+Implementation Analysis Overview	Descripción general del análisis de implementación
+Importing Existing Customized IP	Importación de IP personalizada existente
+Improving Implementation Results	Mejora de los resultados de implementación
+Instantiating a Black Box Symbol	Instanciación de un símbolo de caja negra
+Moving Branch and Wire Endpoints	Mover extremos de ramas y cables
+Naming Multiple Symbol Instances	Nombrar múltiples instancias de símbolo
+Opening the Boundary Scan Window	Abrir la ventana Boundary Scan
+Recovering from a System Failure	Recuperarse de un fallo del sistema
+Setting Environmental Properties	Configurar las propiedades del entorno
+Setting the Symbol Check Options	Configuración de las opciones de comprobación de símbolos
+Showing All Block Inputs/Outputs	Visualización de todas las entradas/salidas de bloque
+Spartan-6 MultiBoot Descriptions	Descripciones de MultiBoot de Spartan-6
+Specifying Constraints on Inputs	Especificación de restricciones en entradas
+Understanding OFFSET Constraints	Comprensión de las restricciones OFFSET
+Understanding PERIOD Constraints	Comprensión de las restricciones PERIOD
+Verilog Design Flow (Standalone)	Flujo de diseño Verilog (independiente)
+Wrapping Text to the Window Size	Ajuste de texto al tamaño de la ventana
+XPower Analyzer CPLD Design Flow	Flujo de diseño CPLD de XPower Analyzer
+XPower Analyzer FPGA Design Flow	Flujo de diseño FPGA de XPower Analyzer
+Analyzing Implementation Errors	Analizar errores de implementación
+Byte Peripheral Interface (BPI)	Interfaz periférica de bytes (BPI)
+Changing Default Activity Rates	Cambio de tasas de actividad predeterminadas
+Changing the Voltage ID Setting	Cambio de la configuración de ID de voltaje
+Checking Schematics and Symbols	Comprobación de esquemáticos y símbolos
+Core Customization GUI Overview	Descripción general de la interfaz gráfica de personalización de núcleos
+Defining I/O Pin Configurations	Definición de configuraciones de pines de E/S
+Getting Information about a LUT	Obtención de información sobre una LUT
+Highlighting an Instance or Net	Resaltado de una instancia o red
+Introduction to eFUSE Registers	Introducción a los registros eFUSE
+Non-Volatile FPGA (Spartan-3AN)	FPGA no volátil (Spartan-3AN)
+Printing to a Custom Paper Size	Imprimir en un tamaño de papel personalizado
+RTL and Technology Viewers Help	Ayuda de los visores RTL y de tecnología
+SPI, BPI, and NAND PROM Support	Compatibilidad con PROM SPI, BPI y NAND
+Setting Auto-Scroll Preferences	Configurar las preferencias de desplazamiento automático
+Specifying Operating Conditions	Especificación de condiciones de funcionamiento
+Viewing Timing Analysis Reports	Visualización de informes de análisis de temporización
+Virtex-5 MultiBoot Descriptions	Descripciones de MultiBoot de Virtex-5
+Virtex-6 MultiBoot Descriptions	Descripciones de MultiBoot de Virtex-6
+Working with Buses and Bus Taps	Trabajo con buses y derivaciones de bus
+Working with Language Templates	Trabajo con plantillas de lenguaje
+Zooming Using the Select Button	Uso del zoom con el botón Seleccionar
+Adding IP Cores to Your Design	Agregar núcleos IP a su diseño
+Adding a Bus Tap During Wiring	Agregar una derivación de bus durante el cableado
+Copying and Pasting a Net Name	Copia y pegado de un nombre de red
+Creating a Custom Color Scheme	Creación de un esquema de colores personalizado
+Creating a Top-Level Schematic	Creación de un esquemático de nivel superior
+Defining Placement Constraints	Definición de restricciones de ubicación
+Entering and Updating a Design	Introducción y actualización de un diseño
+Generating System ACE CF Files	Generación de archivos System ACE CF
+Loading an iMPACT Project File	Cargar un archivo de proyecto de iMPACT
+Merging Bits into a Single Bus	Combinar bits en un único bus
+Navigating with Go To Commands	Navegar con comandos Ir a
+Pushing into a Symbol Instance	Entrar en una instancia de símbolo
+Running and Stopping Processes	Ejecutar y detener procesos
+Searching for Text in a Report	Buscar texto en un informe
+Searching the Design Hierarchy	Buscar en la jerarquía de diseño
+Selecting Block Pin Annotation	Seleccionar anotación de pines de bloque
+Setting a Custom Compile Order	Configuración de un orden de compilación personalizado
+Show Clock Path in FPGA Editor	Mostrar ruta de reloj en FPGA Editor
+Specifying a Global Setup Time	Especificación de un tiempo de establecimiento global
+Timing Analyzer Help for CPLDs	Ayuda de Timing Analyzer para CPLD
+Understanding the Project File	Comprensión del archivo de proyecto
+Viewing Objects in a Hierarchy	Visualización de objetos en una jerarquía
+Viewing Reports in HTML Format	Visualización de informes en formato HTML
+Viewing Reports in Text Format	Visualización de informes en formato de texto
+Viewing an RTL Schematic - XST	Visualización de un esquema RTL - XST
+Adjusting the Cooling Airflow	Ajustar el flujo de aire de refrigeración
+Analyzing Unconstrained Paths	Análisis de rutas sin restricciones
+Assigning a Constant to a Bus	Asignación de una constante a un bus
+Command Line Tools User Guide	Guía del usuario de herramientas de línea de comandos
+Creating Custom Color Schemes	Creación de esquemas de colores personalizados
+Creating a Customized IP Core	Creación de un núcleo IP personalizado
+Creating an Output Time Group	Creación de un grupo de tiempo de salida
+Creating and Managing Symbols	Creación y administración de símbolos
+Display Slack Equation Window	Mostrar ventana de ecuación de holgura
+Editing ASYNC_REG Constraints	Edición de restricciones ASYNC_REG
+Keyboard Shortcuts (Ctrl Key)	Métodos abreviados de teclado (tecla Ctrl)
+Optimizing Design Constraints	Optimizar las restricciones de diseño
+Optimizing Timing Performance	Optimizar el rendimiento de temporización
+Saving an iMPACT Project File	Guardar un archivo de proyecto de iMPACT
+Show Data Path in FPGA Editor	Mostrar ruta de datos en FPGA Editor
+Showing Formatting Characters	Visualización de caracteres de formato
+Specifying Global Constraints	Especificación de restricciones globales
+Timing Constraints Strategies	Estrategias de restricciones de temporización
+Using Core Customization GUIs	Uso de interfaces gráficas de personalización de núcleos (GUI)
+Using the Timing Objects List	Uso de la lista de objetos de temporización
+VHDL Design Flow (Standalone)	Flujo de diseño VHDL (independiente)
+Viewing an IP Core Data Sheet	Visualización de la hoja de datos de un núcleo IP
+Working with Netlist-Based IP	Trabajo con IP basada en netlist
+Working with Symbol Instances	Trabajo con instancias de símbolos
+Adding Attributes to Objects	Agregar atributos a objetos
+Adding Input or Output Cones	Agregar conos de entrada o salida
+Adding a Bus Pin to a Symbol	Agregar un pin de bus a un símbolo
+Analyzing Device Utilization	Analizar la utilización del dispositivo
+CORE Generator Command Files	Archivos de comandos de CORE Generator
+CORE Generator Tool Commands	Comandos de herramienta de CORE Generator
+Constraints Editor Interface	Interfaz del Editor de restricciones
+Converting Text to Lowercase	Conversión de texto a minúsculas
+Converting Text to Uppercase	Conversión de texto a mayúsculas
+Creating a Copy of a Project	Creación de una copia de un proyecto
+Creating an Input Time Group	Creación de un grupo de tiempo de entrada
+Creating an Output Pad Group	Creación de un grupo de pads de salida
+Disabling Timing Constraints	Deshabilitación de restricciones de temporización
+Generic Parallel PROM Screen	Pantalla de PROM paralela genérica
+Instantiating a Clock Buffer	Instanciación de un búfer de reloj
+Keyboard Shortcuts (Alt Key)	Métodos abreviados de teclado (tecla Alt)
+Rules for Xilinx Constraints	Reglas para las restricciones de Xilinx
+Setting Default Enable Rates	Establecer las tasas de habilitación predeterminadas
+Setting Junction Temperature	Configuración de la temperatura de unión
+Setting the Background Color	Configuración del color de fondo
+Setting the Color of Objects	Configuración del color de los objetos
+Sharing Custom Color Schemes	Uso compartido de esquemas de color personalizados
+Showing New Objects in Color	Visualización de objetos nuevos en color
+Specifying Multi-cycle Paths	Especificación de rutas multiciclo
+Specifying Timing Exceptions	Especificación de excepciones de temporización
+Timing Analyzer Output Files	Archivos de salida de Timing Analyzer
+Using Synplify for Synthesis	Uso de Synplify para síntesis
+Viewing Messages and Reports	Visualización de mensajes e informes
+Adding a Bubble to a Symbol	Agregar una burbuja a un símbolo
+Aligning I/O Marker Origins	Alinear orígenes de marcadores de E/S
+Analyzing Power Consumption	Análisis del consumo de potencia
+Analyzing Timing Exceptions	Análisis de excepciones de temporización
+Arranging Workspace Windows	Organización de ventanas del espacio de trabajo
+Batch Command Definitions A	Definiciones de comandos por lotes A
+Batch Command Definitions B	Definiciones de comandos por lotes B
+Batch Command Definitions C	Definiciones de comandos por lotes C
+Batch Command Definitions D	Definiciones de comandos por lotes D
+Batch Command Definitions E	Definiciones de comandos por lotes E
+Batch Command Definitions F	Definiciones de comandos por lotes F
+Batch Command Definitions G	Definiciones de comandos por lotes G
+Batch Command Definitions H	Definiciones de comandos por lotes H
+Batch Command Definitions I	Definiciones de comandos por lotes I
+Batch Command Definitions L	Definiciones de comandos por lotes L
+Batch Command Definitions P	Definiciones de comandos por lotes P
+Batch Command Definitions Q	Definiciones de comandos por lotes Q
+Batch Command Definitions R	Definiciones de comandos por lotes R
+Batch Command Definitions S	Definiciones de comandos por lotes S
+Batch Command Definitions V	Definiciones de comandos por lotes V
+CORE Generator Command Line	Línea de comandos de CORE Generator
+Command Line and Batch Mode	Línea de comandos y modo por lotes
+Command Line vs. Batch Mode	Línea de comandos frente a modo por lotes
+Constraints Editor Overview	Descripción general del Editor de restricciones
+Creating Clock to Pad Times	Creación de tiempos de reloj a pad
+Creating Iterated Instances	Creación de instancias iteradas
+Creating a Timegroup Report	Creación de un informe de grupos de tiempo
+Creating an Input Pad Group	Creación de un grupo de pads de entrada
+Default Activity Rates View	Vista de tasas de actividad predeterminadas
+Defining Timing Constraints	Definición de restricciones de temporización
+Editing a Clock to Pad Time	Edición de un tiempo de reloj a pad
+Getting the Latest Software	Obtención del software más reciente
+Implementing the Top Module	Implementación del módulo superior
+Manually Creating the Chain	Crear la cadena manualmente
+Output Load (pF) - For I/Os	Carga de salida (pF) - Para E/S
+Programming eFUSE Registers	Programar registros eFUSE
+Remote Device Configuration	Configuración remota de dispositivos
+Setting Ambient Temperature	Establecer la temperatura ambiente
+Specifying the Output Files	Especificación de los archivos de salida
+Starting the CORE Generator	Inicio de CORE Generator
+The Clock Period Constraint	La restricción de período de reloj
+Timing Analyzer Input Files	Archivos de entrada de Timing Analyzer
+Understanding Power Reports	Comprensión de los informes de potencia
+Updating the Power Analysis	Actualización del análisis de potencia
+Using SmartGuide Technology	Uso de la tecnología SmartGuide
+Viewing Boundary-Scan Files	Visualización de archivos Boundary-Scan
+Viewing Version Information	Visualización de información de versión
+Working with State Machines	Trabajo con máquinas de estados
+Working with VHDL Libraries	Trabajo con bibliotecas VHDL
+XPower Analyzer Terminology	Terminología de XPower Analyzer
+Zynq-7000 Devices in iMPACT	Dispositivos Zynq-7000 en iMPACT
+CORE Generator Main Window	Ventana principal de CORE Generator
+Changing the Target Device	Cambio del dispositivo de destino
+Closing the CORE Generator	Cierre de CORE Generator
+Commenting a Block of Text	Comentar un bloque de texto
+Creating a Project Archive	Creación de un archivo comprimido de proyecto
+Creating and Editing Files	Creación y edición de archivos
+Finding Instances and Nets	Búsqueda de instancias y redes
+Finding and Replacing Text	Búsqueda y reemplazo de texto
+Getting a Software License	Obtención de una licencia de software
+I/O Pin Planning with PACE	Planificación de pines de E/S con PACE
+ISE Design Suite Tutorials	Tutoriales de ISE Design Suite
+Project Navigator Overview	Descripción general de Project Navigator
+Reducing Power Consumption	Reducir el consumo de potencia
+Resetting All Path Filters	Restablecer todos los filtros de ruta
+Setting Process Properties	Configuración de propiedades de proceso
+Showing the Next Drive Pin	Visualización del siguiente pin controlador
+Specifying Paths to Ignore	Especificación de rutas a ignorar
+Viewing Clocks in a Design	Visualización de relojes en un diseño
+Working with Reported Data	Trabajo con datos de informes
+Adding Notes and Graphics	Agregar notas y gráficos
+Adding Xilinx Constraints	Agregar restricciones de Xilinx
+Adding a Bus Tap Manually	Agregar una derivación de bus manualmente
+Aligning Symbol Instances	Alinear instancias de símbolos
+Area Reduction Strategies	Estrategias de reducción de área
+Batch Command Definitions	Definiciones de comandos por lotes
+Changing the Color Scheme	Cambio del esquema de colores
+Commenting a Line of Text	Comentar una línea de texto
+Configuration User Guides	Guías del usuario de configuración
+Connecting a Net to a Bus	Conexión de una red a un bus
+Constraints Entry Methods	Métodos de entrada de restricciones
+Converting Spaces to Tabs	Conversión de espacios en tabulaciones
+Converting Tabs to Spaces	Conversión de tabulaciones en espacios
+Creating and Modifying IP	Creación y modificación de IP
+ISE Design Suite Overview	Descripción general de ISE Design Suite
+ISE Text Editor Interface	Interfaz de ISE Text Editor
+ISE Text Editor Workspace	Espacio de trabajo de ISE Text Editor
+Listing Object Properties	Listar propiedades de objetos
+Navigating with Bookmarks	Navegar con marcadores
+Opening an iMPACT Project	Abrir un proyecto de iMPACT
+PROM File Formatter Files	Archivos del Formateador de archivos PROM
+Power Estimation Features	Funciones de estimación de potencia
+Reading the Device Status	Leer el estado del dispositivo
+Reducing Area Utilization	Reducir la utilización de área
+Setting Color Preferences	Configurar las preferencias de color
+Setting the Symbol Origin	Configuración del origen del símbolo
+Show in Technology Viewer	Mostrar en Technology Viewer
+Showing All Block Outputs	Visualización de todas las salidas de bloque
+Showing All Signal Blocks	Visualización de todos los bloques de señal
+Showing the Next Load Pin	Visualización del siguiente pin de carga
+Specifying Nets to Ignore	Especificación de redes a ignorar
+Stopping a Power Analysis	Detención de un análisis de potencia
+Timing Closure User Guide	Guía del usuario de cierre de temporización
+Using the Project Browser	Uso del explorador de proyectos
+Viewing I/O Marker Traits	Visualización de características de marcadores de E/S
+Viewing the Bit/Bus Modes	Visualización de los modos de bit/bus
+Wiring a Schematic Design	Cableado de un diseño esquemático
+Working with ISE Projects	Trabajo con proyectos ISE
+XPower Analyzer Interface	Interfaz de XPower Analyzer
+Adding a Pin to a Symbol	Agregar un pin a un símbolo
+Adding a Symbol Instance	Agregar una instancia de símbolo
+CORE Generator Interface	Interfaz de CORE Generator
+Command Line Conventions	Convenciones de línea de comandos
+Constraints Editor Files	Archivos del Editor de restricciones
+Creating a Clocks Report	Creación de un informe de relojes
+Executing XSVF/SVF Files	Ejecución de archivos XSVF/SVF
+I/O Pin Data Information	Información de datos de pines de E/S
+ISE Text Editor Overview	Descripción general de ISE Text Editor
+Miscellaneous Procedures	Procedimientos varios
+Naming a Symbol Instance	Nombrar una instancia de símbolo
+Obtaining a Full License	Obtener una licencia completa
+Operating System Support	Compatibilidad con sistemas operativos
+Optional HTML Formatting	Formato HTML opcional
+Pushing into an Instance	Entrar en una instancia
+Report Analysis Overview	Descripción general del análisis de informes
+Schematic Editor Toolbar	Barra de herramientas del Editor de esquemas
+Searching for IP by Name	Buscar IP por nombre
+Showing All Block Inputs	Visualización de todas las entradas de bloque
+Timing Analysis Concepts	Conceptos de análisis de temporización
+Timing Analysis Overview	Descripción general del análisis de temporización
+Timing Analyzer Features	Características de Timing Analyzer
+Timing Analyzer Overview	Descripción general de Timing Analyzer
+Timing Constraints Panel	Panel de restricciones de temporización
+Using Command Line Tools	Uso de herramientas de línea de comandos
+Using Language Templates	Uso de plantillas de lenguaje
+Viewing the Available IP	Visualización de la IP disponible
+XPower Analyzer Overview	Descripción general de XPower Analyzer
+Xilinx Flash/PROM Screen	Pantalla Flash/PROM de Xilinx
+Analyzing Output Timing	Analizar la temporización de salida
+Assigning Pin Locations	Asignación de ubicaciones de pines
+CORE Generator Overview	Descripción general de CORE Generator
+Changing a Sheet Number	Cambio de un número de hoja
+Constraints Editor Help	Ayuda del Editor de restricciones
+Constraints Editor View	Vista del Editor de restricciones
+Design Summary Overview	Descripción general del resumen de diseño
+Editing IOB Constraints	Edición de restricciones de IOB
+Editing Message Filters	Edición de filtros de mensajes
+Generating a Tcl Script	Generación de un script Tcl
+ISE Text Editor Toolbar	Barra de herramientas de ISE Text Editor
+Opening Timing Analyzer	Abrir Timing Analyzer
+Opening XPower Analyzer	Abrir XPower Analyzer
+PlanAhead Tool Overview	Descripción general de la herramienta PlanAhead
+Power Analysis Overview	Descripción general del análisis de potencia
+Reading eFUSE Registers	Leer registros eFUSE
+Regenerating an IP Core	Regenerar un núcleo IP
+Running the Fit Process	Ejecutar el proceso Fit
+Running the Map Process	Ejecutar el proceso Map
+Setting Display Options	Configurar las opciones de visualización
+Setting Project Options	Configuración de opciones del proyecto
+Setting Supply Voltages	Configuración de tensiones de alimentación
+Setting the Web Browser	Configuración del navegador web
+Showing and Hiding Text	Visualización y ocultación de texto
+Simulation Environments	Entornos de simulación
+Technology Viewer Files	Archivos de Technology Viewer
+Working with Text Files	Trabajo con archivos de texto
+XPower Analyzer Toolbar	Barra de herramientas de XPower Analyzer
+Analyzing Design Setup	Analizar la configuración del diseño
+Analyzing Input Timing	Analizar la temporización de entrada
+Creating a New Project	Creación de un nuevo proyecto
+Creating a Source File	Creación de un archivo fuente
+Design Flow Within ISE	Flujo de diseño dentro de ISE
+Documentation Overview	Descripción general de la documentación
+Editing a Title Symbol	Edición de un símbolo de título
+Files for Generated IP	Archivos para IP generada
+Finding IP Information	Búsqueda de información de IP
+Hardware Documentation	Documentación de hardware
+Managing Project Files	Administrar archivos del proyecto
+Opening a Netlist File	Abrir un archivo de lista de conexiones
+Performance Strategies	Estrategias de rendimiento
+Schematic Check Errors	Errores de comprobación del esquema
+Setting Custom ThetaJA	Establecer ThetaJA personalizado
+Setting Pin Attributes	Configuración de atributos de pines
+Setting the PDF Viewer	Configuración del visor de PDF
+Showing Related Panels	Visualización de paneles relacionados
+System ACE CF Settings	Configuración de System ACE CF
+The Clock Domains View	Vista de dominios de reloj
+Timing Analysis Issues	Problemas de análisis de temporización
+Using Example Projects	Uso de proyectos de ejemplo
+Using the Design Views	Uso de las vistas de diseño
+Verilog Reserved Words	Palabras reservadas de Verilog
+View by Category Panel	Panel Ver por categoría
+Working with Processes	Trabajo con procesos
+XPower Analyzer Window	Ventana de XPower Analyzer
+XST Synthesis Overview	Descripción general de síntesis XST
+Accuracy Designations	Designaciones de precisión
+Adding a Title Symbol	Agregar un símbolo de título
+By Resource Type View	Vista por tipo de recurso
+Command Line Switches	Modificadores de línea de comandos
+Confidence Level View	Vista de nivel de confianza
+Constraining a Design	Restricción de un diseño
+Creating a Net Report	Creación de un informe de redes
+Design Entry Overview	Descripción general de la entrada de diseño
+Disabling Constraints	Deshabilitación de restricciones
+Editing a Source File	Edición de un archivo fuente
+Functional Simulation	Simulación funcional
+Generating PROM Files	Generación de archivos PROM
+Generic Parallel PROM	PROM paralela genérica
+Highlighting Messages	Resaltado de mensajes
+ISE Design Suite Help	Ayuda de ISE Design Suite
+ISE Software Overview	Descripción general del software ISE
+Implementing a Design	Implementación de un diseño
+Project Settings View	Vista Configuración del proyecto
+Removing an Attribute	Eliminar un atributo
+Schematic Design Tips	Sugerencias de diseño esquemático
+Setting Figure Traits	Establecer las características de figura
+Specifying Exceptions	Especificación de excepciones
+Symbol Editor Toolbar	Barra de herramientas del editor de símbolos
+Symbols and Instances	Símbolos e instancias
+Synthesizing a Design	Síntesis de un diseño
+Using Message Filters	Uso de filtros de mensajes
+Vectorless Estimation	Estimación sin vectores
+Working with Projects	Trabajo con proyectos
+XPower Analyzer Files	Archivos de XPower Analyzer
+Adding an I/O Marker	Agregar un marcador de E/S
+Additional Resources	Recursos adicionales
+Architecture Support	Compatibilidad de arquitecturas
+Boundary-Scan Basics	Conceptos básicos de Boundary-Scan
+By Clock Domain View	Vista por dominio de reloj
+Chain Integrity Test	Prueba de integridad de cadena
+Checking a Schematic	Comprobación de un esquemático
+Command Line Options	Opciones de línea de comandos
+Connecting to Cables	Conexión a cables
+Constraints Overview	Descripción general de restricciones
+Control Path Tracing	Seguimiento de rutas de control
+Creating Constraints	Creación de restricciones
+Creating Setup Times	Creación de tiempos de establecimiento
+Creating a Schematic	Creación de un esquemático
+Customizing a Report	Personalización de un informe
+Deleting Constraints	Eliminación de restricciones
+Design Flow Overview	Descripción general del flujo de diseño
+Editing a Constraint	Edición de una restricción
+Editing a Setup Time	Edición de un tiempo de establecimiento
+Enabling Constraints	Habilitación de restricciones
+Entering Constraints	Introducción de restricciones
+Highlighting Objects	Resaltado de objetos
+ISE Text Editor Help	Ayuda de ISE Text Editor
+Indirect Programming	Programación indirecta
+Modifying PROM Files	Modificar archivos PROM
+Modifying an IP Core	Modificar un núcleo IP
+Naming Multiple Nets	Nombrar múltiples redes
+Naming Your IP Cores	Nombrar sus núcleos IP
+PlanAhead User Guide	Guía del usuario de PlanAhead
+Popup Menu Shortcuts	Métodos abreviados del menú contextual
+Printing a Schematic	Imprimir un esquema
+Querying Timing Data	Consultar datos de temporización
+Removing I/O Markers	Eliminar marcadores de E/S
+Selecting a UCF File	Seleccionar un archivo UCF
+Showing New Messages	Visualización de mensajes nuevos
+Simulation Libraries	Bibliotecas de simulación
+System ACE CF Screen	Pantalla de System ACE CF
+Timing Analyzer Help	Ayuda de Timing Analyzer
+Timing Analyzer Tips	Sugerencias de Timing Analyzer
+Timing Analyzer View	Vista de Timing Analyzer
+Timing Report Window	Ventana del informe de temporización
+Using the Tools Menu	Uso del menú Herramientas
+Video Demonstrations	Demostraciones en vídeo
+XPower Analyzer Help	Ayuda de XPower Analyzer
+Adding an Attribute	Agregar un atributo
+Batch Mode Examples	Ejemplos de modo por lotes
+Batch Mode Overview	Descripción general del modo por lotes
+Boundary-Scan Files	Archivos de Boundary-Scan
+CORE Generator Help	Ayuda de CORE Generator
+Configuration Debug	Depuración de configuración
+Creating PROM Files	Creación de archivos PROM
+Data2MEM User Guide	Guía del usuario de Data2MEM
+Drawing a Rectangle	Dibujo de un rectángulo
+Editing Constraints	Edición de restricciones
+Hiding Line Numbers	Ocultación de números de línea
+Hiding an Attribute	Ocultación de un atributo
+Linux Cable Drivers	Controladores de cable para Linux
+PROM File Formatter	Formateador de archivos PROM
+Regular Expressions	Expresiones regulares
+Saving a New Report	Guardar un nuevo informe
+Setting Color Rules	Configurar las reglas de color
+Setting Preferences	Configuración de preferencias
+Show in FPGA Editor	Mostrar en FPGA Editor
+Simulating a Design	Simulación de un diseño
+Simulation Overview	Descripción general de la simulación
+Symbol Check Errors	Errores de comprobación de símbolos
+Timing Objects List	Lista de objetos de temporización
+Timing Report Index	Índice del informe de temporización
+Undoing All Changes	Deshacer todos los cambios
+Upgrading a Project	Actualización de un proyecto
+Using Filter by Net	Uso de Filtrar por red
+Using Find in Files	Uso de Buscar en archivos
+Using a Partial Bus	Uso de un bus parcial
+VHDL Reserved Words	Palabras reservadas de VHDL
+Viewing Constraints	Visualización de restricciones
+Working with Blocks	Trabajo con bloques
+Working with Cables	Trabajo con cables
+Working with Sheets	Trabajo con hojas
+Clock to Pad Times	Tiempos de reloj a pad
+Comparing Projects	Comparación de proyectos
+Creating Bookmarks	Creación de marcadores
+Creating a Project	Creación de un proyecto
+Deleting Bookmarks	Eliminación de marcadores
+Device Information	Información del dispositivo
+Filtering Commands	Filtrado de comandos
+Filtering Messages	Filtrado de mensajes
+Generating Reports	Generación de informes
+Keyboard Shortcuts	Métodos abreviados de teclado
+Launch FPGA Editor	Iniciar FPGA Editor
+Naming Conventions	Convenciones de nomenclatura
+Pad to Setup Times	Tiempos de pad a establecimiento
+Schematic Overview	Descripción general de esquemas
+Sorting Schematics	Ordenación de esquemáticos
+Splitting a Window	División de una ventana
+Tcl Reserved Words	Palabras reservadas de Tcl
+Timing Report Body	Cuerpo del informe de temporización
+UCF Reserved Words	Palabras reservadas de UCF
+Using Path Tracing	Uso del seguimiento de rutas
+Using SmartXplorer	Uso de SmartXplorer
+Viewing Project IP	Visualización de IP del proyecto
+Working with Tools	Trabajo con herramientas
+Xilinx Flash/PROMs	Flash/PROM de Xilinx
+Xilinx IP Overview	Descripción general de IP de Xilinx
+Analyzing Reports	Análisis de informes
+By Hierarchy View	Vista por jerarquía
+Changing Settings	Cambio de configuración
+Checking a Symbol	Comprobación de un símbolo
+Closing a Project	Cierre de un proyecto
+Constraints Guide	Guía de restricciones
+Creating a Symbol	Creación de un símbolo
+Opening a Project	Abrir un proyecto
+Printing a Report	Imprimir un informe
+Reordering Sheets	Reordenar hojas
+Selecting Objects	Seleccionar objetos
+Source File Types	Tipos de archivos fuente
+Text Color Coding	Codificación de colores de texto
+Text Power Report	Informe de potencia en texto
+Timing Simulation	Simulación de temporización
+Using FPGA Editor	Uso de FPGA Editor
+Using Preferences	Uso de preferencias
+WebTalk in iMPACT	WebTalk en iMPACT
+Working with Nets	Trabajo con redes
+Adding a Bus Tap	Agregar una derivación de bus
+Analyzing Timing	Análisis de temporización
+Attribute Traits	Características de atributos
+Basic Path Types	Tipos de rutas básicos
+Closing a Design	Cierre de un diseño
+Closing a Report	Cierre de un informe
+Deleting a Sheet	Eliminación de una hoja
+Drawing a Circle	Dibujo de un círculo
+FPGA Editor Help	Ayuda de FPGA Editor
+Inserting a File	Inserción de un archivo
+Libraries Guides	Guías de bibliotecas
+Navigating Files	Navegar por archivos
+Opening a Design	Abrir un diseño
+Project IP Panel	Panel IP del proyecto
+RTL Viewer Files	Archivos del Visor RTL
+Reference Guides	Guías de referencia
+Removing Objects	Eliminar objetos
+Resizing a Sheet	Cambiar el tamaño de una hoja
+Running Analysis	Ejecutar análisis
+Saving a Project	Guardar un proyecto
+Supported Cables	Cables compatibles
+Tagging Messages	Etiquetado de mensajes
+The Outputs View	Vista de salidas
+Verifying Pinout	Verificación de la asignación de pines
+iMPACT Interface	Interfaz de iMPACT
+Adding a Buffer	Agregar un búfer
+Analyzing Power	Analizar el consumo de potencia
+COE File Syntax	Sintaxis de archivo COE
+Converting Text	Conversión de texto
+Creating Groups	Creación de grupos
+Creating a File	Creación de un archivo
+Getting Started	Primeros pasos
+ISim User Guide	Guía del usuario de ISim
+MultiBoot PROMs	PROM MultiBoot
+Quiescent Power	Potencia en reposo
+Running a Query	Ejecutar una consulta
+Saving Settings	Guardar configuración
+The Inputs View	Vista de entradas
+Toggle Rate (%)	Tasa de conmutación (%)
+iMPACT Overview	Descripción general de iMPACT
+iMPACT Toolbars	Barras de herramientas de iMPACT
+Adding a Sheet	Agregar una hoja
+Creating a Bus	Creación de un bus
+Drawing a Line	Dibujo de una línea
+Drawing an Arc	Dibujo de un arco
+Indenting Text	Sangría de texto
+Moving Objects	Mover objetos
+Nets and Buses	Redes y buses
+Opening a File	Abrir un archivo
+Reserved Words	Palabras reservadas
+Selecting Text	Seleccionar texto
+Aligning Text	Alinear texto
+Dynamic Power	Potencia dinámica
+Naming a Port	Nombrar un puerto
+One Step XSVF	XSVF en un solo paso
+Options Panel	Panel Opciones
+Saving a File	Guardar un archivo
+Symbols Panel	Panel de símbolos
+System ACE CF	System ACE CF
+Adding a Net	Agregar una red
+Close Design	Cerrar diseño
+Color Legend	Leyenda de colores
+Command Line	Línea de comandos
+Design Flows	Flujos de diseño
+Details View	Vista de detalles
+Editing Text	Edición de texto
+Finding Text	Búsqueda de texto
+HDL Overview	Descripción general de HDL
+IP Licensing	Licencias de IP
+IP and Cores	IP y núcleos
+Moving Wires	Mover cables
+Naming a Bus	Nombrar un bus
+Naming a Net	Nombrar una red
+One Step SVF	SVF en un solo paso
+Summary View	Vista de resumen
+Test Benches	Bancos de pruebas
+Text Markers	Marcadores de texto
+iMPACT Files	Archivos de iMPACT
+Adding Text	Agregar texto
+CPLD Design	Diseño de CPLD
+Design Flow	Flujo de diseño
+I/O Markers	Marcadores de E/S
+IDCODE Test	Prueba de IDCODE
+Open Design	Abrir diseño
+Signal Rate	Tasa de señal
+User Guides	Guías del usuario
+iMPACT Help	Ayuda de iMPACT
+Batch Mode	Modo por lotes
+Finding IP	Búsqueda de IP
+Using Help	Uso de la ayuda
+BPI Flash	Flash BPI
+ISim Help	Ayuda de ISim
+PACE Help	Ayuda de PACE
+SPI Flash	Flash SPI
+XCO Files	Archivos XCO
+Xilinx IP	IP de Xilinx

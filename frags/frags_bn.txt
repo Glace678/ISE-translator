@@ -1,0 +1,934 @@
+# Xilinx ISE 14.7 HTML fragments (bn)
+No Errors Found=কোনো ত্রুটি পাওয়া যায়নি
+No Warnings Found=কোনো সতর্কবার্তা পাওয়া যায়নি
+<B>Project File:</B>=<B>প্রজেক্ট ফাইল:</B>
+<B>Module Name:</B>=<B>মডিউলের নাম:</B>
+<B>Target Device:</B>=<B>লক্ষ্য ডিভাইস:</B>
+<B>Product Version:</B>=<B>পণ্য সংস্করণ:</B>
+<b>Parser Errors:</b>=<b>পার্সার ত্রুটি:</b>
+<B>Implementation State:</B>=<B>ইমপ্লিমেন্টেশন অবস্থা:</B>
+<B>Design Goal:</B>=<B>ডিজাইন লক্ষ্য:</B>
+<B>Design Strategy:</B>=<B>ডিজাইন কৌশল:</B>
+<B>Environment:</B>=<B>পরিবেশ:</B>
+<B>Routing Results:</B>=<B>রাউটিং ফলাফল:</B>
+<B>Timing Constraints:</B>=<B>টাইমিং কনস্ট্রেইন্ট:</B>
+<B>Final Timing Score:</B>=<B>চূড়ান্ত টাইমিং স্কোর:</B>
+<B>Errors:</B>=<B>ত্রুটি:</B>
+<B>Warnings:</B>=<B>সতর্কবার্তা:</B>
+<B>Errors</B>=<B>ত্রুটি</B>
+<B>Warnings</B>=<B>সতর্কবার্তা</B>
+<B>Infos</B>=<B>তথ্য</B>
+<B>Report Name</B>=<B>রিপোর্টের নাম</B>
+<B>Status</B>=<B>অবস্থা</B>
+<B>Generated</B>=<B>উৎপন্ন</B>
+<B>Report</B>=<B>রিপোর্ট</B>
+<B>Flip Flops Used</B>=<B>ব্যবহৃত ফ্লিপ-ফ্লপ</B>
+<B>LUTs Used</B>=<B>ব্যবহৃত LUT</B>
+<B>BRAMS Used</B>=<B>ব্যবহৃত BRAM</B>
+<b>Date Generated:</b>=<b>উৎপন্নের তারিখ:</b>
+<B> Environment Settings </B>=<B> পরিবেশ সেটিংস </B>
+Post-PAR Static Timing Report=পোস্ট-PAR স্ট্যাটিক টাইমিং রিপোর্ট
+Place and Route Report=প্লেসমেন্ট ও রাউটিং রিপোর্ট
+Synthesis Report=সিন্থেসিস রিপোর্ট
+Translation Report=নেটলিস্ট রূপান্তর রিপোর্ট
+Map Report=Map রিপোর্ট
+Power Report=পাওয়ার রিপোর্ট
+Bitgen Report=Bitgen রিপোর্ট
+ISIM Simulator Log=ISIM সিমুলেটর লগ
+Project Status (=প্রজেক্টের অবস্থা (
+No Errors=কোনো ত্রুটি নেই
+No Warnings=কোনো সতর্কবার্তা নেই
+>Current<=>বর্তমান<
+>New<=>নতুন<
+Detailed Reports=বিস্তারিত রিপোর্ট
+Secondary Reports=গৌণ রিপোর্ট
+Open Report In New Tab=নতুন ট্যাবে রিপোর্ট খুলুন
+Project Status=প্রজেক্টের অবস্থা
+<B>Device Utilization Summary</B>=<B>ডিভাইস ব্যবহারের সারসংক্ষেপ</B>
+<B>Logic Utilization</B>=<B>লজিক ব্যবহার</B>
+<B>Used</B>=<B>ব্যবহৃত</B>
+<B>Available</B>=<B>উপলব্ধ</B>
+<B>Utilization</B>=<B>ব্যবহার</B>
+<B>Note(s)</B>=<B>মন্তব্য</B>
+Total Number of 4 input LUTs=4-ইনপুট LUT-এর মোট সংখ্যা
+Number of Slice Flip Flops=স্লাইস ফ্লিপ-ফ্লপের সংখ্যা
+Number of occupied Slices=অধিকৃত স্লাইসের সংখ্যা
+Number of Slices containing only related logic=শুধুমাত্র সংশ্লিষ্ট লজিকযুক্ত স্লাইসের সংখ্যা
+Number of Slices containing unrelated logic=অসংশ্লিষ্ট লজিকযুক্ত স্লাইসের সংখ্যা
+Number of 4 input LUTs=4-ইনপুট LUT-এর সংখ্যা
+Number of BUFGMUXs=BUFGMUX-এর সংখ্যা
+Number of bonded =বন্ডেড-এর সংখ্যা: 
+Average Fanout of Non-Clock Nets=নন-ক্লক নেটের গড় ফ্যানআউট
+<TD>Mapped</TD>=<TD>ম্যাপ করা হয়েছে</TD>
+<TD>Out of Date</TD>=<TD>পুরনো</TD>
+<TD>Synthesized</TD>=<TD>সিন্থেসাইজড</TD>
+<TD>Translated</TD>=<TD>নেটলিস্ট রূপান্তরিত</TD>
+<TD>Placed</TD>=<TD>প্লেস করা হয়েছে</TD>
+<TD>Routed</TD>=<TD>রাউট করা হয়েছে</TD>
+<TD>Up To Date</TD>=<TD>হালনাগাদ</TD>
+<TD>Queued</TD>=<TD>অপেক্ষমাণ</TD>
+<TD>Running</TD>=<TD>চলমান</TD>
+<TD>Aborted</TD>=<TD>বাতিল করা হয়েছে</TD>
+Xilinx Default (unlocked)=Xilinx ডিফল্ট (আনলক)
+System Settings=সিস্টেম সেটিংস
+Balanced=সুষম
+Bitgen=Bitgen
+<h3 align=center><b>Welcome to the ISE® Design Suite</b></h3>	<h3 align=center><b>ISE® ডিজাইন স্যুটে আপনাকে স্বাগতম</b></h3>
+<a href="HELP_TUTORIALS">Tutorials on the Web</a><br>	<a href="HELP_TUTORIALS">ওয়েবে টিউটোরিয়াল</a><br>
+<a href="HELP_DESIGN_RESOURCES">Design Resources</a><br>	<a href="HELP_DESIGN_RESOURCES">ডিজাইন রিসোর্স</a><br>
+<a href="HELP_APP_NOTES">Application Notes</a>	<a href="HELP_APP_NOTES">অ্যাপ্লিকেশন নোটস</a>
+<B>Performance Summary</B>=<B>কর্মক্ষমতার সারসংক্ষেপ</B>
+<B>Pinout Data:</B>=<B>পিনআউট ডেটা:</B>
+<B>Clock Data:</B>=<B>ক্লক ডেটা:</B>
+Performance Summary=কর্মক্ষমতার সারসংক্ষেপ
+Pinout Data:=পিনআউট ডেটা:
+Pinout Report=পিনআউট রিপোর্ট
+Clock Data:=ক্লক ডেটা:
+Clock Report=ক্লক রিপোর্ট
+Programming File Generated=প্রোগ্রামিং ফাইল তৈরি হয়েছে
+All Signals Completely Routed=সমস্ত সিগন্যাল সম্পূর্ণভাবে রাউট করা হয়েছে
+(Timing Report)=(টাইমিং রিপোর্ট)
+WebTalk Report=WebTalk রিপোর্ট
+WebTalk Log File=WebTalk লগ ফাইল
+
+; ISE Help TOC titles - multiword only (longest first)
+Using RTL Coding and Synthesis Techniques to Reduce Area Utilization and Power Consumption	এরিয়া ব্যবহার ও পাওয়ার খরচ কমাতে RTL কোডিং এবং সিন্থেসিস কৌশল ব্যবহার করা
+Creating an Analyze Against User Specified Paths by Defining Clock and I/O Timing report	ক্লক এবং I/O টাইমিং নির্ধারণ করে ব্যবহারকারী-নির্দিষ্ট পাথের বিপরীতে বিশ্লেষণ রিপোর্ট তৈরি করা
+Creating an Analyze Against User Specified Paths by Defining Endpoints Report	এন্ডপয়েন্ট নির্ধারণ করে ব্যবহারকারী-নির্দিষ্ট পাথের বিপরীতে বিশ্লেষণ রিপোর্ট তৈরি করা
+Floorplanning and Assigning Placement Constraints with the PlanAhead Tool	PlanAhead টুল দিয়ে ফ্লোরপ্ল্যানিং এবং প্লেসমেন্ট কনস্ট্রেইন্ট নির্ধারণ করা
+XST User Guide for Virtex-4, Virtex-5, Spartan-3, and Newer CPLD Devices	Virtex-4, Virtex-5, Spartan-3, এবং নতুনতর CPLD ডিভাইসের জন্য XST ব্যবহারকারীর নির্দেশিকা
+Creating an Analyze Against Auto Generated Timing Constraints Report	স্বয়ংক্রিয়ভাবে উৎপন্ন টাইমিং কনস্ট্রেইন্টসের বিপরীতে বিশ্লেষণ রিপোর্ট তৈরি করা
+Viewing a Technology Schematic - Synplify or Synplify Pro Software	একটি টেকনোলজি স্কিম্যাটিক দেখা - Synplify বা Synplify Pro সফটওয়্যার
+Creating Boundary-Scan Files without Cable and Board Connection	কেবল এবং বোর্ড সংযোগ ছাড়া বাউন্ডারি-স্ক্যান ফাইল তৈরি করা
+Specifying Registers to be Placed in Input/Output Blocks (IOBs)	ইনপুট/আউটপুট ব্লকে (IOB) স্থাপনের জন্য রেজিস্টার নির্দিষ্ট করা
+Introduction to Indirect Programming - SPI or BPI Flash Memory	পরোক্ষ প্রোগ্রামিং পরিচিতি - SPI বা BPI ফ্ল্যাশ মেমরি
+Creating Boundary-Scan Files with Cable and Board Connection	কেবল এবং বোর্ড সংযোগসহ বাউন্ডারি-স্ক্যান ফাইল তৈরি করা
+Viewing an RTL Schematic - Synplify or Synplify Pro Software	একটি RTL স্কিম্যাটিক দেখা - Synplify বা Synplify Pro সফটওয়্যার
+XST User Guide for Virtex-6, Spartan-6, and 7 Series Devices	Virtex-6, Spartan-6, এবং 7 সিরিজ ডিভাইসের জন্য XST ব্যবহারকারীর নির্দেশিকা
+Displaying Attributes for a Symbol Instance in a Schematic	স্কিম্যাটিকে একটি সিম্বল ইনস্ট্যান্সের অ্যাট্রিবিউট প্রদর্শন করা
+Specifying a Feedback Path Delay for DCM/PLL/MMCM Analysis	DCM/PLL/MMCM বিশ্লেষণের জন্য একটি ফিডব্যাক পাথ বিলম্ব নির্দিষ্ট করা
+Writing Operations to Boundary-Scan Files (SVF/STAPL/XSVF)	বাউন্ডারি-স্ক্যান ফাইলে (SVF/STAPL/XSVF) অপারেশন লেখা
+Exchanging Power Information With Xilinx Power Estimator	Xilinx Power Estimator-এর সাথে পাওয়ার তথ্য আদান-প্রদান করা
+Exploring Implementation Results with the PlanAhead Tool	PlanAhead টুল দিয়ে ইমপ্লিমেন্টেশন ফলাফল অন্বেষণ করা
+Using Synthesis Techniques to Improve Timing Performance	টাইমিং কর্মক্ষমতা উন্নত করতে সিন্থেসিস কৌশল ব্যবহার করা
+Importing Power Information from Xilinx Power Estimator	Xilinx Power Estimator থেকে পাওয়ার তথ্য ইম্পোর্ট করা
+Running the Generate Programming File Process for CPLDs	CPLD-এর জন্য প্রোগ্রামিং ফাইল তৈরির প্রসেস চালানো
+Running the Generate Programming File Process for FPGAs	FPGA-এর জন্য প্রোগ্রামিং ফাইল তৈরির প্রসেস চালানো
+What if the Design Exceeds the Power or Thermal Budget?	ডিজাইন যদি পাওয়ার বা থার্মাল বাজেট অতিক্রম করে তবে কী হবে?
+Creating a Constraint Audit File from the Command Line	কমান্ড লাইন থেকে একটি কনস্ট্রেইন্ট অডিট ফাইল তৈরি করা
+Creating a Constraint Audit File in Constraints Editor	কনস্ট্রেইন্টস এডিটরে একটি কনস্ট্রেইন্ট অডিট ফাইল তৈরি করা
+Programming an SPI or BPI Flash Memory through an FPGA	একটি FPGA-এর মাধ্যমে SPI বা BPI ফ্ল্যাশ মেমরি প্রোগ্রাম করা
+Adding a Bus Tap with Automatic Wiring and Net Naming	স্বয়ংক্রিয় ওয়্যারিং এবং নেট নামকরণের মাধ্যমে একটি বাস ট্যাপ যোগ করা
+Exporting Power Information to Xilinx Power Estimator	Xilinx Power Estimator-এ পাওয়ার তথ্য এক্সপোর্ট করা
+Opening a Design from Constraints Editor (Standalone)	Constraints Editor (স্বতন্ত্র) থেকে একটি ডিজাইন খোলা
+Setting Background Display Preferences in a Schematic	একটি স্কিম্যাটিকে পটভূমি প্রদর্শনের পছন্দসমূহ নির্ধারণ করা
+Setting Command Line Options Using Process Properties	প্রসেস প্রোপার্টিজ ব্যবহার করে কমান্ড লাইন বিকল্প নির্ধারণ করা
+Using Synplify or Synplify Pro Software for Synthesis	সিন্থেসিসের জন্য Synplify বা Synplify Pro সফটওয়্যার ব্যবহার করা
+Checking for Obsolete Symbol Instances Automatically	স্বয়ংক্রিয়ভাবে অপ্রচলিত সিম্বল ইনস্ট্যান্স পরীক্ষা করা
+Adding Generated IP to a Design in a Schematic Flow	স্কিম্যাটিক ফ্লোতে একটি ডিজাইনে জেনারেটেড IP যোগ করা
+Obtaining a Full System Hardware Evaluation License	পূর্ণ সিস্টেম হার্ডওয়্যার মূল্যায়ন (Evaluation) লাইসেন্স সংগ্রহ করা
+Zynq-7000 All Programmable SoC Operations in iMPACT	iMPACT-এ Zynq-7000 All Programmable SoC অপারেশনসমূহ
+Adding Generated IP to a Project Navigator Project	Project Navigator প্রজেক্টে জেনারেটেড IP যোগ করা
+Generating and Executing SVF, XSVF, or STAPL Files	SVF, XSVF বা STAPL ফাইল তৈরি এবং চালানো
+Setting Background Display Preferences in a Symbol	একটি সিম্বলে পটভূমি প্রদর্শনের পছন্দসমূহ নির্ধারণ করা
+Analyzing Power Consumption Using XPower Analyzer	XPower Analyzer ব্যবহার করে পাওয়ার খরচ বিশ্লেষণ করা
+Naming Symbol Instances Using Auto-Increment Mode	অটো-ইনক্রিমেন্ট মোড ব্যবহার করে সিম্বল ইনস্ট্যান্সের নামকরণ করা
+Opening Constraints Editor from Project Navigator	Project Navigator থেকে Constraints Editor খোলা
+Grouping Constraints by DCM/PLL/MMCM Output Pins	DCM/PLL/MMCM আউটপুট পিন অনুযায়ী কনস্ট্রেইন্ট গ্রুপিং করা
+Opening Constraints Editor from the Command Line	কমান্ড লাইন থেকে Constraints Editor খোলা
+Popping to a Symbol Instance's Calling Schematic	একটি সিম্বল ইনস্ট্যান্সের কলিং স্কিম্যাটিকে ফিরে যাওয়া (Popping)
+Finding Design Areas Where Power Can be Reduced	ডিজাইনের যেসব অংশে পাওয়ার কমানো যায় তা খুঁজে বের করা
+Configuring Devices Using Boundary Scan (JTAG)	বাউন্ডারি স্ক্যান (JTAG) ব্যবহার করে ডিভাইস কনফিগার করা
+Displaying Attributes for a Net in a Schematic	স্কিম্যাটিকে একটি নেটের অ্যাট্রিবিউট প্রদর্শন করা
+Reducing Runtime and Preserving Design Results	রানটাইম কমানো এবং ডিজাইনের ফলাফল সংরক্ষণ করা
+Changing the Orientation of a Symbol Instance	একটি সিম্বল ইনস্ট্যান্সের ওরিয়েন্টেশন পরিবর্তন করা
+Creating a Timing Constraints Analysis Report	একটি টাইমিং কনস্ট্রেইন্টস বিশ্লেষণ রিপোর্ট তৈরি করা
+Preferences Dialog Box - Timing Analyzer Page	পছন্দসমূহ (Preferences) ডায়ালগ বক্স - Timing Analyzer পৃষ্ঠা
+Starting the CORE Generator within Xilinx ISE	Xilinx ISE-এর ভেতর থেকে CORE Generator চালু করা
+Working with Microprocessor and Peripheral IP	মাইক্রোপ্রসেসর এবং পেরিফেরাল IP নিয়ে কাজ করা
+iMPACT Flows Panel and iMPACT Processes Panel	iMPACT ফ্লোজ প্যানেল এবং iMPACT প্রসেসেস প্যানেল
+Analyzing Post-Place and Route Static Timing	পোস্ট-প্লেস এবং রাউট স্ট্যাটিক টাইমিং বিশ্লেষণ করা
+Changing Values for Multiple Design Elements	একাধিক ডিজাইন এলিমেন্টের মান পরিবর্তন করা
+Changing the Text Font Size of an I/O Marker	একটি I/O মার্কারের টেক্সট ফন্টের আকার পরিবর্তন করা
+Copying and Pasting Nets Using Paste Special	পেস্ট স্পেশাল ব্যবহার করে নেট কপি ও পেস্ট করা
+Cross Probing from the Design Summary Report	ডিজাইন সারাংশ রিপোর্ট থেকে ক্রস প্রোবিং
+Displaying a Timing Report for Cross Probing	ক্রস প্রোবিংয়ের জন্য একটি টাইমিং রিপোর্ট প্রদর্শন করা
+Multiple Bitstream Configuration (MultiBoot)	একাধিক বিটস্ট্রিম কনফিগারেশন (MultiBoot)
+Returning to the Previous View and Next View	পূর্ববর্তী ভিউ এবং পরবর্তী ভিউয়ে ফিরে যাওয়া
+Accessing iMPACT from a Command-Line Prompt	কমান্ড-লাইন প্রম্পট থেকে iMPACT অ্যাক্সেস করা
+Adding Block Contents and Surrounding Logic	ব্লকের বিষয়বস্তু এবং পার্শ্ববর্তী লজিক যোগ করা
+Adding a Copy of a Source File to a Project	একটি প্রজেক্টে সোর্স ফাইলের কপি যোগ করা
+Alphabetical Listing of Batch Mode Commands	ব্যাচ মোড কমান্ডগুলোর বর্ণানুক্রমিক তালিকা
+Changing the Default Output Capacitive Load	ডিফল্ট আউটপুট ক্যাপাসিটিভ লোড পরিবর্তন করা
+ChipScope Pro Software and Cores User Guide	ChipScope Pro সফটওয়্যার এবং কোর ইউজার গাইড
+Copying and Pasting from the Console Window	কনসোল উইন্ডো থেকে কপি ও পেস্ট করা
+Creating BPI PROM Files -- Paralleled PROMs	BPI PROM ফাইল তৈরি করা -- প্যারালাল PROM-সমূহ
+Creating a PROM File for a Spartan-3AN FPGA	একটি Spartan-3AN FPGA-এর জন্য একটি PROM ফাইল তৈরি করা
+Defining Locations for Messages and Reports	বার্তা এবং রিপোর্টের জন্য অবস্থান নির্ধারণ করা
+Implementation Strategies using FPGA Editor	FPGA Editor ব্যবহার করে ইমপ্লিমেন্টেশন কৌশল
+Memory Use and Runtime Strategies for FPGAs	FPGA-এর জন্য মেমরি ব্যবহার এবং রানটাইম কৌশল
+Performing CORE Generator Operations in ISE	ISE-তে CORE Generator অপারেশন সম্পাদন করা
+Setting Printing Preferences for Schematics	স্কিম্যাটিকের জন্য প্রিন্টিং পছন্দসমূহ নির্ধারণ করা
+Understanding XPower Analyzer Power Reports	XPower Analyzer পাওয়ার রিপোর্ট বোঝা
+Using Message Filters from the Command Line	কমান্ড লাইন থেকে মেসেজ ফিল্টার ব্যবহার করা
+Xilinx Trademarks and Copyright Information	Xilinx ট্রেডমার্ক এবং কপিরাইট সংক্রান্ত তথ্য
+Categorical Listing of Batch Mode Commands	ব্যাচ মোড কমান্ডগুলোর শ্রেণিভিত্তিক তালিকা
+Changing an Attribute Value in a Schematic	স্কিম্যাটিকে একটি অ্যাট্রিবিউট মান পরিবর্তন করা
+Configuring or Programming a Target Device	একটি টার্গেট ডিভাইস কনফিগার বা প্রোগ্রাম করা
+Grouping Constraints by Combinatorial Pins	কম্বিনেটোরিয়াল পিন অনুযায়ী কনস্ট্রেইন্ট গ্রুপিং করা
+Grouping Constraints by Instance/Hierarchy	ইনস্ট্যান্স/হায়ারার্কি অনুযায়ী কনস্ট্রেইন্ট গ্রুপিং করা
+Popping to an Instance's Calling Schematic	একটি ইনস্ট্যান্সের কলিং স্কিম্যাটিকে ফিরে যাওয়া (Popping)
+RTL and Technology Viewers Explorer Wizard	RTL এবং Technology Viewers এক্সপ্লোরার উইজার্ড
+Technology Viewer - Timing View Schematics	Technology Viewer - টাইমিং ভিউ স্কিম্যাটিক
+Changing the Orientation of an I/O Marker	একটি I/O মার্কারের ওরিয়েন্টেশন পরিবর্তন করা
+Connecting a Partial Bus to an I/O Marker	একটি I/O মার্কারের সাথে আংশিক বাস সংযুক্ত করা
+Creating BPI PROM Files -- MultiBoot FPGA	BPI PROM ফাইল তৈরি করা -- MultiBoot FPGA
+Creating SPI PROM Files -- MultiBoot FPGA	SPI PROM ফাইল তৈরি করা -- MultiBoot FPGA
+Creating a Constraints Interaction Report	একটি কনস্ট্রেইন্টস ইন্টারঅ্যাকশন রিপোর্ট তৈরি করা
+Defining Coefficient Values in a COE File	একটি COE ফাইলে সহগ মান নির্ধারণ করা
+Experimenting with Implementation Options	ইমপ্লিমেন্টেশন বিকল্পসমূহ নিয়ে পরীক্ষা-নিরীক্ষা করা
+Getting Information about a Xilinx Symbol	একটি Xilinx সিম্বল সম্পর্কে তথ্য জানা
+Migrating Projects from Previous Releases	পূর্ববর্তী সংস্করণ থেকে প্রকল্প মাইগ্রেট করা
+Opening and Navigating the Design Summary	ডিজাইন সারাংশ (Design Summary) খোলা এবং নেভিগেট করা
+Performing the Power Consumption Analysis	পাওয়ার খরচ বিশ্লেষণ সম্পাদন করা
+Running the Place and Route (PAR) Process	প্লেস এবং রাউট (PAR) প্রসেস চালানো
+Setting Color Preferences for New Objects	নতুন অবজেক্টের জন্য রঙের পছন্দসমূহ নির্ধারণ করা
+Understanding the Front-End Design Parser	ফ্রন্ট-এন্ড ডিজাইন পার্সার বোঝা
+Adding I/O Markers to an Empty Schematic	একটি খালি স্কিম্যাটিকে I/O মার্কার যোগ করা
+Creating an Area Group from a Time Group	একটি টাইম গ্রুপ থেকে একটি এরিয়া গ্রুপ তৈরি করা
+Defining Memory Contents for RAM and ROM	RAM এবং ROM-এর জন্য মেমরি বিষয়বস্তু নির্ধারণ করা
+Does the Design Meet the Thermal Budget?	ডিজাইনটি কি থার্মাল বাজেট পূরণ করে?
+Generating an HDL Template from a Symbol	একটি সিম্বল থেকে HDL টেমপ্লেট তৈরি করা
+I/O Pin Planning with the PlanAhead Tool	PlanAhead টুল দিয়ে I/O পিন প্ল্যানিং
+Intellectual Property and Cores Overview	ইনটেলেকচুয়াল প্রপার্টি এবং কোর পরিচিতি
+Node Activity Rate - Order of Precedence	নোড অ্যাক্টিভিটি রেট - অগ্রাধিকারের ক্রম
+Power Reduction Strategies for Synthesis	সিন্থেসিসের জন্য পাওয়ার কমানোর কৌশলসমূহ
+Preparing a Schematic for Verilog Output	Verilog আউটপুটের জন্য একটি স্কিম্যাটিক প্রস্তুত করা
+Specifying MaxDelay and MaxSkew for Nets	নেটের জন্য MaxDelay এবং MaxSkew নির্দিষ্ট করা
+Technology Viewer - Timing View Overview	Technology Viewer - টাইমিং ভিউ পরিচিতি
+Understanding the Power Analysis Reports	পাওয়ার অ্যানালাইসিস রিপোর্ট বোঝা
+Changing an Attribute Value in a Symbol	সিম্বলে একটি অ্যাট্রিবিউট মান পরিবর্তন করা
+ChipScope Pro Tool Debugging Strategies	ChipScope Pro টুল ডিবাগিং কৌশলসমূহ
+Creating BPI PROM Files -- Single FPGAs	BPI PROM ফাইল তৈরি করা -- একক FPGA-সমূহ
+Design Performance Techniques for FPGAs	FPGA-এর জন্য ডিজাইন পারফরম্যান্স কৌশল
+Disconnecting Branches from I/O Markers	I/O মার্কার থেকে শাখা বিচ্ছিন্ন করা
+Enabling and Disabling Tip Dialog Boxes	টিপ ডায়ালগ বক্স সক্রিয় ও নিষ্ক্রিয় করা
+Groups for Input and Output Constraints	ইনপুট ও আউটপুট কনস্ট্রেইন্টের জন্য গ্রুপসমূহ
+Programming and Reading eFUSE Registers	eFUSE রেজিস্টার প্রোগ্রাম এবং রিড করা
+Running the ChipScope Pro Core Inserter	ChipScope Pro Core Inserter চালানো
+Running the Translate Process for CPLDs	CPLD-এর জন্য নেটলিস্ট রূপান্তর প্রসেস চালানো
+Running the Translate Process for FPGAs	FPGA-এর জন্য নেটলিস্ট রূপান্তর প্রসেস চালানো
+Schematic and Symbol Editors Components	স্কিম্যাটিক এবং সিম্বল এডিটর উপাদানসমূহ
+Showing Start and End Markers for a Net	একটি নেটের শুরু ও শেষ মার্কার দেখানো
+Specifying Instances and Pins to Ignore	উপেক্ষা করার জন্য ইনস্ট্যান্স ও পিন নির্দিষ্ট করা
+Changing Design Element Activity Rates	ডিজাইন এলিমেন্টের অ্যাক্টিভিটি রেট পরিবর্তন করা
+Changing the Polarity of an I/O Marker	একটি I/O মার্কারের পোলারিটি পরিবর্তন করা
+Configuration and Programming Overview	কনফিগারেশন এবং প্রোগ্রামিংয়ের সংক্ষিপ্ত বিবরণ
+Creating SPI PROM Files - Single FPGAs	SPI PROM ফাইল তৈরি করা - একক FPGA-সমূহ
+Does the Design Meet the Power Budget?	ডিজাইনটি কি পাওয়ার বাজেট পূরণ করে?
+Generating an SVF, XSVF, or STAPL File	একটি SVF, XSVF বা STAPL ফাইল তৈরি করা
+Getting the Latest IP and Tool Updates	সর্বশেষ IP এবং টুল আপডেট সংগ্রহ করা
+Grouping Constraints by Through Points	থ্রু পয়েন্ট অনুযায়ী কনস্ট্রেইন্ট গ্রুপিং করা
+Schematic and Symbol Editors Interface	স্কিম্যাটিক এবং সিম্বল এডিটর ইন্টারফেস
+Schematic and Symbol Editors Workspace	স্কিম্যাটিক এবং সিম্বল এডিটর ওয়ার্কস্পেস
+Showing or Hiding Messages and Reports	বার্তা ও রিপোর্ট দেখানো বা লুকানো
+Specifying an Independent Clock Period	একটি স্বতন্ত্র ক্লক পিরিয়ড নির্দিষ্ট করা
+Using Precision Software for Synthesis	সিন্থেসিসের জন্য Precision সফটওয়্যার ব্যবহার করা
+Viewing Constraints Interaction Report	কনস্ট্রেইন্ট ইন্টারঅ্যাকশন রিপোর্ট দেখা
+Adding Files to System ACE CF Devices	System ACE CF ডিভাইসে ফাইল যোগ করা
+ChipScope Pro Tool Debugging Overview	ChipScope Pro টুল ডিবাগিংয়ের সংক্ষিপ্ত বিবরণ
+Clock Name - For Asynchronous Signals	ক্লকের নাম - অ্যাসিঙ্ক্রোনাস সিগন্যালের জন্য
+Creating an Unconstrained Path Report	একটি কনস্ট্রেইন্টবিহীন পাথ রিপোর্ট তৈরি করা
+Floorplanning with the PlanAhead Tool	PlanAhead টুল দিয়ে ফ্লোরপ্ল্যানিং
+Generating a Symbol from an EDIF File	একটি EDIF ফাইল থেকে সিম্বল তৈরি করা
+Naming Nets Using Auto-Increment Mode	অটো-ইনক্রিমেন্ট মোড ব্যবহার করে নেটের নামকরণ করা
+Performing In-System Design Debugging	ইন-সিস্টেম ডিজাইন ডিবাগিং সম্পাদন করা
+Preparing a Schematic for VHDL Output	VHDL আউটপুটের জন্য একটি স্কিম্যাটিক প্রস্তুত করা
+Reals, Times, Realtimes, and Integers	Real, Time, Realtime এবং Integer সমূহ
+Schematic and Symbol Editors Overview	স্কিম্যাটিক এবং সিম্বল এডিটর পরিচিতি
+Specifying a Global Clock to Pad Time	একটি গ্লোবাল ক্লক-টু-প্যাড সময় নির্দিষ্ট করা
+Synthesis and Simulation Design Guide	সিন্থেসিস ও সিমুলেশন ডিজাইন গাইড
+Using Synplify Software for Synthesis	সিন্থেসিসের জন্য Synplify সফটওয়্যার ব্যবহার করা
+Viewing Answer Records for an IP Core	একটি IP কোরের জন্য অ্যানসার রেকর্ড দেখা
+Viewing Information about a Schematic	একটি স্কিম্যাটিক সম্পর্কে তথ্য দেখা
+Viewing a Netlist File as a Schematic	একটি নেটলিস্ট ফাইল স্কিম্যাটিক হিসেবে দেখা
+Working with System Generator Modules	System Generator মডিউল নিয়ে কাজ করা
+Adding Code Using Language Templates	ল্যাঙ্গুয়েজ টেমপ্লেট ব্যবহার করে কোড যোগ করা
+Analyzing Clock Resource Utilization	ক্লক রিসোর্স ব্যবহার বিশ্লেষণ করা
+Analyzing Synchronous Element Timing	সিনক্রোনাস উপাদানের টাইমিং বিশ্লেষণ করা
+BRAM Enable Rate (%) - For Block RAM	BRAM এনাবল রেট (%) - ব্লক RAM-এর জন্য
+Configuring and Programming a Device	একটি ডিভাইস কনফিগার এবং প্রোগ্রাম করা
+Creating Generic Parallel PROM Files	জেনেরিক প্যারালাল PROM ফাইল তৈরি করা
+Creating or Editing a Symbol Library	একটি সিম্বল লাইব্রেরি তৈরি বা সম্পাদনা করা
+Drawing Wires with Automatic Routing	স্বয়ংক্রিয় রাউটিংসহ তার আঁকা
+Generating a Symbol from an NGC File	একটি NGC ফাইল থেকে সিম্বল তৈরি করা
+Generating a Target PROM or ACE File	একটি টার্গেট PROM বা ACE ফাইল তৈরি করা
+Grouping Downstream Elements by Nets	নেট অনুযায়ী ডাউনস্ট্রিম উপাদান গ্রুপিং করা
+Importing a Custom Compile File List	একটি কাস্টম কম্পাইল ফাইল তালিকা ইম্পোর্ট করা
+Initializing the Boundary-Scan Chain	বাউন্ডারি-স্ক্যান চেইন ইনিশিয়ালাইজ করা
+Introduction to Boundary-Scan (JTAG)	বাউন্ডারি-স্ক্যান (JTAG) পরিচিতি
+Mixed-Language Design Considerations	মিশ্র-ভাষা (Mixed-Language) ডিজাইন বিবেচ্য বিষয়সমূহ
+RTL and Technology Viewers Interface	RTL এবং Technology Viewers ইন্টারফেস
+RTL and Technology Viewers Workspace	RTL এবং Technology Viewers ওয়ার্কস্পেস
+Schematic to HDL Netlist Conventions	স্কিম্যাটিক থেকে HDL নেটলিস্টের নিয়মাবলি
+Show Clock Path in Technology Viewer	Technology Viewer-এ ক্লক পাথ দেখান
+Specifying Miscellaneous Constraints	বিবিধ কনস্ট্রেইন্ট নির্দিষ্ট করা
+Specifying Slow/Fast Path Exceptions	স্লো/ফাস্ট পাথ ব্যতিক্রম নির্দিষ্ট করা
+Using the Constraints Editor Windows	Constraints Editor উইন্ডো ব্যবহার করা
+Viewing a Technology Schematic - XST	একটি টেকনোলজি স্কিম্যাটিক দেখা - XST
+Viewing a Timing Path as a Schematic	একটি টাইমিং পাথ স্কিম্যাটিক হিসেবে দেখা
+Zooming Using the Zoom Select Button	জুম সিলেক্ট বাটন ব্যবহার করে জুম করা
+BRAM Write Rate (%) - For Block RAM	BRAM রাইট রেট (%) - ব্লক RAM-এর জন্য
+Closing the Constraints Editor View	কনস্ট্রেইন্টস এডিটর ভিউ বন্ধ করা
+Connecting Signals to External Pins	বাহ্যিক পিনের সাথে সিগন্যাল সংযুক্ত করা
+Contacting Xilinx Technical Support	Xilinx টেকনিক্যাল সাপোর্টে যোগাযোগ করা
+Generating a Template from a Symbol	একটি সিম্বল থেকে টেমপ্লেট তৈরি করা
+Generating an Advanced Power Report	একটি উন্নত পাওয়ার রিপোর্ট তৈরি করা
+Getting Information about an Object	একটি অবজেক্ট সম্পর্কে তথ্য জানা
+Implementation Improvement Overview	ইমপ্লিমেন্টেশন উন্নতি পরিচিতি
+Implementation Strategies for CPLDs	CPLD-এর জন্য ইমপ্লিমেন্টেশন কৌশল
+Managing CORE Generator IP Catalogs	CORE Generator IP ক্যাটালগ পরিচালনা করা
+PROM File Formatter Storage Targets	PROM ফাইল ফরম্যাটার স্টোরেজ টার্গেটসমূহ
+RTL and Technology Viewers Overview	RTL এবং Technology Viewers পরিচিতি
+Setting the Schematic Check Options	স্কিম্যাটিক চেক অপশন সেট করা
+Show Data Path in Technology Viewer	Technology Viewer-এ ডেটা পাথ দেখান
+Specifying a Global Pad to Pad Time	একটি গ্লোবাল প্যাড-টু-প্যাড সময় নির্দিষ্ট করা
+Stop Writing to Boundary-Scan Files	বাউন্ডারি-স্ক্যান ফাইলে লেখা বন্ধ করুন
+Tools for Use During Implementation	ইমপ্লিমেন্টেশনের সময় ব্যবহারযোগ্য টুল
+Updating Tool and IP (XilinxNotify)	টুল ও IP আপডেট করা (XilinxNotify)
+Viewing an IP Core Product Web Page	একটি IP Core পণ্যের ওয়েব পৃষ্ঠা দেখা
+Views in the XPower Analyzer Window	XPower Analyzer উইন্ডোতে ভিউসমূহ
+Working with Architecture Wizard IP	Architecture Wizard IP নিয়ে কাজ করা
+Working with CORE Generator Tool IP	CORE Generator টুল IP নিয়ে কাজ করা
+Working with Objects in a Schematic	একটি স্কিম্যাটিকে অবজেক্ট নিয়ে কাজ করা
+Working with Project Source Control	প্রকল্পের সোর্স কন্ট্রোল নিয়ে কাজ করা
+Working with Source Control Systems	সোর্স কন্ট্রোল সিস্টেম নিয়ে কাজ করা
+Available Boundary-Scan Operations	উপলব্ধ বাউন্ডারি-স্ক্যান অপারেশনসমূহ
+Creating Custom Language Templates	কাস্টম ল্যাঙ্গুয়েজ টেমপ্লেট তৈরি করা
+Creating an Offsets Summary Report	একটি অফসেটস সারাংশ রিপোর্ট তৈরি করা
+Cross Probing from Timing Analyzer	Timing Analyzer থেকে ক্রস প্রোবিং
+Development System Reference Guide	ডেভেলপমেন্ট সিস্টেম রেফারেন্স নির্দেশিকা
+Enabling or Disabling Path Tracing	পাথ ট্রেসিং সক্রিয় বা নিষ্ক্রিয় করা
+Generating System ACE MPM/SC Files	System ACE MPM/SC ফাইল তৈরি করা
+Generating and Viewing a Schematic	স্কিম্যাটিক তৈরি এবং দেখা
+Grouping Constraints by Clock Edge	ক্লক এজ অনুযায়ী কনস্ট্রেইন্ট গ্রুপিং করা
+Grouping Upstream Elements by Nets	নেট অনুযায়ী আপস্ট্রিম উপাদান গ্রুপিং করা
+Keyboard Shortcuts (Function Keys)	কীবোর্ড শর্টকাটসমূহ (ফাংশন কীসমূহ)
+Managing the Configuration Project	কনফিগারেশন প্রজেক্ট পরিচালনা করা
+RTL and Technology Viewers Toolbar	RTL এবং Technology Viewers টুলবার
+Reading the eFUSE Control Register	eFUSE কন্ট্রোল রেজিস্টার রিড করা
+Schematic Design Flow (Standalone)	স্কিম্যাটিক ডিজাইন ফ্লো (স্বতন্ত্র)
+Schematic and Symbol Editors Files	স্কিম্যাটিক এবং সিম্বল এডিটর ফাইলসমূহ
+Setting CORE Generator Preferences	CORE Generator পছন্দসমূহ নির্ধারণ করা
+Setting the eFUSE Control Register	eFUSE কন্ট্রোল রেজিস্টার সেট করা
+Specifying a Relative Clock Period	একটি আপেক্ষিক ক্লক পিরিয়ড নির্দিষ্ট করা
+Tutorials and Video Demonstrations	টিউটোরিয়াল ও ভিডিও প্রদর্শনী
+Updating Obsolete Symbol Instances	অপ্রচলিত সিম্বল ইনস্ট্যান্স আপডেট করা
+Verifying Performance Requirements	কর্মক্ষমতার প্রয়োজনীয়তা যাচাই করা
+Viewing a Block in a New Schematic	একটি নতুন স্কিম্যাটিকে ব্লক দেখা
+Working with Verilog Include Files	Verilog ইনক্লুড ফাইল নিয়ে কাজ করা
+XPower Analyzer Accuracy Checklist	XPower Analyzer যথার্থতা চেকলিস্ট
+Accessing iMPACT for CPLD Designs	CPLD ডিজাইনের জন্য iMPACT অ্যাক্সেস করা
+Accessing iMPACT for FPGA Designs	FPGA ডিজাইনের জন্য iMPACT অ্যাক্সেস করা
+Adding Text Using Auto-Completion	অটো-কম্প্লিশন ব্যবহার করে টেক্সট যোগ করা
+Adding a Source File to a Project	একটি প্রজেক্টে একটি সোর্স ফাইল যোগ করা
+Additional Simulation Information	অতিরিক্ত সিমুলেশন তথ্য
+Boundary-Scan State Machine Debug	বাউন্ডারি-স্ক্যান স্টেট মেশিন ডিবাগ
+CORE Generator Project Properties	CORE Generator প্রজেক্টের বৈশিষ্ট্যাবলি
+Common Issues and Debug Solutions	সাধারণ সমস্যা এবং ডিবাগ সমাধানসমূহ
+Converting End of Line Characters	লাইনের শেষের অক্ষর রূপান্তর করা
+Creating an Output Register Group	একটি আউটপুট রেজিস্টার গ্রুপ তৈরি করা
+Cross Probing to HDL Source Files	HDL সোর্স ফাইলে ক্রস প্রোবিং
+Displaying Attributes in a Symbol	একটি সিম্বলে অ্যাট্রিবিউট প্রদর্শন করা
+Displaying a Symbol Instance Name	একটি সিম্বল ইনস্ট্যান্সের নাম প্রদর্শন করা
+Drawing Wires with Manual Routing	ম্যানুয়াল রাউটিংসহ তার আঁকা
+Editing a Symbol from a Schematic	স্কিম্যাটিক থেকে একটি সিম্বল সম্পাদনা করা
+Implementation Overview for CPLDs	CPLD-এর জন্য ইমপ্লিমেন্টেশন পরিচিতি
+Implementation Overview for FPGAs	FPGA-এর জন্য ইমপ্লিমেন্টেশন পরিচিতি
+Initializing Memory and Registers	মেমরি এবং রেজিস্টার ইনিশিয়ালাইজ করা
+Schematic and Symbol Editors Help	স্কিম্যাটিক এবং সিম্বল এডিটর সহায়িকা
+Setting Display and Print Options	প্রদর্শন এবং প্রিন্ট বিকল্পসমূহ নির্ধারণ করা
+Setting I/O External Terminations	I/O বাহ্যিক টার্মিনেশন নির্ধারণ করা
+Setting the Analysis Effort Level	অ্যানালাইসিস এফর্ট লেভেল সেট করা
+Spartan-3A MultiBoot Descriptions	Spartan-3A MultiBoot বিবরণ
+Spartan-3E MultiBoot Descriptions	Spartan-3E MultiBoot বিবরণ
+Specifying Asynchronous Registers	অ্যাসিনক্রোনাস রেজিস্টার নির্দিষ্ট করা
+Specifying Constraints on Outputs	আউটপুটে কনস্ট্রেইন্ট নির্দিষ্ট করা
+Understanding the ISE Design Flow	ISE ডিজাইন ফ্লো বোঝা
+Using Design Goals and Strategies	ডিজাইন গোল ও কৌশল ব্যবহার করা
+Using Symbols from Other Projects	অন্য প্রজেক্টের সিম্বল ব্যবহার করা
+Using the ISE Viewing Environment	ISE ভিউয়িং এনভায়রনমেন্ট ব্যবহার করা
+Viewing Attributes in a Schematic	একটি স্কিম্যাটিকে অ্যাট্রিবিউট দেখা
+Working with Messages and Reports	বার্তা এবং রিপোর্ট নিয়ে কাজ করা
+Working with Project Source Files	প্রকল্পের সোর্স ফাইল নিয়ে কাজ করা
+Xilinx Power Estimator User Guide	Xilinx Power Estimator ব্যবহারকারীর নির্দেশিকা
+Analyzing Implementation Results	ইমপ্লিমেন্টেশন ফলাফল বিশ্লেষণ করা
+Analyzing Post-Map Static Timing	Map-পরবর্তী স্ট্যাটিক টাইমিং বিশ্লেষণ করা
+Configuring Messages and Reports	বার্তা এবং রিপোর্ট কনফিগার করা
+Creating Xilinx Flash/PROM Files	Xilinx ফ্ল্যাশ/PROM ফাইল তৈরি করা
+Creating a Lower-Level Schematic	একটি নিম্ন-স্তরের স্কিম্যাটিক তৈরি করা
+Creating an Input Register Group	একটি ইনপুট রেজিস্টার গ্রুপ তৈরি করা
+Creating and Editing a Schematic	একটি স্কিম্যাটিক তৈরি এবং সম্পাদনা করা
+Cross Probing from Other Windows	অন্যান্য উইন্ডো থেকে ক্রস প্রোবিং
+Exploring Implementation Results	ইমপ্লিমেন্টেশন ফলাফল অন্বেষণ করা
+FPGA Editor Debugging Strategies	FPGA Editor ডিবাগিং কৌশল
+Hiding or Showing Block Contents	ব্লকের বিষয়বস্তু লুকানো বা দেখানো
+Implementation Analysis Overview	ইমপ্লিমেন্টেশন বিশ্লেষণ পরিচিতি
+Importing Existing Customized IP	বিদ্যমান কাস্টমাইজড IP ইম্পোর্ট করা
+Improving Implementation Results	ইমপ্লিমেন্টেশন ফলাফল উন্নত করা
+Instantiating a Black Box Symbol	একটি ব্ল্যাক বক্স সিম্বল ইনস্ট্যান্সিয়েট করা
+Moving Branch and Wire Endpoints	ব্রাঞ্চ এবং ওয়্যার এন্ডপয়েন্ট সরানো
+Naming Multiple Symbol Instances	একাধিক সিম্বল ইনস্ট্যান্সের নামকরণ করা
+Opening the Boundary Scan Window	বাউন্ডারি স্ক্যান (Boundary Scan) উইন্ডো খোলা
+Recovering from a System Failure	সিস্টেম ব্যর্থতা থেকে পুনরুদ্ধার করা
+Setting Environmental Properties	পরিবেশগত বৈশিষ্ট্য (Environmental Properties) নির্ধারণ করা
+Setting the Symbol Check Options	সিম্বল চেক অপশন সেট করা
+Showing All Block Inputs/Outputs	সব ব্লক ইনপুট/আউটপুট দেখানো
+Spartan-6 MultiBoot Descriptions	Spartan-6 MultiBoot বিবরণ
+Specifying Constraints on Inputs	ইনপুটে কনস্ট্রেইন্ট নির্দিষ্ট করা
+Understanding OFFSET Constraints	OFFSET কনস্ট্রেইন্ট বোঝা
+Understanding PERIOD Constraints	PERIOD কনস্ট্রেইন্ট বোঝা
+Verilog Design Flow (Standalone)	Verilog ডিজাইন ফ্লো (স্বতন্ত্র)
+Wrapping Text to the Window Size	উইন্ডোর আকার অনুযায়ী টেক্সট র‍্যাপ করা
+XPower Analyzer CPLD Design Flow	XPower Analyzer CPLD ডিজাইন ফ্লো
+XPower Analyzer FPGA Design Flow	XPower Analyzer FPGA ডিজাইন ফ্লো
+Analyzing Implementation Errors	ইমপ্লিমেন্টেশন ত্রুটি বিশ্লেষণ করা
+Byte Peripheral Interface (BPI)	বাইট পেরিফেরাল ইন্টারফেস (BPI)
+Changing Default Activity Rates	ডিফল্ট অ্যাক্টিভিটি রেট পরিবর্তন করা
+Changing the Voltage ID Setting	ভোল্টেজ ID সেটিং পরিবর্তন করা
+Checking Schematics and Symbols	স্কিম্যাটিক এবং সিম্বল পরীক্ষা করা
+Core Customization GUI Overview	কোর কাস্টমাইজেশন GUI সংক্ষিপ্ত বিবরণ
+Defining I/O Pin Configurations	I/O পিন কনফিগারেশন নির্ধারণ করা
+Getting Information about a LUT	একটি LUT সম্পর্কে তথ্য জানা
+Highlighting an Instance or Net	একটি ইনস্ট্যান্স বা নেট হাইলাইট করা
+Introduction to eFUSE Registers	eFUSE রেজিস্টার পরিচিতি
+Non-Volatile FPGA (Spartan-3AN)	নন-ভোলাটাইল FPGA (Spartan-3AN)
+Printing to a Custom Paper Size	কাস্টম কাগজের আকারে প্রিন্ট করা
+RTL and Technology Viewers Help	RTL এবং Technology Viewers সহায়িকা
+SPI, BPI, and NAND PROM Support	SPI, BPI এবং NAND PROM সমর্থন
+Setting Auto-Scroll Preferences	অটো-স্ক্রল পছন্দসমূহ নির্ধারণ করা
+Specifying Operating Conditions	অপারেটিং অবস্থা নির্দিষ্ট করা
+Viewing Timing Analysis Reports	টাইমিং বিশ্লেষণ রিপোর্ট দেখা
+Virtex-5 MultiBoot Descriptions	Virtex-5 MultiBoot বিবরণ
+Virtex-6 MultiBoot Descriptions	Virtex-6 MultiBoot বিবরণ
+Working with Buses and Bus Taps	বাস এবং বাস ট্যাপ নিয়ে কাজ করা
+Working with Language Templates	ল্যাঙ্গুয়েজ টেমপ্লেট নিয়ে কাজ করা
+Zooming Using the Select Button	সিলেক্ট বাটন ব্যবহার করে জুম করা
+Adding IP Cores to Your Design	আপনার ডিজাইনে IP কোর যোগ করা
+Adding a Bus Tap During Wiring	ওয়্যারিংয়ের সময় একটি বাস ট্যাপ যোগ করা
+Copying and Pasting a Net Name	একটি নেটের নাম কপি ও পেস্ট করা
+Creating a Custom Color Scheme	একটি কাস্টম কালার স্কিম তৈরি করা
+Creating a Top-Level Schematic	একটি শীর্ষ-স্তরের স্কিম্যাটিক তৈরি করা
+Defining Placement Constraints	প্লেসমেন্ট কনস্ট্রেইন্ট নির্ধারণ করা
+Entering and Updating a Design	একটি ডিজাইন এন্ট্রি এবং আপডেট করা
+Generating System ACE CF Files	System ACE CF ফাইল তৈরি করা
+Loading an iMPACT Project File	একটি iMPACT প্রজেক্ট ফাইল লোড করা
+Merging Bits into a Single Bus	বিটগুলোকে একটি একক বাসে একত্রিত করা
+Navigating with Go To Commands	Go To কমান্ডের সাহায্যে নেভিগেট করা
+Pushing into a Symbol Instance	একটি সিম্বল ইনস্ট্যান্সের ভেতরে প্রবেশ করা (Pushing)
+Running and Stopping Processes	প্রসেস চালানো এবং থামানো
+Searching for Text in a Report	একটি রিপোর্টে লেখা অনুসন্ধান করা
+Searching the Design Hierarchy	ডিজাইন হায়ারার্কি অনুসন্ধান করা
+Selecting Block Pin Annotation	ব্লক পিন অ্যানোটেশন নির্বাচন করা
+Setting a Custom Compile Order	একটি কাস্টম কম্পাইল ক্রম নির্ধারণ করা
+Show Clock Path in FPGA Editor	FPGA Editor-এ ক্লক পাথ দেখান
+Specifying a Global Setup Time	একটি গ্লোবাল সেটআপ সময় নির্দিষ্ট করা
+Timing Analyzer Help for CPLDs	CPLD-র জন্য Timing Analyzer সহায়তা
+Understanding the Project File	প্রজেক্ট ফাইল বোঝা
+Viewing Objects in a Hierarchy	একটি হায়ারার্কিতে অবজেক্ট দেখা
+Viewing Reports in HTML Format	HTML ফরম্যাটে রিপোর্ট দেখা
+Viewing Reports in Text Format	টেক্সট ফরম্যাটে রিপোর্ট দেখা
+Viewing an RTL Schematic - XST	একটি RTL স্কিম্যাটিক দেখা - XST
+Adjusting the Cooling Airflow	কুলিং এয়ারফ্লো সমন্বয় করা
+Analyzing Unconstrained Paths	আনকনস্ট্রেইন্ড পাথ বিশ্লেষণ করা
+Assigning a Constant to a Bus	একটি বাসে ধ্রুবক নির্ধারণ করা
+Command Line Tools User Guide	কমান্ড লাইন টুলস ইউজার গাইড
+Creating Custom Color Schemes	কাস্টম কালার স্কিম তৈরি করা
+Creating a Customized IP Core	একটি কাস্টমাইজড IP কোর তৈরি করা
+Creating an Output Time Group	একটি আউটপুট টাইম গ্রুপ তৈরি করা
+Creating and Managing Symbols	সিম্বল তৈরি এবং পরিচালনা করা
+Display Slack Equation Window	স্ল্যাক সমীকরণ উইন্ডো প্রদর্শন করুন
+Editing ASYNC_REG Constraints	ASYNC_REG কনস্ট্রেইন্ট সম্পাদনা করা
+Keyboard Shortcuts (Ctrl Key)	কীবোর্ড শর্টকাটসমূহ (Ctrl কী)
+Optimizing Design Constraints	ডিজাইন কনস্ট্রেইন্ট অপ্টিমাইজ করা
+Optimizing Timing Performance	টাইমিং কর্মক্ষমতা অপ্টিমাইজ করা
+Saving an iMPACT Project File	একটি iMPACT প্রকল্প ফাইল সংরক্ষণ করা
+Show Data Path in FPGA Editor	FPGA Editor-এ ডেটা পাথ দেখান
+Showing Formatting Characters	ফরম্যাটিং ক্যারেক্টার দেখানো
+Specifying Global Constraints	গ্লোবাল কনস্ট্রেইন্ট নির্দিষ্ট করা
+Timing Constraints Strategies	টাইমিং কনস্ট্রেইন্ট কৌশল
+Using Core Customization GUIs	কোর কাস্টমাইজেশন GUI ব্যবহার করা
+Using the Timing Objects List	টাইমিং অবজেক্ট তালিকা ব্যবহার করা
+VHDL Design Flow (Standalone)	VHDL ডিজাইন ফ্লো (স্বতন্ত্র)
+Viewing an IP Core Data Sheet	একটি IP Core ডেটা শিট দেখা
+Working with Netlist-Based IP	নেটলিস্ট-ভিত্তিক IP নিয়ে কাজ করা
+Working with Symbol Instances	সিম্বল ইনস্ট্যান্স নিয়ে কাজ করা
+Adding Attributes to Objects	অবজেক্টগুলোতে অ্যাট্রিবিউট যোগ করা
+Adding Input or Output Cones	ইনপুট বা আউটপুট কোন (Cone) যোগ করা
+Adding a Bus Pin to a Symbol	একটি সিম্বলে বাস পিন যোগ করা
+Analyzing Device Utilization	ডিভাইস ব্যবহার বিশ্লেষণ করা
+CORE Generator Command Files	CORE Generator কমান্ড ফাইলসমূহ
+CORE Generator Tool Commands	CORE Generator টুল কমান্ডসমূহ
+Constraints Editor Interface	কনস্ট্রেইন্টস এডিটর ইন্টারফেস
+Converting Text to Lowercase	টেক্সটকে ছোট হাতের অক্ষরে রূপান্তর করা
+Converting Text to Uppercase	টেক্সটকে বড় হাতের অক্ষরে রূপান্তর করা
+Creating a Copy of a Project	একটি প্রজেক্টের অনুলিপি তৈরি করা
+Creating an Input Time Group	একটি ইনপুট টাইম গ্রুপ তৈরি করা
+Creating an Output Pad Group	একটি আউটপুট প্যাড গ্রুপ তৈরি করা
+Disabling Timing Constraints	টাইমিং কনস্ট্রেইন্ট নিষ্ক্রিয় করা
+Generic Parallel PROM Screen	জেনেরিক প্যারালাল PROM স্ক্রিন
+Instantiating a Clock Buffer	একটি ক্লক বাফার ইনস্ট্যান্সিয়েট করা
+Keyboard Shortcuts (Alt Key)	কীবোর্ড শর্টকাটসমূহ (Alt কী)
+Rules for Xilinx Constraints	Xilinx কনস্ট্রেইন্টের নিয়মাবলি
+Setting Default Enable Rates	ডিফল্ট এনাবল রেট নির্ধারণ করা
+Setting Junction Temperature	জাংশন তাপমাত্রা নির্ধারণ করা
+Setting the Background Color	ব্যাকগ্রাউন্ড রঙ সেট করা
+Setting the Color of Objects	অবজেক্টের রঙ সেট করা
+Sharing Custom Color Schemes	কাস্টম কালার স্কিম শেয়ার করা
+Showing New Objects in Color	নতুন অবজেক্ট রঙে দেখানো
+Specifying Multi-cycle Paths	মাল্টি-সাইকেল পাথ নির্দিষ্ট করা
+Specifying Timing Exceptions	টাইমিং ব্যতিক্রম নির্দিষ্ট করা
+Timing Analyzer Output Files	Timing Analyzer আউটপুট ফাইল
+Using Synplify for Synthesis	সিন্থেসিসের জন্য Synplify ব্যবহার করা
+Viewing Messages and Reports	বার্তা ও রিপোর্ট দেখা
+Adding a Bubble to a Symbol	একটি সিম্বলে বাবল যোগ করা
+Aligning I/O Marker Origins	I/O মার্কারের অরিজিন সারিবদ্ধ করা
+Analyzing Power Consumption	পাওয়ার খরচ বিশ্লেষণ করা
+Analyzing Timing Exceptions	টাইমিং ব্যতিক্রমসমূহ বিশ্লেষণ করা
+Arranging Workspace Windows	ওয়ার্কস্পেস উইন্ডো সাজানো
+Batch Command Definitions A	ব্যাচ কমান্ডের সংজ্ঞাসমূহ A
+Batch Command Definitions B	ব্যাচ কমান্ডের সংজ্ঞাসমূহ B
+Batch Command Definitions C	ব্যাচ কমান্ডের সংজ্ঞাসমূহ C
+Batch Command Definitions D	ব্যাচ কমান্ডের সংজ্ঞাসমূহ D
+Batch Command Definitions E	ব্যাচ কমান্ডের সংজ্ঞাসমূহ E
+Batch Command Definitions F	ব্যাচ কমান্ডের সংজ্ঞাসমূহ F
+Batch Command Definitions G	ব্যাচ কমান্ডের সংজ্ঞাসমূহ G
+Batch Command Definitions H	ব্যাচ কমান্ডের সংজ্ঞাসমূহ H
+Batch Command Definitions I	ব্যাচ কমান্ডের সংজ্ঞাসমূহ I
+Batch Command Definitions L	ব্যাচ কমান্ডের সংজ্ঞাসমূহ L
+Batch Command Definitions P	ব্যাচ কমান্ডের সংজ্ঞাসমূহ P
+Batch Command Definitions Q	ব্যাচ কমান্ডের সংজ্ঞাসমূহ Q
+Batch Command Definitions R	ব্যাচ কমান্ডের সংজ্ঞাসমূহ R
+Batch Command Definitions S	ব্যাচ কমান্ডের সংজ্ঞাসমূহ S
+Batch Command Definitions V	ব্যাচ কমান্ডের সংজ্ঞাসমূহ V
+CORE Generator Command Line	CORE Generator কমান্ড লাইন
+Command Line and Batch Mode	কমান্ড লাইন এবং ব্যাচ মোড
+Command Line vs. Batch Mode	কমান্ড লাইন বনাম ব্যাচ মোড
+Constraints Editor Overview	কনস্ট্রেইন্টস এডিটর সংক্ষিপ্ত বিবরণ
+Creating Clock to Pad Times	ক্লক-টু-প্যাড সময় তৈরি করা
+Creating Iterated Instances	ইটারেটেড ইনস্ট্যান্স তৈরি করা
+Creating a Timegroup Report	একটি টাইমগ্রুপ রিপোর্ট তৈরি করা
+Creating an Input Pad Group	একটি ইনপুট প্যাড গ্রুপ তৈরি করা
+Default Activity Rates View	ডিফল্ট অ্যাক্টিভিটি রেট ভিউ
+Defining Timing Constraints	টাইমিং কনস্ট্রেইন্ট নির্ধারণ করা
+Editing a Clock to Pad Time	একটি ক্লক-টু-প্যাড সময় সম্পাদনা করা
+Getting the Latest Software	সর্বশেষ সফটওয়্যার সংগ্রহ করা
+Implementing the Top Module	টপ মডিউল ইমপ্লিমেন্ট করা
+Manually Creating the Chain	ম্যানুয়ালি চেইন তৈরি করা
+Output Load (pF) - For I/Os	আউটপুট লোড (pF) - I/O-এর জন্য
+Programming eFUSE Registers	eFUSE রেজিস্টার প্রোগ্রাম করা
+Remote Device Configuration	রিমোট ডিভাইস কনফিগারেশন
+Setting Ambient Temperature	পারিপার্শ্বিক তাপমাত্রা নির্ধারণ করা
+Specifying the Output Files	আউটপুট ফাইল নির্দিষ্ট করা
+Starting the CORE Generator	CORE Generator চালু করা
+The Clock Period Constraint	ক্লক পিরিয়ড কনস্ট্রেইন্ট
+Timing Analyzer Input Files	Timing Analyzer ইনপুট ফাইল
+Understanding Power Reports	পাওয়ার রিপোর্ট বোঝা
+Updating the Power Analysis	পাওয়ার অ্যানালাইসিস আপডেট করা
+Using SmartGuide Technology	SmartGuide প্রযুক্তি ব্যবহার করা
+Viewing Boundary-Scan Files	বাউন্ডারি-স্ক্যান ফাইল দেখা
+Viewing Version Information	সংস্করণ সংক্রান্ত তথ্য দেখা
+Working with State Machines	স্টেট মেশিন নিয়ে কাজ করা
+Working with VHDL Libraries	VHDL লাইব্রেরি নিয়ে কাজ করা
+XPower Analyzer Terminology	XPower Analyzer পরিভাষা
+Zynq-7000 Devices in iMPACT	iMPACT-এ Zynq-7000 ডিভাইসসমূহ
+CORE Generator Main Window	CORE Generator মূল উইন্ডো
+Changing the Target Device	টার্গেট ডিভাইস পরিবর্তন করা
+Closing the CORE Generator	CORE Generator বন্ধ করা
+Commenting a Block of Text	টেক্সটের একটি ব্লক কমেন্ট করা
+Creating a Project Archive	একটি প্রজেক্ট আর্কাইভ তৈরি করা
+Creating and Editing Files	ফাইল তৈরি এবং সম্পাদনা করা
+Finding Instances and Nets	ইনস্ট্যান্স এবং নেট খোঁজা
+Finding and Replacing Text	টেক্সট খোঁজা এবং প্রতিস্থাপন করা
+Getting a Software License	সফটওয়্যার লাইসেন্স সংগ্রহ করা
+I/O Pin Planning with PACE	PACE দিয়ে I/O পিন প্ল্যানিং
+ISE Design Suite Tutorials	ISE Design Suite টিউটোরিয়ালসমূহ
+Project Navigator Overview	Project Navigator-এর পরিচিতি
+Reducing Power Consumption	পাওয়ার খরচ কমানো
+Resetting All Path Filters	সব পাথ ফিল্টার রিসেট করা
+Setting Process Properties	প্রসেস প্রোপার্টিজ নির্ধারণ করা
+Showing the Next Drive Pin	পরবর্তী ড্রাইভ পিন দেখানো
+Specifying Paths to Ignore	উপেক্ষা করার জন্য পাথ নির্দিষ্ট করা
+Viewing Clocks in a Design	একটি ডিজাইনে ক্লক দেখা
+Working with Reported Data	রিপোর্টকৃত ডেটা নিয়ে কাজ করা
+Adding Notes and Graphics	নোট এবং গ্রাফিক্স যোগ করা
+Adding Xilinx Constraints	Xilinx কনস্ট্রেইন্ট যোগ করা
+Adding a Bus Tap Manually	ম্যানুয়ালি একটি বাস ট্যাপ যোগ করা
+Aligning Symbol Instances	সিম্বল ইনস্ট্যান্সগুলো সারিবদ্ধ করা
+Area Reduction Strategies	এরিয়া হ্রাসের কৌশলসমূহ
+Batch Command Definitions	ব্যাচ কমান্ডের সংজ্ঞাসমূহ
+Changing the Color Scheme	কালার স্কিম পরিবর্তন করা
+Commenting a Line of Text	টেক্সটের একটি লাইন কমেন্ট করা
+Configuration User Guides	কনফিগারেশন ইউজার গাইডসমূহ
+Connecting a Net to a Bus	বাসের সাথে একটি নেট সংযুক্ত করা
+Constraints Entry Methods	কনস্ট্রেইন্ট এন্ট্রি পদ্ধতিসমূহ
+Converting Spaces to Tabs	স্পেসকে ট্যাবে রূপান্তর করা
+Converting Tabs to Spaces	ট্যাবকে স্পেসে রূপান্তর করা
+Creating and Modifying IP	IP তৈরি এবং পরিবর্তন করা
+ISE Design Suite Overview	ISE Design Suite পরিচিতি
+ISE Text Editor Interface	ISE Text Editor ইন্টারফেস
+ISE Text Editor Workspace	ISE Text Editor ওয়ার্কস্পেস
+Listing Object Properties	অবজেক্টের বৈশিষ্ট্য তালিকাভুক্ত করা
+Navigating with Bookmarks	বুকমার্কের সাহায্যে নেভিগেট করা
+Opening an iMPACT Project	একটি iMPACT প্রকল্প খোলা
+PROM File Formatter Files	PROM ফাইল ফরম্যাটার ফাইলসমূহ
+Power Estimation Features	পাওয়ার অনুমান (Estimation) বৈশিষ্ট্যসমূহ
+Reading the Device Status	ডিভাইসের অবস্থা (Status) রিড করা
+Reducing Area Utilization	এরিয়া ব্যবহার কমানো
+Setting Color Preferences	রঙের পছন্দসমূহ নির্ধারণ করা
+Setting the Symbol Origin	সিম্বল অরিজিন সেট করা
+Show in Technology Viewer	Technology Viewer-এ দেখান
+Showing All Block Outputs	সব ব্লক আউটপুট দেখানো
+Showing All Signal Blocks	সব সিগন্যাল ব্লক দেখানো
+Showing the Next Load Pin	পরবর্তী লোড পিন দেখানো
+Specifying Nets to Ignore	উপেক্ষা করার জন্য নেট নির্দিষ্ট করা
+Stopping a Power Analysis	পাওয়ার অ্যানালাইসিস বন্ধ করা
+Timing Closure User Guide	টাইমিং ক্লোজার ব্যবহারকারী নির্দেশিকা
+Using the Project Browser	Project Browser ব্যবহার করা
+Viewing I/O Marker Traits	I/O মার্কার বৈশিষ্ট্য দেখা
+Viewing the Bit/Bus Modes	বিট/বাস মোড দেখা
+Wiring a Schematic Design	স্কিম্যাটিক ডিজাইনে ওয়্যারিং করা
+Working with ISE Projects	ISE প্রকল্প নিয়ে কাজ করা
+XPower Analyzer Interface	XPower Analyzer ইন্টারফেস
+Adding a Pin to a Symbol	একটি সিম্বলে একটি পিন যোগ করা
+Adding a Symbol Instance	একটি সিম্বল ইনস্ট্যান্স যোগ করা
+CORE Generator Interface	CORE Generator ইন্টারফেস
+Command Line Conventions	কমান্ড লাইন নিয়মাবলি
+Constraints Editor Files	কনস্ট্রেইন্টস এডিটর ফাইলসমূহ
+Creating a Clocks Report	একটি ক্লকস রিপোর্ট তৈরি করা
+Executing XSVF/SVF Files	XSVF/SVF ফাইল চালানো
+I/O Pin Data Information	I/O পিন ডেটা তথ্য
+ISE Text Editor Overview	ISE Text Editor পরিচিতি
+Miscellaneous Procedures	বিবিধ পদ্ধতি
+Naming a Symbol Instance	একটি সিম্বল ইনস্ট্যান্সের নামকরণ করা
+Obtaining a Full License	পূর্ণ লাইসেন্স সংগ্রহ করা
+Operating System Support	অপারেটিং সিস্টেম সমর্থন
+Optional HTML Formatting	ঐচ্ছিক HTML ফরম্যাটিং
+Pushing into an Instance	একটি ইনস্ট্যান্সের ভেতরে প্রবেশ করা (Pushing)
+Report Analysis Overview	রিপোর্ট বিশ্লেষণের পরিচিতি
+Schematic Editor Toolbar	স্কিম্যাটিক এডিটর টুলবার
+Searching for IP by Name	নাম দিয়ে IP অনুসন্ধান করা
+Showing All Block Inputs	সব ব্লক ইনপুট দেখানো
+Timing Analysis Concepts	টাইমিং বিশ্লেষণের ধারণা
+Timing Analysis Overview	টাইমিং বিশ্লেষণ পরিচিতি
+Timing Analyzer Features	Timing Analyzer-এর বৈশিষ্ট্য
+Timing Analyzer Overview	Timing Analyzer পরিচিতি
+Timing Constraints Panel	টাইমিং কনস্ট্রেইন্ট প্যানেল
+Using Command Line Tools	কমান্ড লাইন টুল ব্যবহার করা
+Using Language Templates	ল্যাঙ্গুয়েজ টেমপ্লেট ব্যবহার করা
+Viewing the Available IP	উপলব্ধ IP দেখা
+XPower Analyzer Overview	XPower Analyzer সংক্ষিপ্ত বিবরণ
+Xilinx Flash/PROM Screen	Xilinx Flash/PROM স্ক্রিন
+Analyzing Output Timing	আউটপুট টাইমিং বিশ্লেষণ করা
+Assigning Pin Locations	পিন অবস্থান নির্ধারণ করা
+CORE Generator Overview	CORE Generator সংক্ষিপ্ত বিবরণ
+Changing a Sheet Number	একটি শিট নম্বর পরিবর্তন করা
+Constraints Editor Help	কনস্ট্রেইন্টস এডিটর সহায়তা
+Constraints Editor View	কনস্ট্রেইন্টস এডিটর ভিউ
+Design Summary Overview	ডিজাইন সারাংশ পরিচিতি
+Editing IOB Constraints	IOB কনস্ট্রেইন্ট সম্পাদনা করা
+Editing Message Filters	বার্তা ফিল্টার সম্পাদনা করা
+Generating a Tcl Script	একটি Tcl স্ক্রিপ্ট তৈরি করা
+ISE Text Editor Toolbar	ISE Text Editor টুলবার
+Opening Timing Analyzer	Timing Analyzer খোলা
+Opening XPower Analyzer	XPower Analyzer খোলা
+PlanAhead Tool Overview	PlanAhead টুলের পরিচিতি
+Power Analysis Overview	পাওয়ার বিশ্লেষণের পরিচিতি
+Reading eFUSE Registers	eFUSE রেজিস্টার রিড করা
+Regenerating an IP Core	একটি IP কোর পুনরায় তৈরি (Regenerate) করা
+Running the Fit Process	ফিট প্রসেস চালানো
+Running the Map Process	Map প্রসেস চালানো
+Setting Display Options	প্রদর্শন বিকল্পসমূহ নির্ধারণ করা
+Setting Project Options	প্রকল্প বিকল্পসমূহ নির্ধারণ করা
+Setting Supply Voltages	সরবরাহ ভোল্টেজ (Supply Voltages) নির্ধারণ করা
+Setting the Web Browser	ওয়েব ব্রাউজার সেট করা
+Showing and Hiding Text	টেক্সট দেখানো ও লুকানো
+Simulation Environments	সিমুলেশন এনভায়রনমেন্ট
+Technology Viewer Files	Technology Viewer ফাইল
+Working with Text Files	টেক্সট ফাইল নিয়ে কাজ করা
+XPower Analyzer Toolbar	XPower Analyzer টুলবার
+Analyzing Design Setup	ডিজাইন সেটআপ বিশ্লেষণ করা
+Analyzing Input Timing	ইনপুট টাইমিং বিশ্লেষণ করা
+Creating a New Project	একটি নতুন প্রজেক্ট তৈরি করা
+Creating a Source File	একটি সোর্স ফাইল তৈরি করা
+Design Flow Within ISE	ISE-এর অভ্যন্তরে ডিজাইন ফ্লো
+Documentation Overview	ডকুমেন্টেশন পরিচিতি
+Editing a Title Symbol	একটি টাইটেল সিম্বল সম্পাদনা করা
+Files for Generated IP	তৈরি করা IP-এর জন্য ফাইলসমূহ
+Finding IP Information	IP তথ্য খোঁজা
+Hardware Documentation	হার্ডওয়্যার ডকুমেন্টেশন
+Managing Project Files	প্রজেক্ট ফাইল পরিচালনা করা
+Opening a Netlist File	একটি নেটলিস্ট ফাইল খোলা
+Performance Strategies	কর্মক্ষমতা কৌশলসমূহ
+Schematic Check Errors	স্কিম্যাটিক যাচাই ত্রুটিসমূহ
+Setting Custom ThetaJA	কাস্টম ThetaJA নির্ধারণ করা
+Setting Pin Attributes	পিন অ্যাট্রিবিউট নির্ধারণ করা
+Setting the PDF Viewer	PDF ভিউয়ার সেট করা
+Showing Related Panels	সম্পর্কিত প্যানেল দেখানো
+System ACE CF Settings	System ACE CF সেটিংস
+The Clock Domains View	ক্লক ডোমেইন ভিউ
+Timing Analysis Issues	টাইমিং বিশ্লেষণের সমস্যা
+Using Example Projects	উদাহরণ প্রজেক্ট ব্যবহার করা
+Using the Design Views	ডিজাইন ভিউ ব্যবহার করা
+Verilog Reserved Words	Verilog সংরক্ষিত শব্দ
+View by Category Panel	বিভাগ অনুযায়ী দেখুন প্যানেল
+Working with Processes	প্রসেস নিয়ে কাজ করা
+XPower Analyzer Window	XPower Analyzer উইন্ডো
+XST Synthesis Overview	XST সিন্থেসিস সংক্ষিপ্ত বিবরণ
+Accuracy Designations	নির্ভুলতা নির্দেশকসমূহ
+Adding a Title Symbol	একটি টাইটেল সিম্বল যোগ করা
+By Resource Type View	রিসোর্সের ধরন অনুযায়ী ভিউ
+Command Line Switches	কমান্ড লাইন সুইচসমূহ
+Confidence Level View	কনফিডেন্স লেভেল ভিউ
+Constraining a Design	একটি ডিজাইনে কনস্ট্রেইন্ট নির্ধারণ করা
+Creating a Net Report	একটি নেট রিপোর্ট তৈরি করা
+Design Entry Overview	ডিজাইন এন্ট্রি পরিচিতি
+Disabling Constraints	কনস্ট্রেইন্ট নিষ্ক্রিয় করা
+Editing a Source File	একটি সোর্স ফাইল সম্পাদনা করা
+Functional Simulation	ফাংশনাল সিমুলেশন
+Generating PROM Files	PROM ফাইল তৈরি করা
+Generic Parallel PROM	জেনেরিক প্যারালাল PROM
+Highlighting Messages	বার্তা হাইলাইট করা
+ISE Design Suite Help	ISE Design Suite সহায়তা
+ISE Software Overview	ISE সফটওয়্যার পরিচিতি
+Implementing a Design	একটি ডিজাইন ইমপ্লিমেন্ট করা
+Project Settings View	প্রকল্প সেটিংস ভিউ
+Removing an Attribute	একটি অ্যাট্রিবিউট অপসারণ করা
+Schematic Design Tips	স্কিম্যাটিক ডিজাইন পরামর্শসমূহ
+Setting Figure Traits	চিত্রের বৈশিষ্ট্য (Figure Traits) নির্ধারণ করা
+Specifying Exceptions	ব্যতিক্রম নির্দিষ্ট করা
+Symbol Editor Toolbar	সিম্বল এডিটর টুলবার
+Symbols and Instances	সিম্বল ও ইনস্ট্যান্স
+Synthesizing a Design	একটি ডিজাইন সিন্থেসাইজ করা
+Using Message Filters	মেসেজ ফিল্টার ব্যবহার করা
+Vectorless Estimation	ভেক্টরবিহীন অনুমান
+Working with Projects	প্রকল্প নিয়ে কাজ করা
+XPower Analyzer Files	XPower Analyzer ফাইলসমূহ
+Adding an I/O Marker	একটি I/O মার্কার যোগ করা
+Additional Resources	অতিরিক্ত রিসোর্সসমূহ
+Architecture Support	আর্কিটেকচার সমর্থন
+Boundary-Scan Basics	বাউন্ডারি-স্ক্যানের মৌলিক বিষয়সমূহ
+By Clock Domain View	ক্লক ডোমেইন অনুযায়ী ভিউ
+Chain Integrity Test	চেইন অখণ্ডতা পরীক্ষা
+Checking a Schematic	একটি স্কিম্যাটিক পরীক্ষা করা
+Command Line Options	কমান্ড লাইন অপশনসমূহ
+Connecting to Cables	কেবলের সাথে সংযুক্ত হওয়া
+Constraints Overview	কনস্ট্রেইন্টসের সংক্ষিপ্ত বিবরণ
+Control Path Tracing	কন্ট্রোল পাথ ট্রেসিং
+Creating Constraints	কনস্ট্রেইন্ট তৈরি করা
+Creating Setup Times	সেটআপ টাইম তৈরি করা
+Creating a Schematic	একটি স্কিম্যাটিক তৈরি করা
+Customizing a Report	একটি রিপোর্ট কাস্টমাইজ করা
+Deleting Constraints	কনস্ট্রেইন্ট মুছে ফেলা
+Design Flow Overview	ডিজাইন ফ্লো পরিচিতি
+Editing a Constraint	একটি কনস্ট্রেইন্ট সম্পাদনা করা
+Editing a Setup Time	একটি সেটআপ সময় সম্পাদনা করা
+Enabling Constraints	কনস্ট্রেইন্ট সক্রিয় করা
+Entering Constraints	কনস্ট্রেইন্ট এন্ট্রি করা
+Highlighting Objects	অবজেক্ট হাইলাইট করা
+ISE Text Editor Help	ISE Text Editor সহায়তা
+Indirect Programming	পরোক্ষ প্রোগ্রামিং
+Modifying PROM Files	PROM ফাইল পরিবর্তন করা
+Modifying an IP Core	একটি IP কোর পরিবর্তন করা
+Naming Multiple Nets	একাধিক নেটের নামকরণ করা
+Naming Your IP Cores	আপনার IP কোরের নামকরণ করা
+PlanAhead User Guide	PlanAhead ব্যবহারকারী নির্দেশিকা
+Popup Menu Shortcuts	পপআপ মেনু শর্টকাটসমূহ
+Printing a Schematic	একটি স্কিম্যাটিক প্রিন্ট করা
+Querying Timing Data	টাইমিং ডেটা কোয়েরি করা
+Removing I/O Markers	I/O মার্কার অপসারণ করা
+Selecting a UCF File	একটি UCF ফাইল নির্বাচন করা
+Showing New Messages	নতুন বার্তা দেখানো
+Simulation Libraries	সিমুলেশন লাইব্রেরি
+System ACE CF Screen	System ACE CF স্ক্রিন
+Timing Analyzer Help	Timing Analyzer সহায়তা
+Timing Analyzer Tips	Timing Analyzer টিপস
+Timing Analyzer View	Timing Analyzer ভিউ
+Timing Report Window	টাইমিং রিপোর্ট উইন্ডো
+Using the Tools Menu	Tools মেনু ব্যবহার করা
+Video Demonstrations	ভিডিও প্রদর্শনী
+XPower Analyzer Help	XPower Analyzer সহায়তা
+Adding an Attribute	একটি অ্যাট্রিবিউট যোগ করা
+Batch Mode Examples	ব্যাচ মোডের উদাহরণসমূহ
+Batch Mode Overview	ব্যাচ মোডের সংক্ষিপ্ত বিবরণ
+Boundary-Scan Files	বাউন্ডারি-স্ক্যান ফাইলসমূহ
+CORE Generator Help	CORE Generator সহায়তা
+Configuration Debug	কনফিগারেশন ডিবাগ
+Creating PROM Files	PROM ফাইল তৈরি করা
+Data2MEM User Guide	Data2MEM ব্যবহারকারী নির্দেশিকা
+Drawing a Rectangle	একটি আয়তক্ষেত্র আঁকা
+Editing Constraints	কনস্ট্রেইন্ট সম্পাদনা করা
+Hiding Line Numbers	লাইন নম্বর লুকানো
+Hiding an Attribute	একটি অ্যাট্রিবিউট লুকানো
+Linux Cable Drivers	Linux কেবল ড্রাইভারসমূহ
+PROM File Formatter	PROM ফাইল ফরম্যাটার
+Regular Expressions	রেগুলার এক্সপ্রেশন
+Saving a New Report	একটি নতুন রিপোর্ট সংরক্ষণ করা
+Setting Color Rules	রঙের নিয়মাবলি নির্ধারণ করা
+Setting Preferences	পছন্দসমূহ নির্ধারণ করা
+Show in FPGA Editor	FPGA Editor-এ দেখান
+Simulating a Design	একটি ডিজাইন সিমুলেট করা
+Simulation Overview	সিমুলেশন পরিচিতি
+Symbol Check Errors	সিম্বল চেক ত্রুটি
+Timing Objects List	টাইমিং অবজেক্ট তালিকা
+Timing Report Index	টাইমিং রিপোর্ট সূচি
+Undoing All Changes	সব পরিবর্তন পূর্বাবস্থায় ফেরানো
+Upgrading a Project	একটি প্রজেক্ট আপগ্রেড করা
+Using Filter by Net	নেট অনুযায়ী ফিল্টার ব্যবহার করা
+Using Find in Files	ফাইলে খুঁজুন ব্যবহার করা
+Using a Partial Bus	একটি আংশিক বাস ব্যবহার করা
+VHDL Reserved Words	VHDL সংরক্ষিত শব্দ
+Viewing Constraints	কনস্ট্রেইন্ট দেখা
+Working with Blocks	ব্লক নিয়ে কাজ করা
+Working with Cables	কেবল নিয়ে কাজ করা
+Working with Sheets	শিট নিয়ে কাজ করা
+Clock to Pad Times	ক্লক-টু-প্যাড সময়
+Comparing Projects	প্রজেক্টসমূহ তুলনা করা
+Creating Bookmarks	বুকমার্ক তৈরি করা
+Creating a Project	একটি প্রজেক্ট তৈরি করা
+Deleting Bookmarks	বুকমার্ক মুছে ফেলা
+Device Information	ডিভাইস তথ্য
+Filtering Commands	কমান্ড ফিল্টার করা
+Filtering Messages	বার্তা ফিল্টার করা
+Generating Reports	রিপোর্ট তৈরি করা
+Keyboard Shortcuts	কীবোর্ড শর্টকাটসমূহ
+Launch FPGA Editor	FPGA Editor চালু করুন
+Naming Conventions	নামকরণের নিয়মাবলি
+Pad to Setup Times	প্যাড-টু-সেটআপ সময়
+Schematic Overview	স্কিম্যাটিক পরিচিতি
+Sorting Schematics	স্কিম্যাটিক ক্রমবিন্যাস করা
+Splitting a Window	একটি উইন্ডো বিভক্ত করা
+Tcl Reserved Words	Tcl সংরক্ষিত শব্দ
+Timing Report Body	টাইমিং রিপোর্টের মূল অংশ
+UCF Reserved Words	UCF সংরক্ষিত শব্দ
+Using Path Tracing	পাথ ট্রেসিং ব্যবহার করা
+Using SmartXplorer	SmartXplorer ব্যবহার করা
+Viewing Project IP	প্রকল্পের IP দেখা
+Working with Tools	টুলস নিয়ে কাজ করা
+Xilinx Flash/PROMs	Xilinx Flash/PROM-সমূহ
+Xilinx IP Overview	Xilinx IP সংক্ষিপ্ত বিবরণ
+Analyzing Reports	রিপোর্ট বিশ্লেষণ করা
+By Hierarchy View	হায়ারার্কি অনুযায়ী ভিউ
+Changing Settings	সেটিংস পরিবর্তন করা
+Checking a Symbol	একটি সিম্বল পরীক্ষা করা
+Closing a Project	একটি প্রজেক্ট বন্ধ করা
+Constraints Guide	কনস্ট্রেইন্টস গাইড
+Creating a Symbol	একটি সিম্বল তৈরি করা
+Opening a Project	একটি প্রকল্প খোলা
+Printing a Report	একটি রিপোর্ট প্রিন্ট করা
+Reordering Sheets	শিটের ক্রম পুনর্বিন্যাস করা
+Selecting Objects	অবজেক্ট নির্বাচন করা
+Source File Types	সোর্স ফাইলের ধরন
+Text Color Coding	টেক্সট কালার কোডিং
+Text Power Report	টেক্সট পাওয়ার রিপোর্ট
+Timing Simulation	টাইমিং সিমুলেশন
+Using FPGA Editor	FPGA Editor ব্যবহার করা
+Using Preferences	পছন্দসমূহ ব্যবহার করা
+WebTalk in iMPACT	iMPACT-এ WebTalk
+Working with Nets	নেট নিয়ে কাজ করা
+Adding a Bus Tap	একটি বাস ট্যাপ যোগ করা
+Analyzing Timing	টাইমিং বিশ্লেষণ করা
+Attribute Traits	অ্যাট্রিবিউট বৈশিষ্ট্যসমূহ
+Basic Path Types	মৌলিক পাথের ধরনসমূহ
+Closing a Design	একটি ডিজাইন বন্ধ করা
+Closing a Report	একটি রিপোর্ট বন্ধ করা
+Deleting a Sheet	একটি শিট মুছে ফেলা
+Drawing a Circle	একটি বৃত্ত আঁকা
+FPGA Editor Help	FPGA Editor সহায়তা
+Inserting a File	একটি ফাইল সন্নিবেশ করা
+Libraries Guides	লাইব্রেরি নির্দেশিকাসমূহ
+Navigating Files	ফাইল নেভিগেট করা
+Opening a Design	একটি ডিজাইন খোলা
+Project IP Panel	প্রকল্প IP প্যানেল
+RTL Viewer Files	RTL Viewer ফাইলসমূহ
+Reference Guides	রেফারেন্স নির্দেশিকাসমূহ
+Removing Objects	অবজেক্ট অপসারণ করা
+Resizing a Sheet	একটি শিটের আকার পরিবর্তন করা
+Running Analysis	বিশ্লেষণ চালানো
+Saving a Project	একটি প্রকল্প সংরক্ষণ করা
+Supported Cables	সমর্থিত কেবল
+Tagging Messages	বার্তা ট্যাগ করা
+The Outputs View	আউটপুট ভিউ
+Verifying Pinout	পিনআউট যাচাই করা
+iMPACT Interface	iMPACT ইন্টারফেস
+Adding a Buffer	একটি বাফার যোগ করা
+Analyzing Power	পাওয়ার বিশ্লেষণ করা
+COE File Syntax	COE ফাইলের সিনট্যাক্স
+Converting Text	টেক্সট রূপান্তর করা
+Creating Groups	গ্রুপ তৈরি করা
+Creating a File	একটি ফাইল তৈরি করা
+Getting Started	শুরু করা
+ISim User Guide	ISim ব্যবহারকারীর নির্দেশিকা
+MultiBoot PROMs	MultiBoot PROM সমূহ
+Quiescent Power	কুইসেন্ট পাওয়ার
+Running a Query	একটি কোয়েরি চালানো
+Saving Settings	সেটিংস সংরক্ষণ করা
+The Inputs View	ইনপুট ভিউ
+Toggle Rate (%)	টগল রেট (%)
+iMPACT Overview	iMPACT সংক্ষিপ্ত বিবরণ
+iMPACT Toolbars	iMPACT টুলবারসমূহ
+Adding a Sheet	একটি শিট যোগ করা
+Creating a Bus	একটি বাস তৈরি করা
+Drawing a Line	একটি রেখা আঁকা
+Drawing an Arc	একটি বৃত্তচাপ আঁকা
+Indenting Text	টেক্সট ইন্ডেন্ট করা
+Moving Objects	অবজেক্ট সরানো
+Nets and Buses	নেট এবং বাস
+Opening a File	একটি ফাইল খোলা
+Reserved Words	সংরক্ষিত শব্দসমূহ (Reserved Words)
+Selecting Text	লেখা নির্বাচন করা
+Aligning Text	টেক্সট সারিবদ্ধ করা
+Dynamic Power	ডাইনামিক পাওয়ার
+Naming a Port	একটি পোর্টের নামকরণ করা
+One Step XSVF	এক-ধাপ (One Step) XSVF
+Options Panel	বিকল্প প্যানেল (Options Panel)
+Saving a File	একটি ফাইল সংরক্ষণ করা
+Symbols Panel	সিম্বল প্যানেল
+System ACE CF	System ACE CF
+Adding a Net	একটি নেট যোগ করা
+Close Design	ডিজাইন বন্ধ করুন
+Color Legend	কালার লিজেন্ড
+Command Line	কমান্ড লাইন
+Design Flows	ডিজাইন ফ্লোসমূহ
+Details View	বিস্তারিত ভিউ
+Editing Text	টেক্সট সম্পাদনা করা
+Finding Text	টেক্সট খোঁজা
+HDL Overview	HDL পরিচিতি
+IP Licensing	IP লাইসেন্সিং
+IP and Cores	IP এবং কোরসমূহ
+Moving Wires	ওয়্যার সরানো
+Naming a Bus	একটি বাসের নামকরণ করা
+Naming a Net	একটি নেটের নামকরণ করা
+One Step SVF	এক-ধাপ (One Step) SVF
+Summary View	সামারি ভিউ
+Test Benches	টেস্ট বেঞ্চ
+Text Markers	টেক্সট মার্কার
+iMPACT Files	iMPACT ফাইলসমূহ
+Adding Text	টেক্সট যোগ করা
+CPLD Design	CPLD ডিজাইন
+Design Flow	ডিজাইন ফ্লো
+I/O Markers	I/O মার্কারসমূহ
+IDCODE Test	IDCODE পরীক্ষা
+Open Design	ডিজাইন খুলুন
+Signal Rate	সিগন্যাল রেট
+User Guides	ব্যবহারকারী নির্দেশিকা
+iMPACT Help	iMPACT সহায়তা
+Batch Mode	ব্যাচ মোড
+Finding IP	IP খোঁজা
+Using Help	সহায়তা ব্যবহার করা
+BPI Flash	BPI ফ্ল্যাশ
+ISim Help	ISim সহায়তা
+PACE Help	PACE সহায়িকা
+SPI Flash	SPI ফ্ল্যাশ
+XCO Files	XCO ফাইলসমূহ
+Xilinx IP	Xilinx IP

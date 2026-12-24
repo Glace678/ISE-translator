@@ -1,0 +1,25 @@
+name: Localization & Source QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tools/qa_verify.py
+        run: python3 tools/qa_verify.py
+
+      - name: Run tools/verify_l10n/verify_all.py --all (1,406 files)
+        run: python3 tools/verify_l10n/verify_all.py --all

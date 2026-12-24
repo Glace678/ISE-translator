@@ -1,0 +1,29 @@
+# Build outputs, scratch dev artifacts & release archives
+# Keep only build/libPortability_fwd.def (required PE export forwarder table)
+build/*
+!build/libPortability_fwd.def
+launcher/*.exe
+release/
+*.zip
+*.tar.xz
+*.part*
+TRANSLATION_PROMPT.md
+
+# Runtime config & debug logs
+ISELang.ini
+ISELang_switch*.txt
+ISELang_hook*.log
+ISELang_proxy.log
+ISELauncher.ini
+dump_*.html
+
+# Backups & editor/OS artifacts
+*.bak
+*.orig
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

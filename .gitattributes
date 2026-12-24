@@ -1,0 +1,23 @@
+# Enforce consistent line endings across Windows / Linux / GitHub Actions
+* text=auto eol=lf
+
+# Windows batch scripts require CRLF for cmd.exe compatibility
+*.bat text eol=crlf
+
+# Strictly preserve Unix LF in all localization, source, and verification files
+msg/**/*.msg text eol=lf
+langs/*.txt text eol=lf
+frags/*.txt text eol=lf
+tcllang/*.txt text eol=lf
+tcl_mc/**/* text eol=lf
+reports_*/**/* text eol=lf
+tips_*/**/* text eol=lf
+*.c text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.S text eol=lf
+*.py text eol=lf
+*.def text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf

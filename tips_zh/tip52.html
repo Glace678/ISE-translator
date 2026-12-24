@@ -1,0 +1,29 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+   <meta name="GENERATOR" content="Mozilla/4.79 [en]C-CCK-MCD   (Windows NT 5.0; U) [Netscape]">
+<title>tip52.html</title>
+</head>
+<body link="#0000FF" vlink="#800080">
+<i><u><font color="#663366">综合与仿真：</font></u></i>
+<p>使用 <b><font color="#660000">Verilog 2001</font></b> 时，<u><font color="#660000">always 语句</font></u>的写法与 <b><font color="#660000">Verilog 95</font></b> 相比可以有所不同。
+<p><b><u>Verilog 95</u></b>
+<blockquote><font color="#660000">always @(a or b or c)</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+<b><u>Verilog 2001</u></b>
+<blockquote><font color="#660000">always @(a, b, c)</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+或
+<blockquote><font color="#660000">always @*</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+或
+<blockquote><font color="#660000">always @(*)</font>
+<br><font color="#660000">begin</font>
+<br><font color="#660000">:</font></blockquote>
+
+</body>
+</html>
