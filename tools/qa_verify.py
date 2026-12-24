@@ -48,6 +48,8 @@ def main() -> int:
         + glob.glob(os.path.join(ROOT, "src", "*.cpp"))
         + glob.glob(os.path.join(ROOT, "src", "*.h"))
         + glob.glob(os.path.join(ROOT, "launcher", "*.c"))
+        + glob.glob(os.path.join(ROOT, "setup", "*.c"))
+        + glob.glob(os.path.join(ROOT, "setup", "*.h"))
     )
     for sf in sorted(src_files):
         try:
