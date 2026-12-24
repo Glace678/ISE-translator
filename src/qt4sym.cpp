@@ -265,27 +265,69 @@ int qt4_symbols_load(void)
    (0xC0000374 STATUS_HEAP_CORRUPTION). */
 typedef void *(__cdecl *fn_qmalloc)(size_t);
 static fn_qmalloc g_qmalloc = NULL;
-static int g_qmalloc_probed = 0;
+
+static fn_qmalloc qt_resolve_qmalloc(void)
+{
+    fn_qmalloc resolved = NULL;
+    HMODULE core = g_qt.core ? g_qt.core : GetModuleHandleW(L"libQt_Core.dll");
+    if (core) {
+        resolved = (fn_qmalloc)GetProcAddress(core, "?qMalloc@@YAPEAX_K@Z");
+        if (!resolved)
+            resolved = (fn_qmalloc)GetProcAddress(core, "?qMalloc@@YAPAXI@Z");
+    }
+    if (!resolved) {
+        HMODULE crt = GetModuleHandleW(L"msvcr90.dll");
+        if (crt) resolved = (fn_qmalloc)GetProcAddress(crt, "malloc");
+    }
+    return resolved;
+}
+
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT >= 0x0600
+static INIT_ONCE g_qmalloc_once = INIT_ONCE_STATIC_INIT;
+
+static BOOL CALLBACK qt_alloc_init_once(PINIT_ONCE once, PVOID param, PVOID *ctx)
+{
+    (void)once; (void)param; (void)ctx;
+    fn_qmalloc resolved = qt_resolve_qmalloc();
+    if (!resolved) {
+        flog("qt_alloc defer: libQt_Core/msvcr90 not loaded yet");
+        return FALSE;
+    }
+    g_qmalloc = resolved;
+    flog("qt_alloc resolved=%p", (void *)g_qmalloc);
+    return TRUE;
+}
 
 void *qt_alloc(size_t sz)
 {
-    if (!g_qmalloc_probed) {
-        g_qmalloc_probed = 1;
-        HMODULE core = g_qt.core ? g_qt.core : GetModuleHandleW(L"libQt_Core.dll");
-        if (core) {
-            g_qmalloc = (fn_qmalloc)GetProcAddress(core, "?qMalloc@@YAPEAX_K@Z");
-            if (!g_qmalloc)
-                g_qmalloc = (fn_qmalloc)GetProcAddress(core, "?qMalloc@@YAPAXI@Z");
+    InitOnceExecuteOnce(&g_qmalloc_once, qt_alloc_init_once, NULL, NULL);
+    if (g_qmalloc) return g_qmalloc(sz);
+    return malloc(sz);
+}
+#else
+static volatile LONG g_qmalloc_state = 0; /* 0=uninit, 1=resolving, 2=ready */
+
+void *qt_alloc(size_t sz)
+{
+    if (InterlockedCompareExchange(&g_qmalloc_state, 0, 0) != 2) {
+        if (InterlockedCompareExchange(&g_qmalloc_state, 1, 0) == 0) {
+            fn_qmalloc resolved = qt_resolve_qmalloc();
+            if (resolved) {
+                g_qmalloc = resolved;
+                flog("qt_alloc resolved=%p", (void *)g_qmalloc);
+                InterlockedExchange(&g_qmalloc_state, 2);
+            } else {
+                InterlockedExchange(&g_qmalloc_state, 0);
+            }
+        } else {
+            while (InterlockedCompareExchange(&g_qmalloc_state, 0, 0) == 1)
+                Sleep(0);
         }
-        if (!g_qmalloc) {
-            HMODULE crt = GetModuleHandleW(L"msvcr90.dll");
-            if (crt) g_qmalloc = (fn_qmalloc)GetProcAddress(crt, "malloc");
-        }
-        flog("qt_alloc resolved=%p", (void *)g_qmalloc);
     }
     if (g_qmalloc) return g_qmalloc(sz);
     return malloc(sz);
 }
+#endif
 
 static int qt_ptr_readable(const void *p, size_t n)
 {

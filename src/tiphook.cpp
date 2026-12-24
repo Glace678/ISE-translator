@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -265,13 +266,9 @@ void tiphook_init(void)
     *(void **)(tr + o) = real + 14; o += 8;
     orig_setSource = (fn_setSource)tr;
 
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_setSource; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+    if (!detour_write_jmp14(real, 14, (void *)our_setSource, 14)) {
+        flog_err("tiphook patch failed at %p", real);
+        return;
+    }
     flog("tiphook installed at %p", real);
 }

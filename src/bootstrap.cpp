@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include "qt4sym.h"
+#include "detour.h"
+#include "objreg.h"
 #include "flog.h"
 
 extern void hook_init(void);
@@ -382,14 +384,10 @@ static void install_termhook(void)
     g_nt_tp_tramp = tr;
     g_nt_tp_orig = (fn_NtTerminateProcess)tr;
 
-    unsigned long oldp = 0;
-    VirtualProtect(p, 16, PAGE_EXECUTE_READWRITE, &oldp);
-    p[0] = 0xFF; p[1] = 0x25; p[2] = 0; p[3] = 0; p[4] = 0; p[5] = 0;
-    unsigned long long dest = (unsigned long long)&my_NtTerminateProcess;
-    for (int i = 0; i < 8; ++i) p[6 + i] = (unsigned char)((dest >> (8 * i)) & 0xFF);
-    p[14] = 0x90; p[15] = 0x90;
-    VirtualProtect(p, 16, oldp, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), p, 16);
+    if (!detour_write_jmp14(p, 16, (void *)&my_NtTerminateProcess, 16)) {
+        flog_err("termhook: NtTerminateProcess patch failed at %p", p);
+        return;
+    }
     flog("termhook: NtTerminateProcess installed at %p tramp=%p", p, tr);
 }
 
@@ -444,13 +442,10 @@ static void install_termproc_hook(void)
     }
     g_termproc_tramp = tr;
     g_termproc_orig = (fn_TerminateProcess)tr;
-    unsigned long oldp = 0;
-    VirtualProtect(p, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    p[0] = 0xFF; p[1] = 0x25; p[2] = 0; p[3] = 0; p[4] = 0; p[5] = 0;
-    unsigned long long dest = (unsigned long long)&my_TerminateProcess;
-    for (int i = 0; i < 8; ++i) p[6+i] = (unsigned char)((dest>>(8*i))&0xFF);
-    VirtualProtect(p, 14, oldp, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), p, 14);
+    if (!detour_write_jmp14(p, 14, (void *)&my_TerminateProcess, 14)) {
+        flog_err("termproc: TerminateProcess patch failed at %p", p);
+        return;
+    }
     flog("termproc: TerminateProcess hooked at %p", p);
 }
 extern "C" void iseln_bootstrap(void)
@@ -545,6 +540,7 @@ extern "C" void iseln_bootstrap(void)
                     symbols_ok = true;
                     flog("symbols resolved");
                     install_purecall_handlers();
+                    objreg_install_dtor_hooks(); /* deterministic destructor eviction */
                     apphook_init();   /* before QApplication ctor runs */
                     popuphook_init(); /* before first QMenu popup */
                     tiphook_init();   /* before first tip loads */

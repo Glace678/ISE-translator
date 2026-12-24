@@ -49,6 +49,7 @@ echo [1/2] Compiling libPortability.dll (x64)...
   -o "%BLD%\libPortability.dll" ^
   "%SRC%\dllmain.c" ^
   "%SRC%\bootstrap.cpp" ^
+  "%SRC%\detour.cpp" ^
   "%SRC%\qt4.cpp" ^
   "%SRC%\qt4sym.cpp" ^
   "%SRC%\installer.cpp" ^

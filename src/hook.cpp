@@ -40,10 +40,40 @@ static HHOOK g_msg_hook = NULL;
 static HHOOK g_call_hook = NULL;
 static DWORD g_hooked_tid = 0;
 static HMODULE g_self_mod = NULL;
-/* idle-reliable WndProc subclass (hb7) */
-static WNDPROC g_hb_orig_wndproc = NULL;
-static HWND    g_hb_subclassed_hwnd = NULL;
+/* Dedicated CRITICAL_SECTION serializing hook_init() and updates to
+   g_msg_hook, g_call_hook, g_hooked_tid, g_main_hwnd, and g_main_tid. */
+static CRITICAL_SECTION g_hook_cs;
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT >= 0x0600
+static INIT_ONCE g_hook_cs_once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK hook_cs_init_cb(PINIT_ONCE once, PVOID param, PVOID *ctx)
+{
+    (void)once; (void)param; (void)ctx;
+    InitializeCriticalSection(&g_hook_cs);
+    return TRUE;
+}
+static void hook_cs_ensure(void)
+{
+    InitOnceExecuteOnce(&g_hook_cs_once, hook_cs_init_cb, NULL, NULL);
+}
+#else
+static volatile LONG g_hook_cs_state = 0;
+static void hook_cs_ensure(void)
+{
+    if (InterlockedCompareExchange(&g_hook_cs_state, 0, 0) == 2) return;
+    if (InterlockedCompareExchange(&g_hook_cs_state, 1, 0) == 0) {
+        InitializeCriticalSection(&g_hook_cs);
+        InterlockedExchange(&g_hook_cs_state, 2);
+    } else {
+        while (InterlockedCompareExchange(&g_hook_cs_state, 0, 0) != 2)
+            Sleep(0);
+    }
+}
+#endif
+/* idle-reliable WndProc subclass (hb7), installed strictly on the GUI thread */
+static WNDPROC volatile g_hb_orig_wndproc = NULL;
+static HWND    volatile g_hb_subclassed_hwnd = NULL;
 static volatile LONG g_hb_subclassed = 0;
+static volatile LONG g_hb_subclass_needed = 0;
 static volatile LONG g_hb_pumping = 0;
 static bool s_ensured = false;
 static DWORD s_last_sweep = 0;
@@ -265,7 +295,8 @@ static LRESULT CALLBACK hb_wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     LRESULT fres = 0;
     if (retranslate_freeze_handle_msg(h, msg, wp, lp, &fres))
         return fres;
-    WNDPROC orig = g_hb_orig_wndproc;
+    WNDPROC orig = (WNDPROC)InterlockedCompareExchangePointer(
+        (PVOID *)&g_hb_orig_wndproc, NULL, NULL);
     if (orig && orig != hb_wndproc && !retranslate_is_freeze_wndproc((LONG_PTR)orig))
         return CallWindowProcW(orig, h, msg, wp, lp);
     return DefWindowProcW(h, msg, wp, lp);
@@ -276,50 +307,67 @@ extern "C" int hook_is_hb_wndproc(LONG_PTR wp)
     return wp == (LONG_PTR)hb_wndproc;
 }
 
-/* SetWindowLongPtr is a serialized user32 operation and may be called from
-   another thread; the heartbeat thread installs this once the main window is
-   known. The thunk itself always executes on the GUI thread. */
+/* GUI-thread-only WndProc subclass installer. Stores g_hb_orig_wndproc
+   atomically BEFORE calling SetWindowLongPtrW(GWLP_WNDPROC) so hb_wndproc
+   can never observe a NULL or stale original WndProc. */
 static void install_hb_subclass(void)
 {
     if (retranslate_is_frozen()) return; /* never touch WndProc while frozen */
-    HWND h = g_main_hwnd;
-    if (InterlockedCompareExchange(&g_hb_subclassed, 1, 0) != 0) return;
-    if (!h || !IsWindow(h)) {
-        InterlockedExchange(&g_hb_subclassed, 0);
-        return;
-    }
+    HWND h = (HWND)InterlockedCompareExchangePointer((PVOID *)&g_main_hwnd, NULL, NULL);
+    if (!h || !IsWindow(h)) return;
+    /* Strictly execute only on the GUI thread that owns `h`. */
+    DWORD wtid = GetWindowThreadProcessId(h, NULL);
+    if (!wtid || wtid != GetCurrentThreadId()) return;
+
+    HWND prev_h = (HWND)InterlockedCompareExchangePointer(
+        (PVOID *)&g_hb_subclassed_hwnd, NULL, NULL);
     /* If already subclassed on this exact window, keep it intact. */
-    if (g_hb_subclassed_hwnd == h &&
+    if (prev_h == h &&
         GetWindowLongPtrW(h, GWLP_WNDPROC) == (LONG_PTR)hb_wndproc) {
+        InterlockedExchange(&g_hb_subclassed, 1);
+        InterlockedExchange(&g_hb_subclass_needed, 0);
         return;
     }
-    /* Restore any previously subclassed window before moving to a new one. */
-    if (g_hb_subclassed_hwnd && g_hb_subclassed_hwnd != h &&
-        IsWindow(g_hb_subclassed_hwnd)) {
-        if (GetWindowLongPtrW(g_hb_subclassed_hwnd, GWLP_WNDPROC) == (LONG_PTR)hb_wndproc &&
-            g_hb_orig_wndproc && g_hb_orig_wndproc != hb_wndproc) {
-            SetWindowLongPtrW(g_hb_subclassed_hwnd, GWLP_WNDPROC, (LONG_PTR)g_hb_orig_wndproc);
+    /* Restore any previously subclassed window owned by this thread before
+       moving to a new one. */
+    if (prev_h && prev_h != h && IsWindow(prev_h) &&
+        GetWindowThreadProcessId(prev_h, NULL) == GetCurrentThreadId()) {
+        WNDPROC prev_orig = (WNDPROC)InterlockedCompareExchangePointer(
+            (PVOID *)&g_hb_orig_wndproc, NULL, NULL);
+        if (GetWindowLongPtrW(prev_h, GWLP_WNDPROC) == (LONG_PTR)hb_wndproc &&
+            prev_orig && prev_orig != hb_wndproc) {
+            SetWindowLongPtrW(prev_h, GWLP_WNDPROC, (LONG_PTR)prev_orig);
         }
-        g_hb_subclassed_hwnd = NULL;
-        g_hb_orig_wndproc = NULL;
+        InterlockedExchangePointer((PVOID *)&g_hb_subclassed_hwnd, NULL);
+        InterlockedExchangePointer((PVOID *)&g_hb_orig_wndproc, NULL);
+        InterlockedExchange(&g_hb_subclassed, 0);
     }
+
     LONG_PTR cur = GetWindowLongPtrW(h, GWLP_WNDPROC);
     if (!cur || cur == (LONG_PTR)hb_wndproc || retranslate_is_freeze_wndproc(cur)) {
-        InterlockedExchange(&g_hb_subclassed, 0);
         return;
     }
+
+    /* Publish original WndProc atomically BEFORE activating hb_wndproc. */
+    InterlockedExchangePointer((PVOID *)&g_hb_orig_wndproc, (PVOID)cur);
     LONG_PTR old = SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)hb_wndproc);
     if (old && old != (LONG_PTR)hb_wndproc && !retranslate_is_freeze_wndproc(old)) {
-        g_hb_orig_wndproc = (WNDPROC)old;
-        g_hb_subclassed_hwnd = h;
-        flog("HB subclass installed hwnd=%p old=%p", (void*)h, (void*)old);
+        if (old != cur)
+            InterlockedExchangePointer((PVOID *)&g_hb_orig_wndproc, (PVOID)old);
+        InterlockedExchangePointer((PVOID *)&g_hb_subclassed_hwnd, (PVOID)h);
+        InterlockedExchange(&g_hb_subclassed, 1);
+        InterlockedExchange(&g_hb_subclass_needed, 0);
+        flog("HB subclass installed on GUI thread hwnd=%p old=%p", (void*)h, (void*)old);
     } else {
         if (old && old != (LONG_PTR)hb_wndproc)
             SetWindowLongPtrW(h, GWLP_WNDPROC, old);
+        InterlockedExchangePointer((PVOID *)&g_hb_orig_wndproc, NULL);
         InterlockedExchange(&g_hb_subclassed, 0);
         flog_err("HB subclass skipped/failed old=%p err=%lu", (void*)old, (unsigned long)GetLastError());
     }
 }
+
+static void hook_retarget_and_init(HWND new_hwnd, DWORD new_tid);
 
 static DWORD WINAPI heartbeat_thread(LPVOID)
 {
@@ -356,10 +404,7 @@ static DWORD WINAPI heartbeat_thread(LPVOID)
                 if (ctx.best && ctx.best != cur && ctx.best_area > cur_area + 40000) {
                     flog("HB reeval: larger hwnd=%p area=%ld -> new hwnd=%p area=%ld tid=%lu",
                          (void*)cur, cur_area, (void*)ctx.best, (long)ctx.best_area, ctx.best_tid);
-                    g_main_hwnd = ctx.best;
-                    g_main_tid  = ctx.best_tid;
-                    InterlockedExchange(&g_hb_subclassed, 0);
-                    hook_init();
+                    hook_retarget_and_init(ctx.best, ctx.best_tid);
                 }
             }
             if (cur_bad) {
@@ -369,19 +414,18 @@ static DWORD WINAPI heartbeat_thread(LPVOID)
                 if (ctx.best && ctx.best != cur) {
                     flog("HB reeval: old hwnd=%p -> new hwnd=%p tid=%lu",
                          (void*)cur, (void*)ctx.best, ctx.best_tid);
-                    g_main_hwnd = ctx.best;
-                    g_main_tid  = ctx.best_tid;
-                    /* re-install subclass on the new window; hooks re-hook via hook_init */
-                    InterlockedExchange(&g_hb_subclassed, 0);
-                    hook_init();
+                    hook_retarget_and_init(ctx.best, ctx.best_tid);
                 }
             }
         }
-        HWND h = g_main_hwnd;
+        HWND h = (HWND)InterlockedCompareExchangePointer((PVOID *)&g_main_hwnd, NULL, NULL);
         DWORD tid = g_main_tid;
         BOOL ok = FALSE;
         if (h && IsWindow(h)) {
-            install_hb_subclass(); /* cross-thread, one-shot */
+            /* Request GUI-thread subclassing if not yet installed on `h`;
+               never call SetWindowLongPtrW from this background thread. */
+            if (InterlockedCompareExchangePointer((PVOID *)&g_hb_subclassed_hwnd, NULL, NULL) != (PVOID)h)
+                InterlockedExchange(&g_hb_subclass_needed, 1);
             DWORD_PTR rres = 0;
             /* Same-process cross-thread send: the GUI thread's kernel
                wait dispatches it to the WndProc. ABORTIFHUNG lets us move
@@ -408,9 +452,12 @@ static DWORD WINAPI heartbeat_thread(LPVOID)
    message loop cannot pump recursively. */
 static LRESULT CALLBACK callwnd_proc(int code, WPARAM wp, LPARAM lp)
 {
-    LRESULT r = CallNextHookEx(g_call_hook, code, wp, lp);
+    HHOOK ch = (HHOOK)InterlockedCompareExchangePointer((PVOID *)&g_call_hook, NULL, NULL);
+    LRESULT r = CallNextHookEx(ch, code, wp, lp);
     if (code == HC_ACTION && lp) {
         if (g_main_tid && GetCurrentThreadId() != g_main_tid) return r;
+        if (InterlockedCompareExchange(&g_hb_subclass_needed, 0, 0) != 0)
+            install_hb_subclass();
         const CWPSTRUCT *cs = (const CWPSTRUCT *)lp;
         if (cs->message == ISELANG_HB_MSG) {
             static DWORD s_cw_tick = 0;
@@ -444,9 +491,12 @@ static void heartbeat_start(HWND hwnd, DWORD tid)
 
 static LRESULT CALLBACK getmsg_proc(int code, WPARAM wp, LPARAM lp)
 {
+    HHOOK mh = (HHOOK)InterlockedCompareExchangePointer((PVOID *)&g_msg_hook, NULL, NULL);
     if (code == HC_ACTION) {
         if (g_main_tid && GetCurrentThreadId() != g_main_tid)
-            return CallNextHookEx(g_msg_hook, code, wp, lp);
+            return CallNextHookEx(mh, code, wp, lp);
+        if (InterlockedCompareExchange(&g_hb_subclass_needed, 0, 0) != 0)
+            install_hb_subclass();
         static bool s_objreg_attached = false;
         if (!s_objreg_attached) {
             s_objreg_attached = true;
@@ -536,7 +586,7 @@ static LRESULT CALLBACK getmsg_proc(int code, WPARAM wp, LPARAM lp)
             }
         }
     }
-    return CallNextHookEx(g_msg_hook, code, wp, lp);
+    return CallNextHookEx(mh, code, wp, lp);
 }
 
 /* FindCtx is defined at the top (forward-declared for the heartbeat re-eval) */
@@ -621,19 +671,25 @@ static unsigned long find_gui_thread(void)
     return ctx.best_tid;
 }
 
-void hook_init(void)
+/* Must be called with g_hook_cs held. */
+static void hook_init_locked(HWND *out_start_hwnd, DWORD *out_start_tid)
 {
+    *out_start_hwnd = NULL;
+    *out_start_tid = 0;
+
     unsigned long tid = find_gui_thread();
     if (!tid) {
         /* no top Q window yet; drop stale hook if any */
         if (g_msg_hook) {
-            UnhookWindowsHookEx(g_msg_hook);
-            g_msg_hook = NULL;
+            HHOOK old_m = g_msg_hook;
+            InterlockedExchangePointer((PVOID *)&g_msg_hook, NULL);
+            UnhookWindowsHookEx(old_m);
             flog("WH_GETMESSAGE stale hook removed (no top Q win)");
         }
         if (g_call_hook) {
-            UnhookWindowsHookEx(g_call_hook);
-            g_call_hook = NULL;
+            HHOOK old_c = g_call_hook;
+            InterlockedExchangePointer((PVOID *)&g_call_hook, NULL);
+            UnhookWindowsHookEx(old_c);
         }
         g_hooked_tid = 0;
         return;
@@ -642,33 +698,73 @@ void hook_init(void)
         /* Compare against the thread we ACTUALLY hooked (g_hooked_tid), NOT
            against the freshly discovered tid. If the Qt main window moved to
            a different thread, unhook the old thread and re-hook tid. */
-        if (g_hooked_tid == tid && g_call_hook) return; /* still good */
-        UnhookWindowsHookEx(g_msg_hook);
-        g_msg_hook = NULL;
-        if (g_call_hook) { UnhookWindowsHookEx(g_call_hook); g_call_hook = NULL; }
+        if (g_hooked_tid == tid && g_call_hook) {
+            if (g_main_hwnd &&
+                InterlockedCompareExchangePointer((PVOID *)&g_hb_subclassed_hwnd, NULL, NULL) != (PVOID)g_main_hwnd)
+                InterlockedExchange(&g_hb_subclass_needed, 1);
+            return; /* still good */
+        }
+        HHOOK old_m = g_msg_hook;
+        InterlockedExchangePointer((PVOID *)&g_msg_hook, NULL);
+        UnhookWindowsHookEx(old_m);
+        if (g_call_hook) {
+            HHOOK old_c = g_call_hook;
+            InterlockedExchangePointer((PVOID *)&g_call_hook, NULL);
+            UnhookWindowsHookEx(old_c);
+        }
         g_hooked_tid = 0;
         s_cit_reg = false;
         flog("WH_GETMESSAGE re-hooking: old tid != new tid=%lu", tid);
     }
     g_self_mod = GetModuleHandleW(L"libPortability.dll");
     if (!g_msg_hook) {
-        g_msg_hook = SetWindowsHookExW(WH_GETMESSAGE, getmsg_proc,
-                                       g_self_mod, tid);
-        if (g_msg_hook)
+        HHOOK h = SetWindowsHookExW(WH_GETMESSAGE, getmsg_proc, g_self_mod, tid);
+        InterlockedExchangePointer((PVOID *)&g_msg_hook, (PVOID)h);
+        if (h)
             flog("WH_GETMESSAGE installed on gui thread %lu", tid);
         else
             flog_err("WH_GETMESSAGE failed err=%lu", GetLastError());
     }
     if (!g_call_hook) {
-        g_call_hook = SetWindowsHookExW(WH_CALLWNDPROC, callwnd_proc,
-                                        g_self_mod, tid);
-        if (g_call_hook)
+        HHOOK h = SetWindowsHookExW(WH_CALLWNDPROC, callwnd_proc, g_self_mod, tid);
+        InterlockedExchangePointer((PVOID *)&g_call_hook, (PVOID)h);
+        if (h)
             flog("WH_CALLWNDPROC installed on gui thread %lu", tid);
         else
             flog_err("WH_CALLWNDPROC failed err=%lu", GetLastError());
     }
     if (g_msg_hook && g_call_hook) {
         g_hooked_tid = tid;
-        heartbeat_start(g_main_hwnd, tid);
+        InterlockedExchange(&g_hb_subclass_needed, 1);
+        *out_start_hwnd = g_main_hwnd;
+        *out_start_tid  = tid;
     }
+}
+
+static void hook_retarget_and_init(HWND new_hwnd, DWORD new_tid)
+{
+    HWND start_hwnd = NULL;
+    DWORD start_tid = 0;
+    hook_cs_ensure();
+    EnterCriticalSection(&g_hook_cs);
+    InterlockedExchangePointer((PVOID *)&g_main_hwnd, (PVOID)new_hwnd);
+    g_main_tid = new_tid;
+    InterlockedExchange(&g_hb_subclassed, 0);
+    InterlockedExchange(&g_hb_subclass_needed, 1);
+    hook_init_locked(&start_hwnd, &start_tid);
+    LeaveCriticalSection(&g_hook_cs);
+    if (start_hwnd && start_tid)
+        heartbeat_start(start_hwnd, start_tid);
+}
+
+void hook_init(void)
+{
+    HWND start_hwnd = NULL;
+    DWORD start_tid = 0;
+    hook_cs_ensure();
+    EnterCriticalSection(&g_hook_cs);
+    hook_init_locked(&start_hwnd, &start_tid);
+    LeaveCriticalSection(&g_hook_cs);
+    if (start_hwnd && start_tid)
+        heartbeat_start(start_hwnd, start_tid);
 }

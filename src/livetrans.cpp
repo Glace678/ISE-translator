@@ -19,7 +19,7 @@ extern "C" void uihook_cb_set_text_raw(void *self, const QString *q);
 extern "C" const char *tcllang_reverse_to_en(const char *native, int from_lang);
 extern "C" const char *tcllang_reverse_to_en_any(const char *native);
 extern "C" const char *dict_reverse_prefix(const char *native);
-extern "C" const char *objreg_lookup_en(void *obj, int kind, int col);
+extern "C" int objreg_lookup_en(void *obj, int kind, int col, char *buf, size_t buf_sz);
 extern "C" int tcllang_apply_exact(const char *in, char *out, int cap);
 extern "C" void iseln_capture(const char *ctx, const char *src);
 extern "C" int iseln_lang_idx(void);
@@ -744,7 +744,8 @@ static int resolve_item(void *item, int kind, int col,
 {
     if (!cur || !*cur || !target || tcap <= 0) return 0;
     int li = iseln_lang_idx();
-    const char *en = objreg_lookup_en(item, kind, col);
+    char en_buf[2048];
+    const char *en = objreg_lookup_en(item, kind, col, en_buf, sizeof(en_buf)) ? en_buf : NULL;
     if (en && *en) {
         /* Undo legacy poisoned registrations: an accent-free foreign value
            may have been stored as the "English" source before the sanitize
