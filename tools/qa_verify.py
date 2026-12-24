@@ -42,19 +42,22 @@ def img_srcs(s: str):
 def main() -> int:
     errors = []
 
-    print("=== 1. Source UTF-8 check ===")
-    src_files = (
-        glob.glob(os.path.join(ROOT, "src", "*.c"))
-        + glob.glob(os.path.join(ROOT, "src", "*.cpp"))
-        + glob.glob(os.path.join(ROOT, "src", "*.h"))
-        + glob.glob(os.path.join(ROOT, "launcher", "*.c"))
-    )
+    print("=== 1. Source UTF-8 & portable core check ===")
+    src_files = []
+    for sub in ("src", "core", os.path.join("platform", "win32"),
+                os.path.join("platform", "linux"), "launcher", "tests"):
+        for ext in ("*.c", "*.cpp", "*.h"):
+            src_files.extend(glob.glob(os.path.join(ROOT, sub, ext)))
     for sf in sorted(src_files):
         try:
-            open(sf, "rb").read().decode("utf-8")
+            txt = open(sf, "rb").read().decode("utf-8")
         except UnicodeDecodeError as e:
             errors.append(f"Invalid UTF-8 in source {sf}: {e}")
-    print(f"  Checked {len(src_files)} C/C++ source files.")
+            continue
+        rel = os.path.relpath(sf, ROOT).replace("\\", "/")
+        if rel.startswith("core/") and re.search(r"#\s*include\s*<\s*windows\.h\s*>", txt, re.I):
+            errors.append(f"Portable core file includes <windows.h>: {rel}")
+    print(f"  Checked {len(src_files)} C/C++ source files (core/ zero-<windows.h> verified).")
 
     print("=== 2. langs/ dictionaries ===")
     zh_keys = None

@@ -73,10 +73,18 @@ static LONG WINAPI last_chance(struct _EXCEPTION_POINTERS *ep)
     flog("=== LASTCHANCE code=%08x rip=%p mod=%s off=+0x%Ix ===",
          code, fa, mod ? (strrchr(a,'\\')?strrchr(a,'\\')+1:a) : "<none>",
          mod ? ((char*)fa-(char*)mod) : 0);
+#if defined(_M_IX86) || defined(__i386__)
+    flog("    ecx=%p edx=%p esp=%p eip=%p",
+         (void *)(uintptr_t)ep->ContextRecord->Ecx,
+         (void *)(uintptr_t)ep->ContextRecord->Edx,
+         (void *)(uintptr_t)ep->ContextRecord->Esp,
+         (void *)(uintptr_t)ep->ContextRecord->Eip);
+#else
     flog("    rcx=%p rdx=%p r8=%p r9=%p rsp=%p",
          (void*)ep->ContextRecord->Rcx, (void*)ep->ContextRecord->Rdx,
          (void*)ep->ContextRecord->R8, (void*)ep->ContextRecord->R9,
          (void*)ep->ContextRecord->Rsp);
+#endif
     dump_bt(22, fa);
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -90,6 +98,25 @@ static LONG WINAPI last_chance(struct _EXCEPTION_POINTERS *ep)
    context resume has no such dependency. */
 static int dep_call_resume(struct _EXCEPTION_POINTERS *ep)
 {
+#if defined(_M_IX86) || defined(__i386__)
+    DWORD esp = ep->ContextRecord->Esp;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!VirtualQuery((void *)(uintptr_t)esp, &mbi, sizeof(mbi))) return 0;
+    if (mbi.State != MEM_COMMIT) return 0;
+    DWORD ret = *(DWORD *)(uintptr_t)esp;
+    if (!ret) return 0;
+    HMODULE rm = NULL;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (wchar_t *)(uintptr_t)ret, &rm) || !rm)
+        return 0;
+    void *tgt = (void *)(uintptr_t)ep->ExceptionRecord->ExceptionInformation[1];
+    flog("VEH DEP-CALL resume tgt=%p ret=%p", tgt, (void *)(uintptr_t)ret);
+    ep->ContextRecord->Eax = 0;
+    ep->ContextRecord->Eip = ret;
+    ep->ContextRecord->Esp = esp + 4;
+    return 1;
+#else
     DWORD64 rsp = ep->ContextRecord->Rsp;
     MEMORY_BASIC_INFORMATION mbi;
     if (!VirtualQuery((void*)rsp, &mbi, sizeof(mbi))) return 0;
@@ -107,6 +134,7 @@ static int dep_call_resume(struct _EXCEPTION_POINTERS *ep)
     ep->ContextRecord->Rip = ret;
     ep->ContextRecord->Rsp = rsp + 8;
     return 1;
+#endif
 }
 
 static LONG CALLBACK veh(struct _EXCEPTION_POINTERS *ep)
@@ -157,11 +185,20 @@ static LONG CALLBACK veh(struct _EXCEPTION_POINTERS *ep)
             }
         }
     }
+#if defined(_M_IX86) || defined(__i386__)
+    flog("VEH AV addr=%p mod=%s off=+0x%Ix ecx=%p edx=%p esp=%p", fa,
+         mod ? a : "<none>",
+         mod ? ((char*)fa-(char*)mod) : 0,
+         (void*)(uintptr_t)ep->ContextRecord->Ecx,
+         (void*)(uintptr_t)ep->ContextRecord->Edx,
+         (void*)(uintptr_t)ep->ContextRecord->Esp);
+#else
     flog("VEH AV addr=%p mod=%s off=+0x%Ix rcx=%p rdx=%p r8=%p", fa,
          mod ? a : "<none>",
          mod ? ((char*)fa-(char*)mod) : 0,
          (void*)ep->ContextRecord->Rcx, (void*)ep->ContextRecord->Rdx,
          (void*)ep->ContextRecord->R8);
+#endif
     if (g_twread_active && code == 0xC0000005 &&
         ep->ExceptionRecord->NumberParameters >= 2 &&
         ep->ExceptionRecord->ExceptionInformation[0] == 8 /* execute DEP */ &&
@@ -178,10 +215,18 @@ static LONG CALLBACK veh(struct _EXCEPTION_POINTERS *ep)
             ++s_sweep_bt;
             void *bt[14];
             unsigned short n = CaptureStackBackTrace(0, 14, bt, NULL);
+#if defined(_M_IX86) || defined(__i386__)
+            flog("VEH SWEEP-GUARDED eip=%p stage=%s ecx=%p edx=%p esp=%p", fa,
+                 tw_stage ? tw_stage() : "?",
+                 (void*)(uintptr_t)ep->ContextRecord->Ecx,
+                 (void*)(uintptr_t)ep->ContextRecord->Edx,
+                 (void*)(uintptr_t)ep->ContextRecord->Esp);
+#else
             flog("VEH SWEEP-GUARDED rip=%p stage=%s rdx=%p r8=%p r9=%p", fa,
                  tw_stage ? tw_stage() : "?",
                  (void*)ep->ContextRecord->Rdx, (void*)ep->ContextRecord->R8,
                  (void*)ep->ContextRecord->R9);
+#endif
             for (unsigned short i = 0; i < n; ++i) flog("  sbt[%d]=%p", i, bt[i]);
         }
         longjmp(g_twread_jmp, 1);
@@ -190,9 +235,16 @@ static LONG CALLBACK veh(struct _EXCEPTION_POINTERS *ep)
         /* Access fault anywhere in the full retranslate (rerender_html/
            appends/sciconsole/objreg steps, not only the live traversal):
            abort the retranslate cleanly rather than an unhandled crash. */
+#if defined(_M_IX86) || defined(__i386__)
+        flog_err("VEH RT-GUARDED eip=%p mod=%s off=+0x%Ix ecx=%p edx=%p", fa,
+                 mod ? a : "<none>", mod ? ((char*)fa - (char*)mod) : 0,
+                 (void*)(uintptr_t)ep->ContextRecord->Ecx,
+                 (void*)(uintptr_t)ep->ContextRecord->Edx);
+#else
         flog_err("VEH RT-GUARDED rip=%p mod=%s off=+0x%Ix rcx=%p rdx=%p", fa,
                  mod ? a : "<none>", mod ? ((char*)fa - (char*)mod) : 0,
                  (void*)ep->ContextRecord->Rcx, (void*)ep->ContextRecord->Rdx);
+#endif
         {
             void *bt[14];
             unsigned short n = CaptureStackBackTrace(0, 14, bt, NULL);

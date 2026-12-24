@@ -1,91 +1,31 @@
 @echo off
 setlocal EnableExtensions
 rem ============================================================================
-rem  ISELangPlugin v2.0 - Build Script (x64 Windows, MinGW-w64)
-rem  Auto-detects MinGW-w64 from %MINGW64%, PATH, or standard install paths.
-rem  Builds:
-rem    - build\libPortability.dll     (x64 hot-switching translation proxy DLL)
-rem    - launcher\ISELauncher.exe     (x64 multi-core safe launcher)
+rem  ISELangPlugin v2.0 - Build Script (x64 Windows, CMake preset: nt64)
+rem  Thin wrapper around: cmake --preset nt64 && cmake --build --preset nt64
 rem ============================================================================
 
 set "ROOT=%~dp0"
-set "SRC=%ROOT%src"
-set "BLD=%ROOT%build"
-set "GXX="
-set "GCC="
+if defined MINGW64 set "PATH=%MINGW64%\bin;%PATH%"
 
-if defined MINGW64 if exist "%MINGW64%\bin\g++.exe" (
-    set "GXX=%MINGW64%\bin\g++.exe"
-    set "GCC=%MINGW64%\bin\gcc.exe"
-)
-if not defined GXX (
-    for /f "delims=" %%P in ('where g++.exe 2^>nul') do (
-        if not defined GXX set "GXX=%%P"
-    )
-    for /f "delims=" %%P in ('where gcc.exe 2^>nul') do (
-        if not defined GCC set "GCC=%%P"
-    )
-)
-if not defined GXX (
-    for %%D in ("C:\msys64\mingw64\bin" "C:\msys64\ucrt64\bin" "C:\MinGW\mingw64\bin" "D:\MinGW\mingw64\bin" "C:\mingw64\bin") do (
-        if not defined GXX if exist "%%~D\g++.exe" (
-            set "GXX=%%~D\g++.exe"
-            set "GCC=%%~D\gcc.exe"
-        )
-    )
-)
-
-if not defined GXX (
-    echo [ERROR] MinGW-w64 g++.exe not found.
-    echo         Set MINGW64=^<path-to-mingw64^> or add mingw64\bin to PATH.
+where cmake >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] cmake not found in PATH. Install CMake 3.21+ and retry.
     exit /b 1
 )
-if not exist "%BLD%" mkdir "%BLD%"
 
-echo Using toolchain: %GXX%
-echo [1/2] Compiling libPortability.dll (x64)...
-"%GXX%" -O2 -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
-  -static -static-libgcc -static-libstdc++ -shared ^
-  -o "%BLD%\libPortability.dll" ^
-  "%SRC%\dllmain.c" ^
-  "%SRC%\bootstrap.cpp" ^
-  "%SRC%\qt4.cpp" ^
-  "%SRC%\qt4sym.cpp" ^
-  "%SRC%\installer.cpp" ^
-  "%SRC%\apphook.cpp" ^
-  "%SRC%\popuphook.cpp" ^
-  "%SRC%\tiphook.cpp" ^
-  "%SRC%\uihook.cpp" ^
-  "%SRC%\citmsg.cpp" ^
-  "%SRC%\citmsg.S" ^
-  "%SRC%\triggerhook.cpp" ^
-  "%SRC%\translator.cpp" ^
-  "%SRC%\langstate.cpp" ^
-  "%SRC%\objreg.cpp" ^
-  "%SRC%\retranslate.cpp" ^
-  "%SRC%\mojibake.cpp" ^
-  "%SRC%\datetime.cpp" ^
-  "%SRC%\livetrans.cpp" ^
-  "%SRC%\flog.cpp" ^
-  "%SRC%\hook.cpp" ^
-  "%SRC%\termhook.cpp" ^
-  "%SRC%\tcllang.cpp" ^
-  "%BLD%\libPortability_fwd.def"
+echo [1/2] Configuring CMake preset: nt64...
+cmake --preset nt64 -S "%ROOT%."
+if errorlevel 1 (echo [ERROR] CMake configure failed. & exit /b 1)
 
-if errorlevel 1 (echo [ERROR] DLL build failed. & exit /b 1)
-echo       OK: %BLD%\libPortability.dll
+echo [2/2] Building preset: nt64...
+cmake --build --preset nt64
+if errorlevel 1 (echo [ERROR] Build failed. & exit /b 1)
 
-if defined GCC if exist "%ROOT%launcher\ISELauncher.c" (
-    echo [2/2] Compiling ISELauncher.exe ^(x64^)...
-    "%GCC%" -O2 -mwindows -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
-      -static -static-libgcc ^
-      -o "%ROOT%launcher\ISELauncher.exe" ^
-      "%ROOT%launcher\ISELauncher.c"
-    if errorlevel 1 (echo [ERROR] Launcher build failed. & exit /b 1)
-    echo       OK: %ROOT%launcher\ISELauncher.exe
-) else (
-    echo [2/2] Skipped launcher build.
+copy /y "%ROOT%build\nt64\libPortability.dll" "%ROOT%build\libPortability.dll" >nul
+if exist "%ROOT%build\nt64\ISELauncher.exe" (
+    copy /y "%ROOT%build\nt64\ISELauncher.exe" "%ROOT%launcher\ISELauncher.exe" >nul
 )
 
-echo [DONE] Build complete.
+echo [DONE] Built build\libPortability.dll and launcher\ISELauncher.exe (nt64).
 endlocal

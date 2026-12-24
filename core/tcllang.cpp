@@ -15,15 +15,15 @@
  * name) resolve correctly; variable values are captured and recursively
  * translated, then re-spliced into the translated template.
  */
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <algorithm>
 #include "flog.h"
+#include "os_platform.h"
 
 extern "C" int iseln_lang_idx(void);
 
@@ -207,25 +207,15 @@ extern "C" void tcllang_set_lang(int li)
     clear_data();
     if (li <= 0 || li >= 10) { g_loaded_lang = 0; return; }
 
-    HMODULE self = GetModuleHandleW(L"libPortability.dll");
-    wchar_t root[MAX_PATH];
-    DWORD n = GetModuleFileNameW(self, root, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) { g_loaded_lang = 0; return; }
-    wchar_t *sl = wcsrchr(root, L'\\');
-    if (sl) sl[1] = 0; else root[0] = 0;
-    wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%stcllang\\tcllang_%hs.txt", root, g_code[li]);
+    char root[1024];
+    if (!os_self_dir(root, sizeof(root))) { g_loaded_lang = 0; return; }
+    char path[1200];
+    snprintf(path, sizeof(path), "%stcllang%ctcllang_%s.txt",
+             root, os_path_sep(), g_code[li]);
 
-    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) { g_loaded_lang = li; return; }
-    DWORD size = GetFileSize(h, NULL);
-    if (size == INVALID_FILE_SIZE || size > 8 * 1024 * 1024) { CloseHandle(h); g_loaded_lang = li; return; }
-    char *data = (char *)malloc(size + 1);
-    DWORD rd = 0;
-    ReadFile(h, data, size, &rd, NULL);
-    CloseHandle(h);
-    data[rd] = 0;
+    size_t rd = 0;
+    char *data = os_read_file(path, 8 * 1024 * 1024, &rd);
+    if (!data) { g_loaded_lang = li; return; }
 
     int ne = 0, nd = 0;
     int i = 0;

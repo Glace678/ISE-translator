@@ -5,72 +5,83 @@
 #include <windows.h>
 #include "qt4.h"
 
-/* Static/free functions returning an implicitly-shared class take a HIDDEN
-   return-buffer pointer in RCX; real arguments start in RDX. */
-typedef void (*fn_fromUtf8)(void *retbuf, const char *, int);
-typedef void (*fn_fromLatin1)(void *retbuf, const char *, int);
-typedef void (*fn_toUtf8)(const void *self, void *retbuf);
-typedef void (*fn_toLocal8Bit)(const void *self, void *retbuf);
-typedef bool (*fn_qstring_eq)(const void *, const void *);
-typedef void (*fn_qstring_assign)(void *self, const void *other);
-typedef const char *(*fn_ba_constData)(const void *);
-typedef int (*fn_ba_size)(const void *);
-typedef int (*fn_list_size)(const void *);
-typedef void *(*fn_list_at)(const void *, int);
-/* QObject::children() returns const QList<QObject*>& -> RAX = address of list */
-typedef void *(*fn_object_children)(const void *self);
-typedef void *(*fn_metaObject)(const void *self);
-typedef const char *(*fn_className)(const void *mo);
+/* On 32-bit Windows (MSVC 2008 x86 ABI), C++ non-static member functions use
+   __thiscall (this in ECX, callee cleans stack), whereas static/free functions
+   use __cdecl. On x64 Windows there is a single unified calling convention. */
+#if defined(_WIN32) && (defined(_M_IX86) || defined(__i386__))
+#define QT_THISCALL __thiscall
+#define QT_CDECL    __cdecl
+#else
+#define QT_THISCALL
+#define QT_CDECL
+#endif
 
-typedef void (*fn_installEventFilter)(void *, void *);
-typedef void (*fn_objectName)(const void *, void *retbuf);
-typedef bool (*fn_inherits)(const void *, const char *);
-typedef void *(*fn_qapp_instance)();
-typedef void (*fn_installTranslator)(void *);
-typedef void (*fn_ctor_QObject)(void *, void *parent);
-typedef void (*fn_widget_setVisible)(void *, bool);
-typedef void (*fn_widget_show)(void *);
-typedef void (*fn_widget_hide)(void *);
-/* const member returning QString (by value, hidden retbuf in RCX) */
-typedef void (*fn_text_qstring)(const void *self, void *retbuf);
-typedef void (*fn_settext_qstring)(void *self, const QString *);
-typedef void (*fn_ctor_QTranslator)(void *, void *parent);
-/* member returning QString: this=RCX, retbuf=RDX, then ctx=R8, source=R9,
-   disambig=[rsp+0x28], n=[rsp+0x30] */
-typedef void (*fn_translator_translate)(const void *, void *retbuf, const char *, const char *, const char *, int);
-typedef void (*fn_topLevelWidgets)(void *retbuf);
+/* Static/free functions returning an implicitly-shared class take a HIDDEN
+   return-buffer pointer (RCX on x64, [esp+4] on x86). */
+typedef void (QT_CDECL *fn_fromUtf8)(void *retbuf, const char *, int);
+typedef void (QT_CDECL *fn_fromLatin1)(void *retbuf, const char *, int);
+typedef void (QT_THISCALL *fn_toUtf8)(const void *self, void *retbuf);
+typedef void (QT_THISCALL *fn_toLocal8Bit)(const void *self, void *retbuf);
+typedef bool (QT_THISCALL *fn_qstring_eq)(const void *, const void *);
+typedef void (QT_THISCALL *fn_qstring_assign)(void *self, const void *other);
+typedef const char *(QT_THISCALL *fn_ba_constData)(const void *);
+typedef int (QT_THISCALL *fn_ba_size)(const void *);
+typedef int (QT_THISCALL *fn_list_size)(const void *);
+typedef void *(QT_THISCALL *fn_list_at)(const void *, int);
+/* QObject::children() returns const QList<QObject*>& -> RAX/EAX = address of list */
+typedef void *(QT_THISCALL *fn_object_children)(const void *self);
+typedef void *(QT_THISCALL *fn_metaObject)(const void *self);
+typedef const char *(QT_THISCALL *fn_className)(const void *mo);
+
+typedef void (QT_THISCALL *fn_installEventFilter)(void *, void *);
+typedef void (QT_THISCALL *fn_objectName)(const void *, void *retbuf);
+typedef bool (QT_THISCALL *fn_inherits)(const void *, const char *);
+typedef void *(QT_CDECL *fn_qapp_instance)(void);
+typedef void (QT_CDECL *fn_installTranslator)(void *);
+typedef void (QT_THISCALL *fn_ctor_QObject)(void *, void *parent);
+typedef void (QT_THISCALL *fn_widget_setVisible)(void *, bool);
+typedef void (QT_THISCALL *fn_widget_show)(void *);
+typedef void (QT_THISCALL *fn_widget_hide)(void *);
+/* const member returning QString (by value, hidden retbuf) */
+typedef void (QT_THISCALL *fn_text_qstring)(const void *self, void *retbuf);
+typedef void (QT_THISCALL *fn_settext_qstring)(void *self, const QString *);
+typedef void (QT_THISCALL *fn_ctor_QTranslator)(void *, void *parent);
+/* member returning QString */
+typedef void (QT_THISCALL *fn_translator_translate)(const void *, void *retbuf, const char *, const char *, const char *, int);
+typedef void (QT_CDECL *fn_topLevelWidgets)(void *retbuf);
 
 /* QUrl methods (libQt_Core). toLocalFile is a const member returning QString;
-   fromLocalFile is static returning QUrl (hidden retbuf in RCX). */
-typedef void (*fn_url_toLocalFile)(const void *self, void *retbuf);
-typedef void (*fn_url_fromLocalFile)(void *retbuf, const void *qstring);
+   fromLocalFile is static returning QUrl. */
+typedef void (QT_THISCALL *fn_url_toLocalFile)(const void *self, void *retbuf);
+typedef void (QT_CDECL *fn_url_fromLocalFile)(void *retbuf, const void *qstring);
 
-typedef void (*fn_ctor_QAction)(void *, const QString *, void *);
-typedef void (*fn_setText_QAction)(void *, const QString *);
-typedef void (*fn_addAction_QWidget)(void *, void *);
-typedef void (*fn_setCheckable)(void *, bool);typedef void (*fn_setChecked)(void *, bool);
-typedef bool (*fn_isChecked)(const void *);
-typedef void (*fn_text_QAction)(const void *self, void *retbuf);
-typedef void *(*fn_menu_QAction)(const void *);
+typedef void (QT_THISCALL *fn_ctor_QAction)(void *, const QString *, void *);
+typedef void (QT_THISCALL *fn_setText_QAction)(void *, const QString *);
+typedef void (QT_THISCALL *fn_addAction_QWidget)(void *, void *);
+typedef void (QT_THISCALL *fn_setCheckable)(void *, bool);
+typedef void (QT_THISCALL *fn_setChecked)(void *, bool);
+typedef bool (QT_THISCALL *fn_isChecked)(const void *);
+typedef void (QT_THISCALL *fn_text_QAction)(const void *self, void *retbuf);
+typedef void *(QT_THISCALL *fn_menu_QAction)(const void *);
 
-typedef void (*fn_ctor_QMenu)(void *, const QString *, void *);
-typedef void *(*fn_menu_addMenu_menu)(void *, void *);
-typedef void *(*fn_menu_insertMenu)(void *, void *before, void *menu);
-typedef void *(*fn_menu_insertSeparator)(void *, void *before);
-typedef void *(*fn_menu_addMenu_str)(void *, const QString *);
-typedef void *(*fn_menu_addAction_str)(void *, const QString *);
-typedef void *(*fn_menu_addSeparator)(void *);
-typedef void *(*fn_menuAction)(const void *);
-typedef void (*fn_menu_title)(const void *, void *retbuf);
-typedef void (*fn_menu_setTitle)(void *, const QString *);
+typedef void (QT_THISCALL *fn_ctor_QMenu)(void *, const QString *, void *);
+typedef void *(QT_THISCALL *fn_menu_addMenu_menu)(void *, void *);
+typedef void *(QT_THISCALL *fn_menu_insertMenu)(void *, void *before, void *menu);
+typedef void *(QT_THISCALL *fn_menu_insertSeparator)(void *, void *before);
+typedef void *(QT_THISCALL *fn_menu_addMenu_str)(void *, const QString *);
+typedef void *(QT_THISCALL *fn_menu_addAction_str)(void *, const QString *);
+typedef void *(QT_THISCALL *fn_menu_addSeparator)(void *);
+typedef void *(QT_THISCALL *fn_menuAction)(const void *);
+typedef void (QT_THISCALL *fn_menu_title)(const void *, void *retbuf);
+typedef void (QT_THISCALL *fn_menu_setTitle)(void *, const QString *);
 
-typedef void *(*fn_menubar_addMenu)(void *, void *);
-typedef int (*fn_widget_x)(const void *);
-typedef int (*fn_widget_y)(const void *);
-typedef int (*fn_widget_width)(const void *);
-typedef void *(*fn_mainwindow_menubar)(const void *);
-typedef void *(*fn_widget_find)(void *);
-typedef void (*fn_widget_actions)(const void *self, void *retbuf);
+typedef void *(QT_THISCALL *fn_menubar_addMenu)(void *, void *);
+typedef int (QT_THISCALL *fn_widget_x)(const void *);
+typedef int (QT_THISCALL *fn_widget_y)(const void *);
+typedef int (QT_THISCALL *fn_widget_width)(const void *);
+typedef void *(QT_THISCALL *fn_mainwindow_menubar)(const void *);
+typedef void *(QT_CDECL *fn_widget_find)(void *);
+typedef void (QT_THISCALL *fn_widget_actions)(const void *self, void *retbuf);
 
 struct QtSym {
     HMODULE core, gui;
@@ -133,97 +144,97 @@ struct QtSym {
     fn_text_qstring te_toPlainText;   // QTextEdit::toPlainText() const
     fn_text_qstring te_toHtml;        // QTextEdit::toHtml() const -> QString
     fn_settext_qstring te_setPlainText; // QTextEdit::setPlainText(QString)
-    /* QTreeWidgetItem::text(int col) const -> QString BY VALUE (RCX=this, RDX=retbuf, R8=col) */
-    void (*twi_text)(const void *self, void *retbuf, int col);
-    void (*twi_setText)(void *self, int col, const QString *);
-    void *(*tw_rootItem)(const void *self);
-    void *(*tw_headerItem)(const void *self);
-    void *(*twi_child)(const void *self, int i);
-    int (*twi_childCount)(const void *self);
-    int (*twi_columnCount)(const void *self);   /* QTreeWidgetItem::columnCount */
+    /* QTreeWidgetItem::text(int col) const -> QString BY VALUE */
+    void (QT_THISCALL *twi_text)(const void *self, void *retbuf, int col);
+    void (QT_THISCALL *twi_setText)(void *self, int col, const QString *);
+    void *(QT_THISCALL *tw_rootItem)(const void *self);
+    void *(QT_THISCALL *tw_headerItem)(const void *self);
+    void *(QT_THISCALL *twi_child)(const void *self, int i);
+    int (QT_THISCALL *twi_childCount)(const void *self);
+    int (QT_THISCALL *twi_columnCount)(const void *self);   /* QTreeWidgetItem::columnCount */
     /* QTreeWidgetItem::treeWidget() / QTableWidgetItem::tableWidget(): host widget */
-    void *(*twi_treeWidget)(const void *self);
-    void *(*twi_tableWidget)(const void *self);
+    void *(QT_THISCALL *twi_treeWidget)(const void *self);
+    void *(QT_THISCALL *twi_tableWidget)(const void *self);
     /* QMetaProperty scan (Phase A) */
-    int (*mo_propertyCount)(const void *mo);
-    void *(*mo_property)(const void *mo, int i);
-    const char *(*mp_name)(const void *mp);
-    int (*mp_type)(const void *mp);
-    void (*obj_property)(const void *self, void *retbuf, const char *name);
-    int (*obj_setProperty)(void *self, const char *name, const void *variant);
-    void (*qvariant_fromQString)(void *retbuf, const void *qstring);
-    const unsigned short *(*qstring_unicode)(const void *self);
+    int (QT_THISCALL *mo_propertyCount)(const void *mo);
+    void *(QT_THISCALL *mo_property)(const void *mo, int i);
+    const char *(QT_THISCALL *mp_name)(const void *mp);
+    int (QT_THISCALL *mp_type)(const void *mp);
+    void (QT_THISCALL *obj_property)(const void *self, void *retbuf, const char *name);
+    int (QT_THISCALL *obj_setProperty)(void *self, const char *name, const void *variant);
+    void (QT_THISCALL *qvariant_fromQString)(void *retbuf, const void *qstring);
+    const unsigned short *(QT_THISCALL *qstring_unicode)(const void *self);
     /* static QFont::insertSubstitution(const QString& family, const QString& sub) */
-    void (*font_insertSubstitution)(const QString *family, const QString *sub);
+    void (QT_CDECL *font_insertSubstitution)(const QString *family, const QString *sub);
     /* Live traversal symbols */
-    int (*tw_topLevelItemCount)(const void *self);
-    void *(*tw_topLevelItem)(const void *self, int i);
-    int (*tw_rowCount)(const void *self);
-    int (*tw_columnCount)(const void *self);       /* QTableWidget::columnCount */
-    int (*tree_columnCount)(const void *self);     /* QTreeWidget::columnCount */
-    void *(*view_model)(const void *self);         /* QAbstractItemView::model() */
-    void *(*tw_item)(const void *self, int r, int c);
-    void *(*tw_horizontalHeaderItem)(const void *self, int c);
-    void *(*tw_verticalHeaderItem)(const void *self, int r);
-    void *(*tw_cellWidget)(const void *self, int r, int c);
+    int (QT_THISCALL *tw_topLevelItemCount)(const void *self);
+    void *(QT_THISCALL *tw_topLevelItem)(const void *self, int i);
+    int (QT_THISCALL *tw_rowCount)(const void *self);
+    int (QT_THISCALL *tw_columnCount)(const void *self);       /* QTableWidget::columnCount */
+    int (QT_THISCALL *tree_columnCount)(const void *self);     /* QTreeWidget::columnCount */
+    void *(QT_THISCALL *view_model)(const void *self);         /* QAbstractItemView::model() */
+    void *(QT_THISCALL *tw_item)(const void *self, int r, int c);
+    void *(QT_THISCALL *tw_horizontalHeaderItem)(const void *self, int c);
+    void *(QT_THISCALL *tw_verticalHeaderItem)(const void *self, int r);
+    void *(QT_THISCALL *tw_cellWidget)(const void *self, int r, int c);
     /* hb20: model-backed table headers (QTableView custom models) */
-    void *(*tv_horizontalHeader)(const void *self); /* QTableView::horizontalHeader */
-    int (*hv_count)(const void *self);              /* QHeaderView::count */
-    void (*aim_headerData)(void *ret, const void *self, int section, int orient, int role);
-    int (*aim_setHeaderData)(void *self, int section, int orient, const void *variant, int role);
-    void (*qsim_headerData)(void *ret, const void *self, int section, int orient, int role);
-    void (*widget_update)(void *self);              /* QWidget::update() */
-    int (*lw_count)(const void *self);
-    void *(*lw_item)(const void *self, int i);
-    int (*cb_count)(const void *self);
-    void (*cb_itemText)(const void *self, void *retbuf, int i);
-    void (*cb_setItemText)(void *self, int i, const QString *);
-    void (*cb_currentText)(const void *self, void *retbuf); /* QComboBox::currentText() by value */
+    void *(QT_THISCALL *tv_horizontalHeader)(const void *self); /* QTableView::horizontalHeader */
+    int (QT_THISCALL *hv_count)(const void *self);              /* QHeaderView::count */
+    void (QT_THISCALL *aim_headerData)(void *ret, const void *self, int section, int orient, int role);
+    int (QT_THISCALL *aim_setHeaderData)(void *self, int section, int orient, const void *variant, int role);
+    void (QT_THISCALL *qsim_headerData)(void *ret, const void *self, int section, int orient, int role);
+    void (QT_THISCALL *widget_update)(void *self);              /* QWidget::update() */
+    int (QT_THISCALL *lw_count)(const void *self);
+    void *(QT_THISCALL *lw_item)(const void *self, int i);
+    int (QT_THISCALL *cb_count)(const void *self);
+    void (QT_THISCALL *cb_itemText)(const void *self, void *retbuf, int i);
+    void (QT_THISCALL *cb_setItemText)(void *self, int i, const QString *);
+    void (QT_THISCALL *cb_currentText)(const void *self, void *retbuf); /* QComboBox::currentText() by value */
     /* QTreeWidgetItem / QTableWidgetItem data role (UserRole+20) */
-    void (*twi_data)(const void *self, void *retbuf, int col, int role);
-    void (*twi_setData)(void *self, int col, int role, const void *variant);
+    void (QT_THISCALL *twi_data)(const void *self, void *retbuf, int col, int role);
+    void (QT_THISCALL *twi_setData)(void *self, int col, int role, const void *variant);
     /* QVariant::toString() const -> QString (member, returns by value via hidden retbuf) */
-    void (*qvariant_toString)(const void *self, void *retbuf);
+    void (QT_THISCALL *qvariant_toString)(const void *self, void *retbuf);
     /* QVariant::~QVariant() */
-    void (*qvariant_dtor)(void *self);
+    void (QT_THISCALL *qvariant_dtor)(void *self);
     /* QVariant::type() const -> QVariant::Type (int) */
-    int (*qvariant_type)(const void *self);
+    int (QT_THISCALL *qvariant_type)(const void *self);
     /* QTableWidgetItem (different layout: no column parameter for text/setText) */
-    void (*qti_text)(const void *self, void *retbuf);       /* QTableWidgetItem::text() by value */
-    void (*qti_setText)(void *self, const QString *);       /* QTableWidgetItem::setText(const QString&) */
-    void (*qti_data)(const void *self, void *retbuf, int col, int role);   /* QTableWidgetItem::data */
-    void (*qti_setData)(void *self, int col, int role, const void *variant); /* QTableWidgetItem::setData */
+    void (QT_THISCALL *qti_text)(const void *self, void *retbuf);       /* QTableWidgetItem::text() by value */
+    void (QT_THISCALL *qti_setText)(void *self, const QString *);       /* QTableWidgetItem::setText(const QString&) */
+    void (QT_THISCALL *qti_data)(const void *self, void *retbuf, int col, int role);   /* QTableWidgetItem::data */
+    void (QT_THISCALL *qti_setData)(void *self, int col, int role, const void *variant); /* QTableWidgetItem::setData */
     /* QMetaObject property access (for custom widget translation) */
-    int (*metaobj_propertyCount)(const void *metaobj);
-    void *(*metaobj_property)(const void *metaobj, int index);  /* returns QMetaProperty* */
-    const char *(*metaprop_name)(const void *prop);
-    int (*metaprop_type)(const void *prop);  /* QVariant::Type enum */
-    void *(*qobject_metaObject)(const void *self);  /* returns QMetaObject* */
+    int (QT_THISCALL *metaobj_propertyCount)(const void *metaobj);
+    void *(QT_THISCALL *metaobj_property)(const void *metaobj, int index);  /* returns QMetaProperty* */
+    const char *(QT_THISCALL *metaprop_name)(const void *prop);
+    int (QT_THISCALL *metaprop_type)(const void *prop);  /* QVariant::Type enum */
+    void *(QT_THISCALL *qobject_metaObject)(const void *self);  /* returns QMetaObject* */
     /* QObject::property/setProperty */
-    void (*qobject_property)(const void *self, void *retbuf, const char *name);  /* returns QVariant by value */
-    void (*qobject_setProperty)(void *self, const char *name, const void *variant);
+    void (QT_THISCALL *qobject_property)(const void *self, void *retbuf, const char *name);  /* returns QVariant by value */
+    void (QT_THISCALL *qobject_setProperty)(void *self, const char *name, const void *variant);
     /* Full-dialog coverage (v135): widget identity, tabs, groupbox title */
-    bool (*widget_isWindow)(const void *self);
-    void *(*widget_window)(const void *self);
-    bool (*widget_isModal)(const void *self);
-    void (*widget_ctor)(void *self, void *parent, int flags);
-    int (*tab_count)(const void *self);
-    void (*tab_text)(const void *self, void *retbuf, int index);
-    void (*tab_setText)(void *self, int index, const QString *);
+    bool (QT_THISCALL *widget_isWindow)(const void *self);
+    void *(QT_THISCALL *widget_window)(const void *self);
+    bool (QT_THISCALL *widget_isModal)(const void *self);
+    void (QT_THISCALL *widget_ctor)(void *self, void *parent, int flags);
+    int (QT_THISCALL *tab_count)(const void *self);
+    void (QT_THISCALL *tab_text)(const void *self, void *retbuf, int index);
+    void (QT_THISCALL *tab_setText)(void *self, int index, const QString *);
     /* standalone QTabBar (bottom output dock hosts a bare QTabBar) */
-    int (*tbar_count)(const void *self);
-    void (*tbar_text)(const void *self, void *retbuf, int index);
-    void (*tbar_setText)(void *self, int index, const QString *);
-    void (*gb_title)(const void *self, void *retbuf);
+    int (QT_THISCALL *tbar_count)(const void *self);
+    void (QT_THISCALL *tbar_text)(const void *self, void *retbuf, int index);
+    void (QT_THISCALL *tbar_setText)(void *self, int index, const QString *);
+    void (QT_THISCALL *gb_title)(const void *self, void *retbuf);
     /* dynamic tooltips / tips / status */
-    void (*widget_setToolTip)(void *self, const QString *);
-    void (*widget_setStatusTip)(void *self, const QString *);
-    void (*widget_setWhatsThis)(void *self, const QString *);
-    void (*action_setToolTip)(void *self, const QString *);
-    void (*action_setStatusTip)(void *self, const QString *);
-    void (*action_setWhatsThis)(void *self, const QString *);
+    void (QT_THISCALL *widget_setToolTip)(void *self, const QString *);
+    void (QT_THISCALL *widget_setStatusTip)(void *self, const QString *);
+    void (QT_THISCALL *widget_setWhatsThis)(void *self, const QString *);
+    void (QT_THISCALL *action_setToolTip)(void *self, const QString *);
+    void (QT_THISCALL *action_setStatusTip)(void *self, const QString *);
+    void (QT_THISCALL *action_setWhatsThis)(void *self, const QString *);
     /* QDialogButtonBox buttons() -> QList<QAbstractButton*> by value */
-    void (*dbb_buttons)(const void *self, void *retbuf);
+    void (QT_THISCALL *dbb_buttons)(const void *self, void *retbuf);
 };
 
 extern QtSym g_qt;

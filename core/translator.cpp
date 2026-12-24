@@ -1,5 +1,3 @@
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <unordered_set>
 #include <unordered_map>
 #include <vector>
@@ -7,9 +5,9 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include "qt4.h"
-#include "qt4sym.h"
+#include <string.h>
 #include "flog.h"
+#include "os_platform.h"
 
 extern "C" int iseln_lang_idx(void);
 extern "C" void iseln_lang_refresh(int idx);
@@ -52,7 +50,7 @@ static void gap_record(const char *s, int li)
 {
     if (!g_gap_probed) {
         g_gap_probed = true;
-        if (GetEnvironmentVariableW(L"ISELANG_GAP", NULL, 0) > 0)
+        if (os_env_is_set("ISELANG_GAP", 0))
             g_gap_enabled = true;
     }
     if (!g_gap_enabled || li == 0) return;
@@ -61,67 +59,56 @@ static void gap_record(const char *s, int li)
     int len = 0;
     while (s[len] && len < GAP_LEN) ++len;
     for (int k = 0; k < g_gap_n; ++k)
-        if (lstrcmpA(g_gap_buf[k], s) == 0) return;
+        if (strcmp(g_gap_buf[k], s) == 0) return;
     if (g_gap_n >= GAP_MAX) return;
     char *dst = g_gap_buf[g_gap_n++];
     memcpy(dst, s, len); dst[len] = 0;
 
-    HMODULE self = GetModuleHandleW(L"libPortability.dll");
-    wchar_t path[MAX_PATH];
-    DWORD m = GetModuleFileNameW(self, path, MAX_PATH);
-    if (m > 0) {
-        wchar_t *q = wcsrchr(path, L'\\');
-        if (q) {
-            wcscpy(q + 1, L"ISELang_gap.txt");
-            HANDLE h = CreateFileW(path, FILE_APPEND_DATA,
-                                   FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                                   OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-            if (h != INVALID_HANDLE_VALUE) {
-                char line[GAP_LEN + 4];
-                memcpy(line, s, len); line[len] = '\n';
-                DWORD wr = 0;
-                WriteFile(h, line, (DWORD)(len + 1), &wr, NULL);
-                CloseHandle(h);
-            }
-        }
+    char dir[1024];
+    if (os_self_dir(dir, sizeof(dir))) {
+        char path[1152];
+        snprintf(path, sizeof(path), "%sISELang_gap.txt", dir);
+        char line[GAP_LEN + 4];
+        memcpy(line, s, len); line[len] = '\n';
+        os_append_file(path, line, (size_t)(len + 1));
     }
 }
 
 /* ------------------------------------------------------------------ */
-/* Language preference, stored next to the proxy DLL                  */
+/* Language preference, stored next to the plugin binary              */
 /* ------------------------------------------------------------------ */
 
-static void prefs_path(wchar_t *out, size_t cch)
+static void prefs_path(char *out, size_t cch)
 {
-    HMODULE self = GetModuleHandleW(L"libPortability.dll");
-    wchar_t buf[MAX_PATH];
-    DWORD n = GetModuleFileNameW(self, buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) { buf[0] = 0; }
-    wchar_t *p = wcsrchr(buf, L'\\');
-    if (p) p[1] = 0; else buf[0] = 0;
-    _snwprintf(out, cch, L"%sISELang.ini", buf);
+    char buf[1024];
+    if (!os_self_dir(buf, sizeof(buf))) buf[0] = 0;
+    snprintf(out, cch, "%sISELang.ini", buf);
 }
 
-static void prefs_sibling(const wchar_t *src, wchar_t *dst, size_t cch)
+static void prefs_sibling(const char *src, char *dst, size_t cch)
 {
     dst[0] = 0;
     if (!src || !src[0]) return;
-    static const wchar_t *pairs[4][2] = {
-        { L"\\bin\\nt64\\", L"\\lib\\nt64\\" },
-        { L"\\lib\\nt64\\", L"\\bin\\nt64\\" },
-        { L"\\bin\\nt\\",   L"\\lib\\nt\\"   },
-        { L"\\lib\\nt\\",   L"\\bin\\nt\\"   }
+    static const char *pairs[8][2] = {
+        { "\\bin\\nt64\\", "\\lib\\nt64\\" },
+        { "\\lib\\nt64\\", "\\bin\\nt64\\" },
+        { "\\bin\\nt\\",   "\\lib\\nt\\"   },
+        { "\\lib\\nt\\",   "\\bin\\nt\\"   },
+        { "/bin/lin64/",   "/lib/lin64/"   },
+        { "/lib/lin64/",   "/bin/lin64/"   },
+        { "/bin/lin/",     "/lib/lin/"     },
+        { "/lib/lin/",     "/bin/lin/"     }
     };
-    for (int i = 0; i < 4; ++i) {
-        const wchar_t *hit = wcsstr(src, pairs[i][0]);
+    for (int i = 0; i < 8; ++i) {
+        const char *hit = strstr(src, pairs[i][0]);
         if (hit) {
             size_t pre = (size_t)(hit - src);
-            size_t midlen = wcslen(pairs[i][1]);
-            const wchar_t *tail = hit + wcslen(pairs[i][0]);
-            if (pre + midlen + wcslen(tail) + 1 < cch) {
-                memcpy(dst, src, pre * sizeof(wchar_t));
-                memcpy(dst + pre, pairs[i][1], midlen * sizeof(wchar_t));
-                wcscpy(dst + pre + midlen, tail);
+            size_t midlen = strlen(pairs[i][1]);
+            const char *tail = hit + strlen(pairs[i][0]);
+            if (pre + midlen + strlen(tail) + 1 < cch) {
+                memcpy(dst, src, pre);
+                memcpy(dst + pre, pairs[i][1], midlen);
+                strcpy(dst + pre + midlen, tail);
                 return;
             }
         }
@@ -133,19 +120,16 @@ int prefs_language(void)
     /* Read the preference next to the running proxy; fall back to the
        sibling (bin<->lib) so a setting written by the other host directory
        is honoured. */
-    wchar_t paths[2][MAX_PATH];
-    prefs_path(paths[0], MAX_PATH);
-    prefs_sibling(paths[0], paths[1], MAX_PATH);
+    char paths[2][1152];
+    prefs_path(paths[0], sizeof(paths[0]));
+    prefs_sibling(paths[0], paths[1], sizeof(paths[1]));
     for (int i = 0; i < 2; ++i) {
         if (!paths[i][0]) continue;
-        HANDLE h = CreateFileW(paths[i], GENERIC_READ, FILE_SHARE_READ, NULL,
-                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (h == INVALID_HANDLE_VALUE) continue;
-        char b[16] = {0};
-        DWORD rd = 0;
-        ReadFile(h, b, sizeof(b) - 1, &rd, NULL);
-        CloseHandle(h);
+        size_t rd = 0;
+        char *b = os_read_file(paths[i], 256, &rd);
+        if (!b) continue;
         int v = atoi(b);
+        free(b);
         if (v < 0 || v >= 10) v = 0;
         return v;
     }
@@ -157,19 +141,18 @@ void prefs_save(int idx)
     /* Write the preference next to the running proxy AND to the sibling
        location (bin<->lib) so that processes hosted from either directory
        (PN from bin, ISim/HelpViewer from lib) observe the same language. */
-    wchar_t paths[2][MAX_PATH];
-    prefs_path(paths[0], MAX_PATH);
-    prefs_sibling(paths[0], paths[1], MAX_PATH);
+    char paths[2][1152];
+    prefs_path(paths[0], sizeof(paths[0]));
+    prefs_sibling(paths[0], paths[1], sizeof(paths[1]));
     for (int i = 0; i < 2; ++i) {
         if (!paths[i][0]) continue;
-        HANDLE h = CreateFileW(paths[i], GENERIC_WRITE, FILE_SHARE_READ, NULL,
-                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (h == INVALID_HANDLE_VALUE) continue;
         char b[16];
-        int n = _snprintf(b, sizeof(b), "%d\r\n", idx);
-        DWORD wr;
-        WriteFile(h, b, n, &wr, NULL);
-        CloseHandle(h);
+#ifdef _WIN32
+        int n = snprintf(b, sizeof(b), "%d\r\n", idx);
+#else
+        int n = snprintf(b, sizeof(b), "%d\n", idx);
+#endif
+        if (n > 0) os_write_file(paths[i], b, (size_t)n);
     }
 }
 
@@ -212,9 +195,7 @@ static void build_indexes(void);
 static void load_msgcat_file(int li);
 
 volatile int g_lang = 0;
-static void *g_translator = NULL;
-static int g_installed = 0;
-static void *g_null_d = NULL;   /* Qt's shared QStringData for null/empty */
+static int g_core_loaded = 0;
 
 /* ------------------------------------------------------------------ */
 /* CAPTURE: log every unique (context, source) tr() query for building*/
@@ -225,14 +206,12 @@ static int capture_enabled(void)
 {
     static int e = -1;
     if (e < 0) {
-        char b[8] = {0};
-        DWORD n = GetEnvironmentVariableA("ISELANG_CAPTURE", b, sizeof(b));
-        e = (n > 0 && b[0] != '0') ? 1 : 0;
+        e = os_env_is_set("ISELANG_CAPTURE", 1);
     }
     return e;
 }
 static std::unordered_set<std::string> g_cap_set;
-static HANDLE g_cap_f = INVALID_HANDLE_VALUE;
+static FILE *g_cap_f = NULL;
 
 static void capture_query(const char *ctx, const char *src)
 {
@@ -243,25 +222,22 @@ static void capture_query(const char *ctx, const char *src)
     key += '\t'; key += src;
     if (g_cap_set.find(key) != g_cap_set.end()) return;
     g_cap_set.insert(key);
-    if (g_cap_f == INVALID_HANDLE_VALUE) {
-        HMODULE self = GetModuleHandleW(L"libPortability.dll");
-        wchar_t buf[MAX_PATH];
-        DWORD n = GetModuleFileNameW(self, buf, MAX_PATH);
-        if (n && n < MAX_PATH) {
-            wchar_t *p = wcsrchr(buf, L'\\');
-            if (p) p[1] = 0;
-            wchar_t path[MAX_PATH];
-            _snwprintf(path, MAX_PATH, L"%sISELang_capture.txt", buf);
-            g_cap_f = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL,
-                                  OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (!g_cap_f) {
+        char buf[1024];
+        if (os_self_dir(buf, sizeof(buf))) {
+            char path[1152];
+            snprintf(path, sizeof(path), "%sISELang_capture.txt", buf);
+            g_cap_f = fopen(path, "ab");
         }
     }
-    if (g_cap_f != INVALID_HANDLE_VALUE) {
-        /* Buffered write; no per-string FlushFileBuffers (that was ~30x slowdown).
-           The OS flushes when the handle closes or the buffer fills. */
-        DWORD wr;
-        std::string line = key; line += "\r\n";
-        WriteFile(g_cap_f, line.data(), (DWORD)line.size(), &wr, NULL);
+    if (g_cap_f) {
+        std::string line = key;
+#ifdef _WIN32
+        line += "\r\n";
+#else
+        line += "\n";
+#endif
+        fwrite(line.data(), 1, line.size(), g_cap_f);
     }
 }
 
@@ -280,25 +256,15 @@ static char *dup_n(const char *s, int n)
 
 static void load_language_file(int li)
 {
-    HMODULE self = GetModuleHandleW(L"libPortability.dll");
-    wchar_t root[MAX_PATH];
-    DWORD n = GetModuleFileNameW(self, root, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return;
-    wchar_t *sl = wcsrchr(root, L'\\');
-    if (sl) sl[1] = 0; else root[0] = 0;
-    wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%slangs\\lang_%hs.txt", root, g_code[li]);
+    char root[1024];
+    if (!os_self_dir(root, sizeof(root))) return;
+    char path[1200];
+    snprintf(path, sizeof(path), "%slangs%clang_%s.txt",
+             root, os_path_sep(), g_code[li]);
 
-    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) return;
-    DWORD size = GetFileSize(h, NULL);
-    if (size == INVALID_FILE_SIZE || size > 4 * 1024 * 1024) { CloseHandle(h); return; }
-    char *data = (char *)malloc(size + 1);
-    DWORD rd = 0;
-    ReadFile(h, data, size, &rd, NULL);
-    CloseHandle(h);
-    data[rd] = 0;
+    size_t rd = 0;
+    char *data = os_read_file(path, 4 * 1024 * 1024, &rd);
+    if (!data) return;
 
     int cap = 64, cnt = 0;
     char **src = (char **)malloc(cap * sizeof(char *));
@@ -663,7 +629,7 @@ const char *dict_lookup(const char *s)
                 static char sbuf[2][1024];
                 static int sslot = 0;
                 char *out = sbuf[sslot & 1]; sslot++;
-                _snprintf(out, 1024, "%s%s", trp, tab);
+                snprintf(out, 1024, "%s%s", trp, tab);
                 out[1023] = 0;
                 return out;
             }
@@ -685,44 +651,12 @@ const char *dict_lookup(const char *s)
     return dict_lookup_norm(s, li);
 }
 
-/* QTranslator::translate real implementation RVA (vtable slot check). */
-#define TRANSLATE_RVA 0x10D8E0
-
-/* Virtual ABI for a const member returning QString:
-   RCX=this, RDX=retbuf, R8=context, R9=source,
-   [rsp+0x28]=disambiguation, [rsp+0x30]=n */
-static void __cdecl our_translate(const void *self, void *retbuf,
-                                  const char *ctx, const char *source,
-                                  const char *disambig, int n)
+/* Platform-independent dictionary initialization (called by Win32 and Linux
+   backends before installing the Qt QTranslator subclass). */
+extern "C" void translator_core_init(void)
 {
-    (void)self; (void)disambig; (void)n;
-    capture_query(ctx, source);
-    const char *dst = source ? dict_lookup(source) : NULL;
-    if (source && (strstr(source, "rror") || strstr(source, "arning") ||
-                   strstr(source, "Console"))) {
-        flog("TRX ctx=%s src=[%s] dst=[%s] lang=%d",
-             ctx ? ctx : "?", source, dst ? dst : "(null)", g_lang);
-    }
-    if (dst) {
-        /* Construct the result QString directly in the caller's return slot
-           so it owns its data; a local QString would free it on return
-           (use-after-free -> intermittent English / instability). */
-        g_qt.fromUtf8(retbuf, dst, -1);
-    } else {
-        *(void **)retbuf = g_null_d;  /* shared null => Qt keeps source */
-    }
-}
-
-void translator_ensure(void)
-{
-    if (g_translator) {
-        if (!g_installed) {
-            g_qt.installTranslator(g_translator);
-            g_installed = 1;
-            flog("translator installed (lang=%d)", g_lang);
-        }
-        return;
-    }
+    if (g_core_loaded) return;
+    g_core_loaded = 1;
 
     g_lang = iseln_lang_idx();
     iseln_lang_refresh(g_lang);
@@ -732,38 +666,6 @@ void translator_ensure(void)
     for (int i = 0; i < 10; ++i) load_language_file(i);
     for (int i = 1; i < 10; ++i) load_msgcat_file(i);
     build_indexes();
-
-    QString nullq;
-    g_qt.fromUtf8(&nullq, NULL, -1);
-    g_null_d = nullq.d;
-
-    void *mem = qt_alloc(128);
-    g_qt.ctor_QTranslator(mem, NULL);
-    g_translator = mem;
-
-    void **vt = *(void ***)mem;
-    HMODULE core = GetModuleHandleW(L"libQt_Core.dll");
-    void *want = (void *)((char *)core + TRANSLATE_RVA);
-    int slot = 11, found = -1;
-    for (int i = 0; i < 32; ++i)
-        if (vt[i] == want) { found = i; slot = i; break; }
-    flog("translate slot=%d (match=%d)", slot, found);
-
-    if (found < 0) {
-        /* RVA drift: do NOT blindly patch a wrong virtual. Abort and leave the
-           original vtable intact; Qt falls back to source strings (English). */
-        flog_err("translate slot NOT found, translator patch ABORTED (English fallback)");
-        return;
-    }
-
-    void **clone = (void **)malloc(32 * sizeof(void *));
-    for (int i = 0; i < 32; ++i) clone[i] = vt[i];
-    clone[slot] = (void *)our_translate;
-    *(void ***)mem = clone;
-
-    g_qt.installTranslator(g_translator);
-    g_installed = 1;
-    flog("translator built+installed (lang=%d)", g_lang);
 }
 
 void set_current_language(int idx)
@@ -1012,25 +914,15 @@ static int mc_parse_line(const char *line, int len, const char *lc,
 static void load_msgcat_file(int li)
 {
     if (li < 1 || li >= 10) return;
-    HMODULE self = GetModuleHandleW(L"libPortability.dll");
-    wchar_t root[MAX_PATH];
-    DWORD n = GetModuleFileNameW(self, root, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return;
-    wchar_t *sl = wcsrchr(root, L'\\');
-    if (sl) sl[1] = 0; else root[0] = 0;
-    wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%stcl_mc\\msgs\\%hs.msg", root, g_code[li]);
+    char root[1024];
+    if (!os_self_dir(root, sizeof(root))) return;
+    char path[1200];
+    snprintf(path, sizeof(path), "%stcl_mc%cmsgs%c%s.msg",
+             root, os_path_sep(), os_path_sep(), g_code[li]);
 
-    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) return;
-    DWORD size = GetFileSize(h, NULL);
-    if (size == INVALID_FILE_SIZE || size > 1024 * 1024) { CloseHandle(h); return; }
-    char *data = (char *)malloc(size + 1);
-    DWORD rd = 0;
-    ReadFile(h, data, size, &rd, NULL);
-    CloseHandle(h);
-    data[rd] = 0;
+    size_t rd = 0;
+    char *data = os_read_file(path, 1024 * 1024, &rd);
+    if (!data) return;
 
     int added = 0;
     int cap = ex_n[li] + 64;
@@ -1095,7 +987,7 @@ extern "C" const char *dict_sanitize_en(const char *s)
         if (*p >= 0x80) return s;          /* non-ASCII: not applicable */
     if (dict_is_english_key(s)) return s;  /* genuine English wins */
     const char *r = dict_reverse_exact_any(s);
-    if (r && *r && lstrcmpA(r, s) != 0) return r;
+    if (r && *r && strcmp(r, s) != 0) return r;
     return s;
 }
 
@@ -1114,7 +1006,7 @@ static void build_indexes(void)
             int is_plain = (strchr(k, '&') == NULL && strstr(k, "...") == NULL);
             if (is_plain) { if (!fr.plain) fr.plain = v; fr.plain_hits++; }
             if (!fr.anyval) fr.anyval = v;
-            else if (lstrcmpA(fr.anyval, v) != 0) fr.conflict = 1;
+            else if (strcmp(fr.anyval, v) != 0) fr.conflict = 1;
             fr.any_hits++;
         }
         if (li >= 1) {
@@ -1125,7 +1017,7 @@ static void build_indexes(void)
                 if (nb[0]) {
                     RevNormRec &rr = g_rev_norm[li][el][std::string(nb)];
                     if (rr.hits == 0) { rr.src = k; rr.hits = 1; }
-                    else if (rr.src && lstrcmpA(rr.src, k) != 0) { rr.hits++; }
+                    else if (rr.src && strcmp(rr.src, k) != 0) { rr.hits++; }
                 }
             }
             size_t dl = strlen(v), kl = strlen(k);
