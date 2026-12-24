@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "flog.h"
+#include "pe_iat.h"
 #include "mojibake.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -167,33 +168,8 @@ static int WINAPI our_MessageBoxA(HWND h, LPCSTR text, LPCSTR cap, UINT type)
 /* ------------------------------------------------------------------ */
 static void patch_module(HMODULE mod, uintptr_t target, void *thunk, const char *name)
 {
-    BYTE *base = (BYTE *)mod;
-    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
-    DWORD impRva = nt->OptionalHeader.
-        DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
-    if (!impRva) return;
-    IMAGE_IMPORT_DESCRIPTOR *imp =
-        (IMAGE_IMPORT_DESCRIPTOR *)(base + impRva);
-    for (; imp->Name; imp++) {
-        DWORD ft = imp->FirstThunk;
-        if (!ft) continue;
-        IMAGE_THUNK_DATA *iat = (IMAGE_THUNK_DATA *)(base + ft);
-        for (; iat->u1.AddressOfData; iat++) {
-            if ((uintptr_t)iat->u1.Function == target) {
-                DWORD oldp;
-                VirtualProtect(&iat->u1.Function, sizeof(void *),
-                               PAGE_READWRITE, &oldp);
-                iat->u1.Function = (ULONG_PTR)thunk;
-                VirtualProtect(&iat->u1.Function, sizeof(void *), oldp, &oldp);
-                FlushInstructionCache(GetCurrentProcess(), &iat->u1.Function,
-                                     sizeof(void *));
-                flog("IAT patch %s in module %p", name, mod);
-            }
-        }
-    }
+    if (pe_iat_patch_by_addr(mod, target, thunk, NULL) > 0)
+        flog("IAT patch %s in module %p", name, mod);
 }
 
 void mojibake_rescan(void)

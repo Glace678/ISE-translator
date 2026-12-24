@@ -32,13 +32,17 @@ echo [1/1] Compiling 32-bit (nt) experimental proxy DLL...
   -static -static-libgcc -static-libstdc++ -shared ^
   "-Wl,--subsystem,console:5.1" ^
   -o "%OUT%\libPortability.dll" ^
-  "%SRC%\dllmain.c" "%SRC%\bootstrap.cpp" "%SRC%\qt4.cpp" "%SRC%\qt4sym.cpp" ^
+  "%SRC%\dllmain.c" "%SRC%\pe_iat.c" "%SRC%\mem_probe.c" "%SRC%\detour_engine.cpp" ^
+  "%SRC%\bootstrap.cpp" "%SRC%\qt4.cpp" "%SRC%\qt4sym.cpp" ^
   "%SRC%\installer.cpp" "%SRC%\apphook.cpp" "%SRC%\popuphook.cpp" "%SRC%\tiphook.cpp" ^
-  "%SRC%\uihook.cpp" "%SRC%\citmsg.cpp" "%SRC%\citmsg.S" "%SRC%\triggerhook.cpp" ^
-  "%SRC%\translator.cpp" "%SRC%\langstate.cpp" "%SRC%\objreg.cpp" ^
+  "%SRC%\uihook_widgets.cpp" "%SRC%\uihook_html.cpp" "%SRC%\uihook_console.cpp" "%SRC%\uihook_dialogs.cpp" ^
+  "%SRC%\citmsg_qmb.cpp" "%SRC%\citmsg_vtable.cpp" "%SRC%\citmsg_notify.cpp" "%SRC%\citmsg.S" "%SRC%\triggerhook.cpp" ^
+  "%SRC%\translator_loader.cpp" "%SRC%\translator_pattern.cpp" "%SRC%\translator_reverse.cpp" ^
+  "%SRC%\langstate.cpp" "%SRC%\objreg.cpp" ^
   "%SRC%\retranslate.cpp" "%SRC%\mojibake.cpp" "%SRC%\datetime.cpp" ^
-  "%SRC%\livetrans.cpp" "%SRC%\flog.cpp" "%SRC%\hook.cpp" ^
-  "%SRC%\termhook.cpp" "%SRC%\tcllang.cpp"
+  "%SRC%\livetrans_probe.cpp" "%SRC%\livetrans_resolve.cpp" "%SRC%\livetrans_tables.cpp" ^
+  "%SRC%\livetrans_widgets.cpp" "%SRC%\livetrans_pump.cpp" "%SRC%\livetrans_diag.cpp" ^
+  "%SRC%\flog.cpp" "%SRC%\hook.cpp" "%SRC%\termhook.cpp" "%SRC%\tcllang.cpp"
 
 if errorlevel 1 (echo [ERROR] Build failed. & exit /b 1)
 echo [DONE] %OUT%\libPortability.dll

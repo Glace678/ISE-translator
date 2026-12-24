@@ -7,6 +7,7 @@
 #include <cstring>
 #include "qt4sym.h"
 #include "flog.h"
+#include "mem_probe.h"
 
 extern void hook_init(void);
 extern void apphook_init(void);
@@ -91,9 +92,7 @@ static LONG WINAPI last_chance(struct _EXCEPTION_POINTERS *ep)
 static int dep_call_resume(struct _EXCEPTION_POINTERS *ep)
 {
     DWORD64 rsp = ep->ContextRecord->Rsp;
-    MEMORY_BASIC_INFORMATION mbi;
-    if (!VirtualQuery((void*)rsp, &mbi, sizeof(mbi))) return 0;
-    if (mbi.State != MEM_COMMIT) return 0;
+    if (!mem_is_readable((void*)rsp, sizeof(DWORD64))) return 0;
     DWORD64 ret = *(DWORD64*)rsp;
     if (!ret) return 0;
     HMODULE rm = NULL;
@@ -134,7 +133,7 @@ static LONG CALLBACK veh(struct _EXCEPTION_POINTERS *ep)
     wcstombs(a, mn, 260);
     if (!mod) {
         MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery(fa, &mbi, sizeof(mbi))) {
+        if (mem_query(fa, &mbi)) {
             flog("VEH region fa=%p allocbase=%p base=%p state=%x prot=%x type=%x",
                  fa, mbi.AllocationBase, mbi.BaseAddress, mbi.State, mbi.Protect, mbi.Type);
             unsigned char *q = (unsigned char*)mbi.AllocationBase;
@@ -143,17 +142,11 @@ static LONG CALLBACK veh(struct _EXCEPTION_POINTERS *ep)
                AllocationBase whose raw dereference raises a SECOND AV while we
                are already inside the VEH; that nested exception can no longer
                be longjmp-guarded and terminates the process. */
-            if (q) {
-                MEMORY_BASIC_INFORMATION m2;
-                DWORD okp = (PAGE_READONLY|PAGE_READWRITE|PAGE_EXECUTE_READ|
-                            PAGE_EXECUTE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_WRITECOPY);
-                if (VirtualQuery(q, &m2, sizeof(m2)) && m2.State == MEM_COMMIT &&
-                    !(m2.Protect & PAGE_GUARD) && (m2.Protect & okp)) {
-                    char hx[160]; int o = 0;
-                    for (int z = 0; z < 32; ++z)
-                        o += _snprintf(hx + o, sizeof(hx) - o, "%02X ", q[z]);
-                    flog("VEH alloc bytes: %s", hx);
-                }
+            if (q && mem_is_readable(q, 32)) {
+                char hx[160]; int o = 0;
+                for (int z = 0; z < 32; ++z)
+                    o += _snprintf(hx + o, sizeof(hx) - o, "%02X ", q[z]);
+                flog("VEH alloc bytes: %s", hx);
             }
         }
     }

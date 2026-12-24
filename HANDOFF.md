@@ -57,7 +57,7 @@
 - `tiphook.cpp` — Redirects Tip of the Day to `ISE\data\projnav\tips_<lang>\tipN.html` and guards compact small-window geometry against corrupted `Pn::CTipOfTheDayDialogGeometry` registry blobs.
 - `tcllang.cpp` — Runtime Tcl console and `dpm_Display*` dialog template translator.
 - `citmsg.cpp` / `citmsg.S` — Pure vtable slot-2 hook (`cit_thunk`) on `IMessageDlg::MessageBox` (`libGuiI_Stub.dll`) for iMPACT CIT warning dialogs (`StringBase<char>` CP936/UTF-8 round-trip).
-- `mojibake.cpp`, `datetime.cpp`, `termhook.cpp`, `flog.cpp`, `sigguard.h` — Encoding repair, locale date formatting, debug-gated termination diagnostics (`ISELANG_DEBUG=1`), and safe logging.
+- `mojibake.cpp`, `datetime.cpp`, `termhook.cpp`, `flog.cpp` — Encoding repair, locale date formatting, debug-gated termination diagnostics (`ISELANG_DEBUG=1`), and safe logging.
 
 ---
 
@@ -158,7 +158,7 @@ When you take over this repository, tackle these in order:
 3. **P2 — Polish & Edge-Case Improvements**:
    - Check `reports_zh/` (currently `reports_*` covers 8 non-Chinese languages `ar,bn,es,fr,hi,ja,pt,ru`; verify whether `reports_zh` is needed or handled via `frags_zh.txt` and add if beneficial).
    - Check `tcl_mc/scripts/` licensing/provenance for clean open-source hygiene (consider whether runtime-generated patching or clean-room wrapper generation is preferable to shipping wrapped Tcl scripts).
-   - Clean up unused 0-byte stub scripts in `tools/` (`tools/getlang.c`, `tools/extract_tcl_pairs.py`) once confirmed unused, and archive/remove legacy `TRANSLATION_PROMPT.md` once no longer needed.
+   - Archive/remove legacy `TRANSLATION_PROMPT.md` once no longer needed.
    - Complete 32-bit `nt` export forwarder `.def` if 32-bit ISE 14.7 support (`build_nt.bat`) is desired.
    - Add screenshots/GIFs of 10-language hot-switching in `docs/images/` and embed them in `README.md` and the 9 translated READMEs.
 

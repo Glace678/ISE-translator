@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
+#include "pe_iat.h"
 
 static HMODULE g_orig = NULL;
 static volatile LONG g_loader_done = 0;
@@ -30,35 +31,9 @@ static DWORD WINAPI safe_WNetOpenEnumA(DWORD scope, DWORD type, DWORD usage,
 
 static void patch_mpr_iat(HMODULE mod)
 {
-    if (!mod) return;
-    unsigned char *base = (unsigned char *)mod;
-    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
-    IMAGE_DATA_DIRECTORY dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    if (!dir.VirtualAddress) return;
-    IMAGE_IMPORT_DESCRIPTOR *imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir.VirtualAddress);
-    for (; imp->Name; ++imp) {
-        const char *dll = (const char *)(base + imp->Name);
-        if (_stricmp(dll, "MPR.dll") != 0) continue;
-        IMAGE_THUNK_DATA *orig_t = (IMAGE_THUNK_DATA *)(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk));
-        IMAGE_THUNK_DATA *iat_t  = (IMAGE_THUNK_DATA *)(base + imp->FirstThunk);
-        for (; orig_t->u1.AddressOfData; ++orig_t, ++iat_t) {
-            if (IMAGE_SNAP_BY_ORDINAL(orig_t->u1.Ordinal)) continue;
-            IMAGE_IMPORT_BY_NAME *ibn = (IMAGE_IMPORT_BY_NAME *)(base + orig_t->u1.AddressOfData);
-            if (strcmp((const char *)ibn->Name, "WNetOpenEnumA") == 0) {
-                DWORD oldp = 0;
-                if (VirtualProtect(&iat_t->u1.Function, sizeof(void *), PAGE_READWRITE, &oldp)) {
-                    if (!g_real_WNetOpenEnumA)
-                        g_real_WNetOpenEnumA = (fn_WNetOpenEnumA)(ULONG_PTR)iat_t->u1.Function;
-                    iat_t->u1.Function = (ULONG_PTR)safe_WNetOpenEnumA;
-                    VirtualProtect(&iat_t->u1.Function, sizeof(void *), oldp, &oldp);
-                }
-                break;
-            }
-        }
-    }
+    pe_iat_patch_by_name(mod, "MPR.dll", "WNetOpenEnumA",
+                         (void *)safe_WNetOpenEnumA,
+                         (void **)&g_real_WNetOpenEnumA, 0);
 }
 
 #ifdef __cplusplus

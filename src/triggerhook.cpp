@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour_engine.h"
 #include "flog.h"
 
 void set_current_language(int idx);
@@ -56,28 +57,6 @@ static void our_activate(void *self, int event)
         sync_checks(idx);           /* enforce single-selection checks */
         retranslate_all();          /* runtime hot-switch, all surfaces */
     }
-}
-
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR t = (ULONG_PTR)want;
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                    (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { t - d, t + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
 }
 
 /* Follow an export thunk of the form  33 D2 E9 <rel32>  (trigger:
@@ -136,30 +115,12 @@ static bool do_hook(void)
              real[0], real[1], real[2], real[3], real[4], real[5]);
         return false;
     }
-    int n = 14;
-
-    void *tr = alloc_near(real);
-    if (!tr) { flog_err("hook: trampoline alloc failed"); return false; }
-    unsigned char *t = (unsigned char *)tr;
-    int o = 0;
-    memcpy(t, real, n); o += n;
-    t[o++] = 0xFF; t[o++] = 0x25;
-    *(unsigned long *)(t + o) = 0; o += 4;
-    *(void **)(t + o) = real + n; o += 8;
-    g_orig_activate = (fn_orig_activate)tr;
-
-    DWORD oldp;
-    if (!VirtualProtect(real, n, PAGE_EXECUTE_READWRITE, &oldp)) {
-        flog_err("hook: VirtualProtect failed %lu", GetLastError());
+    void *orig = NULL;
+    if (!detour_install_inline(real, 14, (void *)our_activate, &orig)) {
+        flog_err("hook: detour install failed");
         return false;
     }
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_activate; p += 8;
-    while (p < n) real[p++] = 0x90;
-    VirtualProtect(real, n, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, n);
+    g_orig_activate = (fn_orig_activate)orig;
     return true;
 }
 
