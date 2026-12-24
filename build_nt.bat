@@ -8,15 +8,21 @@ rem ============================================================================
 
 set "ROOT=%~dp0"
 set "SRC=%ROOT%src"
+set "SETUP=%ROOT%setup"
 set "OUT=%ROOT%build\nt"
 set "GXX="
+set "GCC="
 
 if defined MINGW32 if exist "%MINGW32%\bin\i686-w64-mingw32-g++.exe" (
     set "GXX=%MINGW32%\bin\i686-w64-mingw32-g++.exe"
+    set "GCC=%MINGW32%\bin\i686-w64-mingw32-gcc.exe"
 )
 if not defined GXX (
     for /f "delims=" %%P in ('where i686-w64-mingw32-g++.exe 2^>nul') do (
         if not defined GXX set "GXX=%%P"
+    )
+    for /f "delims=" %%P in ('where i686-w64-mingw32-gcc.exe 2^>nul') do (
+        if not defined GCC set "GCC=%%P"
     )
 )
 if not defined GXX (
@@ -26,7 +32,7 @@ if not defined GXX (
 )
 if not exist "%OUT%" mkdir "%OUT%"
 
-echo [1/1] Compiling 32-bit (nt) experimental proxy DLL...
+echo [1/3] Compiling 32-bit (nt) experimental proxy DLL...
 "%GXX%" -O2 -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
   -D_WIN32_WINNT=0x0501 -DWINVER=0x0501 ^
   -static -static-libgcc -static-libstdc++ -shared ^
@@ -41,5 +47,37 @@ echo [1/1] Compiling 32-bit (nt) experimental proxy DLL...
   "%SRC%\termhook.cpp" "%SRC%\tcllang.cpp"
 
 if errorlevel 1 (echo [ERROR] Build failed. & exit /b 1)
-echo [DONE] %OUT%\libPortability.dll
+echo       OK: %OUT%\libPortability.dll
+
+if defined GCC if exist "%ROOT%launcher\ISELauncher.c" (
+    echo [2/3] Compiling 32-bit ISELauncher.exe ^(XP subsystem 5.1^)...
+    "%GCC%" -O2 -municode -mwindows -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
+      -D_WIN32_WINNT=0x0501 -DWINVER=0x0501 ^
+      -static -static-libgcc ^
+      "-Wl,--subsystem,windows:5.1" ^
+      -o "%OUT%\ISELauncher.exe" ^
+      "%ROOT%launcher\ISELauncher.c"
+    if errorlevel 1 (echo [ERROR] Launcher build failed. & exit /b 1)
+    echo       OK: %OUT%\ISELauncher.exe
+) else (
+    echo [2/3] Skipped launcher build.
+)
+
+if defined GCC if exist "%SETUP%\ISESetup.c" (
+    echo [3/3] Compiling 32-bit ISESetup.exe ^(XP subsystem 5.1^)...
+    "%GCC%" -O2 -municode -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
+      -D_WIN32_WINNT=0x0501 -DWINVER=0x0501 ^
+      -static -static-libgcc ^
+      "-Wl,--subsystem,console:5.1" ^
+      -o "%OUT%\ISESetup.exe" ^
+      "%SETUP%\ISESetup.c" "%SETUP%\tx_engine.c" "%SETUP%\pe_inspect.c" ^
+      "%SETUP%\sha256.c" "%SETUP%\win10_helpers.c" ^
+      -lole32 -lshell32 -luuid -ladvapi32
+    if errorlevel 1 (echo [ERROR] Setup build failed. & exit /b 1)
+    echo       OK: %OUT%\ISESetup.exe
+) else (
+    echo [3/3] Skipped setup build.
+)
+
+echo [DONE] 32-bit build complete.
 endlocal

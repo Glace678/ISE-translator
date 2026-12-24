@@ -5,11 +5,13 @@ rem  ISELangPlugin v2.0 - Build Script (x64 Windows, MinGW-w64)
 rem  Auto-detects MinGW-w64 from %MINGW64%, PATH, or standard install paths.
 rem  Builds:
 rem    - build\libPortability.dll     (x64 hot-switching translation proxy DLL)
-rem    - launcher\ISELauncher.exe     (x64 multi-core safe launcher)
+rem    - launcher\ISELauncher.exe     (x64 Unicode multi-core safe launcher)
+rem    - build\ISESetup.exe           (x64 native transactional setup/uninstall/fix)
 rem ============================================================================
 
 set "ROOT=%~dp0"
 set "SRC=%ROOT%src"
+set "SETUP=%ROOT%setup"
 set "BLD=%ROOT%build"
 set "GXX="
 set "GCC="
@@ -43,7 +45,7 @@ if not defined GXX (
 if not exist "%BLD%" mkdir "%BLD%"
 
 echo Using toolchain: %GXX%
-echo [1/2] Compiling libPortability.dll (x64)...
+echo [1/3] Compiling libPortability.dll (x64)...
 "%GXX%" -O2 -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
   -static -static-libgcc -static-libstdc++ -shared ^
   -o "%BLD%\libPortability.dll" ^
@@ -76,15 +78,29 @@ if errorlevel 1 (echo [ERROR] DLL build failed. & exit /b 1)
 echo       OK: %BLD%\libPortability.dll
 
 if defined GCC if exist "%ROOT%launcher\ISELauncher.c" (
-    echo [2/2] Compiling ISELauncher.exe ^(x64^)...
-    "%GCC%" -O2 -mwindows -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
+    echo [2/3] Compiling ISELauncher.exe ^(x64^)...
+    "%GCC%" -O2 -municode -mwindows -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
       -static -static-libgcc ^
       -o "%ROOT%launcher\ISELauncher.exe" ^
       "%ROOT%launcher\ISELauncher.c"
     if errorlevel 1 (echo [ERROR] Launcher build failed. & exit /b 1)
     echo       OK: %ROOT%launcher\ISELauncher.exe
 ) else (
-    echo [2/2] Skipped launcher build.
+    echo [2/3] Skipped launcher build.
+)
+
+if defined GCC if exist "%SETUP%\ISESetup.c" (
+    echo [3/3] Compiling ISESetup.exe ^(x64^)...
+    "%GCC%" -O2 -municode -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
+      -static -static-libgcc ^
+      -o "%BLD%\ISESetup.exe" ^
+      "%SETUP%\ISESetup.c" "%SETUP%\tx_engine.c" "%SETUP%\pe_inspect.c" ^
+      "%SETUP%\sha256.c" "%SETUP%\win10_helpers.c" ^
+      -lole32 -lshell32 -luuid -ladvapi32
+    if errorlevel 1 (echo [ERROR] Setup build failed. & exit /b 1)
+    echo       OK: %BLD%\ISESetup.exe
+) else (
+    echo [3/3] Skipped setup build.
 )
 
 echo [DONE] Build complete.

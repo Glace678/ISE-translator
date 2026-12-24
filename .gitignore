@@ -3,6 +3,8 @@
 build/*
 !build/libPortability_fwd.def
 launcher/*.exe
+setup/*.exe
+ISESetup.exe
 release/
 *.zip
 *.tar.xz
