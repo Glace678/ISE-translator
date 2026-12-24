@@ -5,6 +5,13 @@
 static HMODULE g_orig = NULL;
 static volatile LONG g_loader_done = 0;
 
+/* Embedded PE marker so install/uninstall/fix scripts identify the proxy DLL
+   deterministically without fragile file-size heuristics (< 1050000 bytes). */
+#if defined(__GNUC__)
+__attribute__((used))
+#endif
+static const char g_iselang_proxy_marker[] = "ISELANG_PROXY_MARKER_V1";
+
 /* Windows 11 + WSL2 (p9np.dll) Loader-Lock Deadlock Fix:
    Xilinx libPortability_orig.dll's static init / DllMain calls MPR!WNetOpenEnumA
    + WNetEnumResourceA while the Windows OS Loader Lock is held. When WSL2

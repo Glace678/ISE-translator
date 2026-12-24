@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "adapter.h"
 #include "flog.h"
 #include "objreg.h"
 
@@ -129,9 +130,11 @@ static long __cdecl our_event_filter(void *self, void *watched, void *ev)
 static void create_filter(void)
 {
     if (g_filter || !qt_ok()) return;
-    g_filter = qt_alloc(64);
+    size_t obj_sz = adapter_sizeof_qobject();
+    if (obj_sz == 0) return;
+    g_filter = qt_alloc(obj_sz);
     if (!g_filter) return;
-    memset(g_filter, 0, 64);
+    memset(g_filter, 0, obj_sz);
 
     g_qt.ctor_QObject(g_filter, NULL);
 

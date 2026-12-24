@@ -43,11 +43,19 @@ if not defined GXX (
 if not exist "%BLD%" mkdir "%BLD%"
 
 echo Using toolchain: %GXX%
+set "RESOBJ="
+for %%D in ("%GXX%\..") do set "MINGW_BIN=%%~fD"
+if exist "%MINGW_BIN%\windres.exe" if exist "%SRC%\proxy_version.rc" (
+    "%MINGW_BIN%\windres.exe" -O coff "%SRC%\proxy_version.rc" -o "%BLD%\proxy_version.o"
+    if not errorlevel 1 set "RESOBJ=%BLD%\proxy_version.o"
+)
 echo [1/2] Compiling libPortability.dll (x64)...
 "%GXX%" -O2 -finput-charset=UTF-8 -fexec-charset=UTF-8 ^
   -static -static-libgcc -static-libstdc++ -shared ^
   -o "%BLD%\libPortability.dll" ^
   "%SRC%\dllmain.c" ^
+  "%SRC%\adapter.cpp" ^
+  "%SRC%\detour.cpp" ^
   "%SRC%\bootstrap.cpp" ^
   "%SRC%\qt4.cpp" ^
   "%SRC%\qt4sym.cpp" ^
@@ -70,6 +78,7 @@ echo [1/2] Compiling libPortability.dll (x64)...
   "%SRC%\hook.cpp" ^
   "%SRC%\termhook.cpp" ^
   "%SRC%\tcllang.cpp" ^
+  %RESOBJ% ^
   "%BLD%\libPortability_fwd.def"
 
 if errorlevel 1 (echo [ERROR] DLL build failed. & exit /b 1)

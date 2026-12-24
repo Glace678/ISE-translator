@@ -48,6 +48,7 @@ typedef void (*fn_url_fromLocalFile)(void *retbuf, const void *qstring);
 typedef void (*fn_ctor_QAction)(void *, const QString *, void *);
 typedef void (*fn_setText_QAction)(void *, const QString *);
 typedef void (*fn_addAction_QWidget)(void *, void *);
+typedef void (*fn_removeAction_QWidget)(void *, void *);
 typedef void (*fn_setCheckable)(void *, bool);typedef void (*fn_setChecked)(void *, bool);
 typedef bool (*fn_isChecked)(const void *);
 typedef void (*fn_text_QAction)(const void *self, void *retbuf);
@@ -121,6 +122,7 @@ struct QtSym {
     fn_widget_find widget_find;
     fn_widget_actions widget_actions;
     fn_addAction_QWidget addAction_QWidget;
+    fn_removeAction_QWidget removeAction_QWidget;
     fn_installTranslator installTranslator;
     fn_ctor_QTranslator ctor_QTranslator;
     fn_ctor_QObject ctor_QObject;
