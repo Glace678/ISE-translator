@@ -9,8 +9,9 @@ Checks:
   4. 100% entry parity and exact Tcl variable/placeholder preservation in tcllang/
   5. 100% HTML tag-sequence & <img> src parity on all 58x10 Tip of the Day files
   6. UTF-8 validity on tcl_mc/ and msg/
-  7. Optional PE export parity check (1862/1862) when pefile + built DLL are present
+  7. PE export parity check (1862/1862 + exact .def symbol set); enforced with --require-pe
 """
+import argparse
 import os
 import re
 import sys
@@ -39,7 +40,27 @@ def img_srcs(s: str):
     return re.findall(r"src\s*=\s*['\"]?([^'\"\s>]+)", s, flags=re.I)
 
 
-def main() -> int:
+def parse_def_exports(def_path: str):
+    syms = []
+    with open(def_path, encoding="utf-8") as fh:
+        for ln in fh:
+            s = ln.strip()
+            if not s or s.startswith(";") or s.upper() == "EXPORTS":
+                continue
+            name = s.split("=", 1)[0].strip()
+            if name:
+                syms.append(name)
+    return syms
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="ISELangPlugin Automated QA Verifier")
+    ap.add_argument(
+        "--require-pe",
+        action="store_true",
+        help="Fail if build/libPortability.dll, build/libPortability_fwd.def, or pefile is missing",
+    )
+    args = ap.parse_args(argv)
     errors = []
 
     print("=== 1. Source UTF-8 check ===")
@@ -201,22 +222,60 @@ def main() -> int:
                 errors.append(f"msg/{lc}/{os.path.basename(f)}: {e}")
     print("  tcl_mc/ (10 langs) and msg/ (9x84 files) checked.")
 
-    print("=== 7. Optional PE export check ===")
+    print("=== 7. PE export check ===")
     dll_path = os.path.join(ROOT, "build", "libPortability.dll")
     def_path = os.path.join(ROOT, "build", "libPortability_fwd.def")
-    if os.path.exists(dll_path) and os.path.exists(def_path):
+    has_dll = os.path.exists(dll_path)
+    has_def = os.path.exists(def_path)
+    if not has_dll or not has_def:
+        missing_paths = []
+        if not has_dll:
+            missing_paths.append("build/libPortability.dll")
+        if not has_def:
+            missing_paths.append("build/libPortability_fwd.def")
+        if args.require_pe:
+            errors.append(f"PE export check failed (--require-pe): missing {', '.join(missing_paths)}")
+        else:
+            print(f"  (skipped PE export check: missing {', '.join(missing_paths)})")
+    else:
         try:
             import pefile
+        except ImportError:
+            if args.require_pe:
+                errors.append("PE export check failed (--require-pe): pefile is not installed")
+            else:
+                print("  (skipped PE export check: pefile not installed)")
+        else:
             pe = pefile.PE(dll_path, fast_load=True)
             pe.parse_data_directories(
                 directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]]
             )
-            n_exp = len(pe.DIRECTORY_ENTRY_EXPORT.symbols)
-            if n_exp != 1862:
-                errors.append(f"DLL export count {n_exp} != 1862")
-            print(f"  build/libPortability.dll: {n_exp} exports (expected 1862)")
-        except ImportError:
-            print("  (skipped PE export check: pefile not installed)")
+            if not hasattr(pe, "DIRECTORY_ENTRY_EXPORT") or pe.DIRECTORY_ENTRY_EXPORT is None:
+                errors.append("build/libPortability.dll has no PE export directory")
+            else:
+                actual_syms = [
+                    s.name.decode("ascii", errors="replace")
+                    for s in pe.DIRECTORY_ENTRY_EXPORT.symbols
+                    if s.name
+                ]
+                n_exp = len(pe.DIRECTORY_ENTRY_EXPORT.symbols)
+                def_syms = parse_def_exports(def_path)
+                missing_syms = sorted(set(def_syms) - set(actual_syms))
+                extra_syms = sorted(set(actual_syms) - set(def_syms))
+                if n_exp != 1862:
+                    errors.append(f"DLL export count {n_exp} != 1862")
+                if missing_syms:
+                    errors.append(
+                        f"DLL missing {len(missing_syms)} symbol(s) from libPortability_fwd.def: {missing_syms[:5]}"
+                    )
+                if extra_syms:
+                    errors.append(
+                        f"DLL has {len(extra_syms)} unexpected symbol(s) not in libPortability_fwd.def: {extra_syms[:5]}"
+                    )
+                print(
+                    f"  build/libPortability.dll: {n_exp} exports "
+                    f"(def={len(def_syms)}, missing={len(missing_syms)}, extra={len(extra_syms)})"
+                )
 
     print(f"\n=== QA RESULT: {len(errors)} error(s) ===")
     for e in errors:

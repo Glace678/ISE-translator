@@ -1,8 +1,8 @@
 {
-  "project": "Xilinx ISE 14.7 ISELangPlugin COMPLETE Localization Pack (All 7 Modules, 1,406 Files)",
-  "total_files": 1406,
+  "project": "Xilinx ISE 14.7 ISELangPlugin COMPLETE Localization Pack (6 Active Modules, 1,374 Files)",
+  "total_files": 1374,
   "readonly_reference_or_empty_files": 132,
-  "editable_files": 1274,
+  "editable_files": 1242,
   "agents": [
     {
       "agent": "Agent-01",
@@ -163,7 +163,7 @@
     {
       "agent": "Agent-09",
       "cross_reviews": "Agent-10",
-      "owned_file_count": 77,
+      "owned_file_count": 45,
       "review_file_count": 54,
       "primary_msg_modules": [
         "Simulator.msg",
@@ -173,15 +173,13 @@
         "LIT.msg"
       ],
       "polish_msg_modules": [],
-      "other_modules": [
-        "reports_*"
-      ]
+      "other_modules": []
     },
     {
       "agent": "Agent-10",
       "cross_reviews": "Agent-01",
       "owned_file_count": 585,
-      "review_file_count": 77,
+      "review_file_count": 45,
       "primary_msg_modules": [
         "TclTasksC.msg",
         "FPGAEditor.msg",
@@ -10187,262 +10185,6 @@
       "tier": "full_audit_polish",
       "key_count": 2532,
       "key_sha256": "9f43755c7097965b"
-    },
-    {
-      "path": "reports_ar/data/impact.xsl",
-      "kind": "reports",
-      "lang": "ar",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ar/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "ar",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ar/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "ar",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ar/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "ar",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_bn/data/impact.xsl",
-      "kind": "reports",
-      "lang": "bn",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_bn/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "bn",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_bn/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "bn",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_bn/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "bn",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_es/data/impact.xsl",
-      "kind": "reports",
-      "lang": "es",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_es/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "es",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_es/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "es",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_es/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "es",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_fr/data/impact.xsl",
-      "kind": "reports",
-      "lang": "fr",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_fr/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "fr",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_fr/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "fr",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_fr/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "fr",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_hi/data/impact.xsl",
-      "kind": "reports",
-      "lang": "hi",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_hi/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "hi",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_hi/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "hi",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_hi/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "hi",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ja/data/impact.xsl",
-      "kind": "reports",
-      "lang": "ja",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ja/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "ja",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ja/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "ja",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ja/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "ja",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_pt/data/impact.xsl",
-      "kind": "reports",
-      "lang": "pt",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_pt/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "pt",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_pt/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "pt",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_pt/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "pt",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ru/data/impact.xsl",
-      "kind": "reports",
-      "lang": "ru",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ru/data/reportRegistry.xml",
-      "kind": "reports",
-      "lang": "ru",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ru/data/reports/ptwxToTableXML.xslt",
-      "kind": "reports",
-      "lang": "ru",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
-    },
-    {
-      "path": "reports_ru/data/xml/Timing/twSnippet2Text.xsl",
-      "kind": "reports",
-      "lang": "ru",
-      "agent": "Agent-09",
-      "reviewer": "Agent-10",
-      "tier": "full_audit_polish"
     },
     {
       "path": "tips_ar/tip1.html",

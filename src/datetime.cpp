@@ -1,5 +1,10 @@
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#define _snprintf snprintf
+#define _strdup strdup
+#endif
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -202,7 +207,7 @@ static int rewrite_asctime(char **buf, int *len)
         p += mconsumed;
         while (p < *len && (b[p]==' '||b[p]=='\t')) p++;
         if (!is_digit(b[p])) { pos += consumed; continue; }
-        int day = 0, dstart = p;
+        int day = 0;
         while (p < *len && is_digit(b[p])) { day = day*10 + (b[p]-'0'); p++; }
         if (day < 1 || day > 31) { pos += consumed; continue; }
         if (p >= *len || b[p] != ' ') { pos += consumed; continue; }

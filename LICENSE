@@ -19,3 +19,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Third-Party Notice & Licensing Boundary:
+
+The MIT License above applies to all original source code (`src/`, `launcher/`,
+`tests/`, `tools/`, `*.bat`), documentation, and community-authored translation
+files in this repository.
+
+The read-only English reference baseline files under `tips_en/` (58 HTML Tip of
+the Day pages) originate from Xilinx ISE Design Suite 14.7 and are retained
+solely as a read-only runtime English fallback (`src/tiphook.cpp`) and HTML
+parity baseline (`tools/qa_verify.py`). Those reference files remain subject to
+their original Xilinx / AMD copyright and license terms and are not covered by
+the MIT License grant above. Xilinx, ISE, Virtex, Spartan, iMPACT, and ISim are
+trademarks of Advanced Micro Devices, Inc. (formerly Xilinx, Inc.).

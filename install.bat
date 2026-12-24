@@ -14,7 +14,7 @@ rem    1. Auto-detects Xilinx ISE 14.7 (or uses ISE_DS_PATH).
 rem    2. Safely backs up original libPortability.dll (once) and prepares NOSH
 rem       backend (libPortability_orig.dll) so ISE never crashes on Win10/11.
 rem    3. Deploys libPortability.dll proxy + all 10 language packs (langs,
-rem       frags, tcllang, tcl_mc, msg, reports_*) to BOTH ISE\bin\nt64 (Project
+rem       frags, tcllang, tcl_mc, msg) to BOTH ISE\bin\nt64 (Project
 rem       Navigator / iMPACT) AND ISE\lib\nt64 (ISim / ISE Help Viewer).
 rem    4. Deploys all 10 rich-HTML Tip of the Day packs (tips_en .. tips_ja)
 rem       to ISE\data\projnav\ without modifying stock tips\.
@@ -170,7 +170,7 @@ rem  STEP 3: Deploy all 10 language packs (to BOTH bin and lib) + rich HTML tips
 rem ----------------------------------------------------------------------------
 echo.
 echo [3/5] Deploying 10-language data packs ^(langs, frags, tcllang, tcl_mc, msg, tips^)...
-for %%D in (langs frags tcllang tcl_mc msg reports_es reports_ar reports_fr reports_hi reports_bn reports_ru reports_pt reports_ja) do (
+for %%D in (langs frags tcllang tcl_mc msg) do (
     if exist "%OVL%%%D" (
         xcopy /E /I /Y /Q "%OVL%%%D" "%ISEDS%\ISE\%BIN%\%%D" >nul
         xcopy /E /I /Y /Q "%OVL%%%D" "%ISEDS%\ISE\%LIB%\%%D" >nul

@@ -1,4 +1,4 @@
-name: Localization & Source QA
+name: Build, Unit Tests & Localization QA
 
 on:
   push:
@@ -18,8 +18,58 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run tools/qa_verify.py
-        run: python3 tools/qa_verify.py
+      - name: Install MinGW-w64 and pefile
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pefile
 
-      - name: Run tools/verify_l10n/verify_all.py --all (1,406 files)
+      - name: Cross-compile libPortability.dll and ISELauncher.exe (x64 MinGW-w64)
+        run: |
+          x86_64-w64-mingw32-g++ -O2 -finput-charset=UTF-8 -fexec-charset=UTF-8 \
+            -static -static-libgcc -static-libstdc++ -shared \
+            -o build/libPortability.dll \
+            src/dllmain.c \
+            src/bootstrap.cpp \
+            src/qt4.cpp \
+            src/qt4sym.cpp \
+            src/installer.cpp \
+            src/apphook.cpp \
+            src/popuphook.cpp \
+            src/tiphook.cpp \
+            src/uihook.cpp \
+            src/citmsg.cpp \
+            src/citmsg.S \
+            src/triggerhook.cpp \
+            src/translator.cpp \
+            src/langstate.cpp \
+            src/objreg.cpp \
+            src/retranslate.cpp \
+            src/mojibake.cpp \
+            src/datetime.cpp \
+            src/livetrans.cpp \
+            src/flog.cpp \
+            src/hook.cpp \
+            src/termhook.cpp \
+            src/tcllang.cpp \
+            build/libPortability_fwd.def
+          x86_64-w64-mingw32-gcc -O2 -mwindows -finput-charset=UTF-8 -fexec-charset=UTF-8 \
+            -static -static-libgcc \
+            -o launcher/ISELauncher.exe \
+            launcher/ISELauncher.c
+
+      - name: Build and run native C++ unit tests
+        run: |
+          g++ -std=c++11 -O2 -Wall -Wextra -Isrc \
+            -o build/test_native \
+            tests/test_native.cpp \
+            src/datetime.cpp \
+            src/tcllang.cpp
+          ./build/test_native
+
+      - name: Run tools/qa_verify.py --require-pe
+        run: python3 tools/qa_verify.py --require-pe
+
+      - name: Run tools/verify_l10n/verify_all.py --all
         run: python3 tools/verify_l10n/verify_all.py --all
