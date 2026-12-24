@@ -4,6 +4,8 @@
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
+#define SIGGUARD_LOG(msg) flog("%s", (msg))
+#include "sigguard.h"
 
 extern "C" int iseln_lang_idx(void);
 extern const char *dict_lookup(const char *s);
@@ -121,16 +123,17 @@ void popuphook_init(void)
 {
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
     if (!gui) return;
-    unsigned char *real = (unsigned char *)GetProcAddress(gui,
-        "?popup@QMenu@@QEAAXAEBVQPoint@@PEAVQAction@@@Z");
-    if (!real) { flog("popuphook: export missing"); return; }
-
     static const unsigned char sig[15] = {
         0x48,0x89,0x5C,0x24,0x18,
         0x48,0x89,0x54,0x24,0x10,
         0x55,0x56,0x57,0x41,0x54 };
-    for (int i = 0; i < 15; ++i)
-        if (real[i] != sig[i]) { flog("popuphook signature mismatch"); return; }
+    void *vp = NULL;
+    if (!sg_verify_target(gui, "?popup@QMenu@@QEAAXAEBVQPoint@@PEAVQAction@@@Z",
+                          sig, NULL, 15, &vp)) {
+        flog("popuphook: target verify failed, skipping");
+        return;
+    }
+    unsigned char *real = (unsigned char *)vp;
 
     unsigned char *tr = (unsigned char *)alloc_near(real);
     if (!tr) { flog_err("popuphook alloc failed"); return; }

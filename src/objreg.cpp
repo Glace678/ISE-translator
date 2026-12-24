@@ -12,23 +12,20 @@
  *    QEvent::Destroy removes the entry;
  *  - cross-thread filter installs are refused by Qt 4.5.3, so the filter is
  *    never created on the bootstrap worker thread;
- *  - at replay time each entry is additionally class-checked via
- *    QObject::inherits inside a setjmp/VEH guard (stale entries are skipped).
+ *  - at replay time each entry is additionally validated against
+ *    QApplication::allWidgets() (for widgets), bounded memory/vtable checks,
+ *    and QObject::inherits (stale entries are skipped without exceptions).
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <setjmp.h>
 #include <string.h>
 #include <stdio.h>
+#include <vector>
+#include <algorithm>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
 #include "objreg.h"
-
-/* Per-replay read isolation (consumed by VEH in bootstrap.cpp).
-   Defined here (C++ linkage, matching bootstrap.cpp's extern declarations). */
-thread_local jmp_buf g_replay_jmp;
-thread_local volatile int g_replay_active = 0;
 
 extern "C" int iseln_lang_idx(void);
 extern const char *dict_lookup(const char *s);
@@ -67,14 +64,66 @@ static bool is_ascii(const char *s)
     return true;
 }
 
+static bool mem_readable_span(const void *p, size_t n)
+{
+    if (!p || (ULONG_PTR)p < 0x10000 || n == 0) return false;
+    const unsigned char *a = (const unsigned char *)p;
+    size_t rem = n;
+    while (rem > 0) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (VirtualQuery(a, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
+        if (mbi.State != MEM_COMMIT) return false;
+        if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
+        DWORD prot = mbi.Protect & 0xFF;
+        if (prot == PAGE_NOACCESS || prot == PAGE_EXECUTE) return false;
+        size_t chunk = (size_t)(((const unsigned char *)mbi.BaseAddress +
+                                 mbi.RegionSize) - a);
+        if (chunk == 0) return false;
+        if (chunk > rem) chunk = rem;
+        a += chunk;
+        rem -= chunk;
+    }
+    return true;
+}
+
 static bool mem_readable(const void *p)
 {
-    if (!p) return false;
+    return mem_readable_span(p, sizeof(void *));
+}
+
+static bool code_ptr_in_module(const void *p)
+{
+    if (!p || (ULONG_PTR)p < 0x10000) return false;
     MEMORY_BASIC_INFORMATION mbi;
     if (VirtualQuery(p, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
-    if (mbi.State != MEM_COMMIT) return false;
-    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
+    if (mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD)) return false;
+    DWORD prot = mbi.Protect & 0xFF;
+    if (prot != PAGE_EXECUTE_READ && prot != PAGE_EXECUTE_READWRITE &&
+        prot != PAGE_EXECUTE_WRITECOPY)
+        return false;
+    HMODULE m = NULL;
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              (LPCWSTR)p, &m) && m != NULL;
+}
+
+static bool qobj_header_valid(const void *obj)
+{
+    if (!mem_readable_span(obj, 2 * sizeof(void *))) return false;
+    void *const *slots = (void *const *)obj;
+    void **vt = (void **)slots[0];
+    void *d_ptr = slots[1];
+    if (!vt || !d_ptr) return false;
+    if (!mem_readable_span(d_ptr, 2 * sizeof(void *))) return false;
+    if (!mem_readable_span(vt, 2 * sizeof(void *))) return false;
+    if (!code_ptr_in_module(vt[0])) return false;
     return true;
+}
+
+static bool kind_is_widget(int kind)
+{
+    return kind == OBJ_LABEL || kind == OBJ_WINTITLE || kind == OBJ_BUTTON ||
+           kind == OBJ_TABTEXT || kind == OBJ_GROUPBOX;
 }
 
 static bool qt_ok(void)
@@ -107,7 +156,7 @@ static long __cdecl our_event_filter(void *self, void *watched, void *ev)
             }
             ++g_ev_seen[type];
         }
-        if (type == 16) {           /* QEvent::Destroy */
+        if (type == 16 || type == 52) { /* QEvent::Destroy or QEvent::DeferredDelete */
             ++g_destroy_count;
             extern void objreg_on_object_destroyed(void *qobj);
             objreg_on_object_destroyed(watched);
@@ -192,21 +241,19 @@ static void install_filter_on(int idx)
         ++g_filter_skipped_thread;
         return;
     }
-    if (!mem_readable(e.obj)) return;
     /* tree/table items are not QObjects. */
     if (e.kind == OBJ_TREEITEM || e.kind == OBJ_TABLEITEM) return;
-
-    if (!setjmp(g_replay_jmp)) {
-        g_replay_active = 1;
-        g_qt.installEventFilter(e.obj, g_filter);
-        g_replay_active = 0;
-        e.has_filter = 1;
-        ++g_filter_ok;
-    } else {
-        g_replay_active = 0;
+    if (kind_is_widget(e.kind) && g_qt.allWidgets && !qt_is_live_widget(e.obj)) {
         ++g_filter_fail;
-        flog("objreg filter: install AV on kind=%d obj=%p", e.kind, e.obj);
+        return;
     }
+    if (!qobj_header_valid(e.obj)) {
+        ++g_filter_fail;
+        return;
+    }
+    g_qt.installEventFilter(e.obj, g_filter);
+    e.has_filter = 1;
+    ++g_filter_ok;
 }
 
 /* Called from the GUI thread (WH_GETMESSAGE callback) exactly once. */
@@ -366,36 +413,50 @@ static const char *expect_class(int kind)
     }
 }
 
-/* Verify a candidate pointer is still a live object of the expected class.
-   Every Qt call is inside the VEH/setjmp guard. */
-static bool obj_alive(void *obj, int kind)
+/* Verify a candidate pointer is still a live object of the expected class
+   using explicit Qt lifecycle invariants (QApplication::allWidgets snapshot
+   for widgets + bounded memory/vtable/d_ptr checks + QObject::inherits). */
+static bool obj_alive(void *obj, int kind, const std::vector<void *> *live_widgets)
 {
     if (kind == OBJ_TREEITEM || kind == OBJ_TABLEITEM) return false;
-    if (!mem_readable(obj)) return false;
-    /* vtable pointer check */
-    void **vt = *(void ***)obj;
-    if (!mem_readable(vt)) return false;
+    if (kind_is_widget(kind)) {
+        if (live_widgets) {
+            if (!std::binary_search(live_widgets->begin(), live_widgets->end(), obj))
+                return false;
+        } else if (g_qt.allWidgets && !qt_is_live_widget(obj)) {
+            return false;
+        }
+    }
+    if (!qobj_header_valid(obj)) return false;
     const char *cls = expect_class(kind);
     if (!cls || !g_qt.inherits) return true;
-
-    bool ok = false;
-    if (setjmp(g_replay_jmp) == 0) {
-        g_replay_active = 1;
-        bool r = g_qt.inherits(obj, cls) ? true : false;
-        g_replay_active = 0;
-        ok = r;
-    } else {
-        g_replay_active = 0;
-        return false;
-    }
-    return ok;
+    return g_qt.inherits(obj, cls) ? true : false;
 }
 
 void objreg_replay(void)
 {
     int lang = iseln_lang_idx();
     if (!g_ent) { flog("RT step2 objreg_replay: empty registry, lang=%d", lang); return; }
-    int ok = 0, skip_dead = 0, skip_item = 0, fail = 0;
+
+    /* Snapshot QApplication::allWidgets() once for O(log N) live-widget checks. */
+    std::vector<void *> live_widgets;
+    bool have_snapshot = false;
+    if (g_qt.allWidgets) {
+        QList<void *> all;
+        g_qt.allWidgets(&all);
+        int nw = all.size();
+        if (nw >= 0 && nw < 200000) {
+            live_widgets.reserve((size_t)nw);
+            for (int wi = 0; wi < nw; ++wi) {
+                void *w = all.at(wi);
+                if (w) live_widgets.push_back(w);
+            }
+            std::sort(live_widgets.begin(), live_widgets.end());
+            have_snapshot = true;
+        }
+    }
+
+    int ok = 0, skip_dead = 0, skip_item = 0;
     for (int i = 0; i < g_n; ++i) {
         RegEnt &e = g_ent[i];
         /* tree/table items are not QObjects; livetrans restores them via the
@@ -404,7 +465,10 @@ void objreg_replay(void)
             ++skip_item;
             continue;
         }
-        if (!obj_alive(e.obj, e.kind)) { ++skip_dead; continue; }
+        if (!obj_alive(e.obj, e.kind, have_snapshot ? &live_widgets : NULL)) {
+            ++skip_dead;
+            continue;
+        }
 
         const char *out = e.en;
         if (lang != 0) {
@@ -416,20 +480,12 @@ void objreg_replay(void)
         if (g_qt.fromUtf8) g_qt.fromUtf8(&q, out, -1);
         else continue;
 
-        if (setjmp(g_replay_jmp) == 0) {
-            g_replay_active = 1;
-            uihook_apply(e.kind, e.obj, e.col, &q);
-            g_replay_active = 0;
-            ++ok;
-        } else {
-            g_replay_active = 0;
-            ++fail;
-            flog("RT step2 objreg_replay: AV on kind=%d obj=%p", e.kind, e.obj);
-        }
+        uihook_apply(e.kind, e.obj, e.col, &q);
+        ++ok;
     }
-    flog("RT step2 objreg_replay: total=%d applied=%d dead=%d items=%d fail=%d "
+    flog("RT step2 objreg_replay: total=%d applied=%d dead=%d items=%d "
          "destroy=%ld filt(ok=%ld fail=%ld sk=%ld) lang=%d",
-         g_n, ok, skip_dead, skip_item, fail, g_destroy_count,
+         g_n, ok, skip_dead, skip_item, g_destroy_count,
          g_filter_ok, g_filter_fail, g_filter_skipped_thread, lang);
 }
 

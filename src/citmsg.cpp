@@ -156,7 +156,6 @@ typedef struct {
 } Qt4QSD;
 
 static int g_iat_n = 0;
-static void *g_orig_qmb[8]; /* resolved at hook time; declared here, used below */
 
 /* In-place CP936->UTF-8 restoration of a QString. Returns true if changed. */
 static bool fix_qstring(const void *qstr, const char *kind)
@@ -200,36 +199,10 @@ static bool fix_qstring(const void *qstr, const char *kind)
     return true;
 }
 
-/* IAT thunks: fix title/text in place, then tail-call original. */
-typedef int (*fn_qmb)(void *parent, const void *title, const void *text,
-                      int b1, int b2, int b3, int b4);
-static int our_qmb(void *parent, const void *title, const void *text,
-                   int b1, int b2, int b3, int b4, int idx)
-{
-    fix_qstring(title, "title");
-    fix_qstring(text, "text");
-    fn_qmb fn = (fn_qmb)g_orig_qmb[idx];
-    return fn(parent, title, text, b1, b2, b3, b4);
-}
-static int __cdecl our_qmb_warning(void *p, const void *t, const void *x, int a,int b,int c,int d){ return our_qmb(p,t,x,a,b,c,d,0); }
-static int __cdecl our_qmb_critical(void *p, const void *t, const void *x, int a,int b,int c,int d){ return our_qmb(p,t,x,a,b,c,d,1); }
-static int __cdecl our_qmb_information(void *p, const void *t, const void *x, int a,int b,int c,int d){ return our_qmb(p,t,x,a,b,c,d,2); }
-static int __cdecl our_qmb_question(void *p, const void *t, const void *x, int a,int b,int c,int d){ return our_qmb(p,t,x,a,b,c,d,3); }
-
-/* QMessageBox ctor thunk: rcx=this, rdx=&title, r8=&text, r9d=icon, ... */
-static void *g_orig_qmb_ctor = NULL;
-static void __cdecl our_qmb_ctor(void *self, const void *title, const void *text,
-                                 int icon, int a, int b, void *c, const wchar_t *d, int e, int f)
-{
-    fix_qstring(title, "title");
-    fix_qstring(text, "text");
-    typedef void (*fn_ctor)(void *, const void *, const void *, int, int, int, void *, const wchar_t *, int, int);
-    ((fn_ctor)g_orig_qmb_ctor)(self, title, text, icon, a, b, c, d, e, f);
-}
-
-/* Patch Gfq IAT slots by RVA directly (5 slots: 4 statics + ctor). */
+/* Patch Gfq IAT slots by RVA directly (superseded by cit_qmb_hook_all). */
 extern "C" void cit_iat_hook(unsigned char *base)
 {
+    (void)base;
     /* superseded by cit_qmb_hook_all(); keep stub for ABI */
 }
 
@@ -237,11 +210,31 @@ extern "C" void cit_iat_hook(unsigned char *base)
 static int g_qmb_total = 0;
 
 /* target function addresses resolved from libQt_Gui.dll / libQt_Qt.dll */
-struct qtgt { const char *name; void *addr; int kind; };
-/* kind: 0=warning 1=critical 2=information 3=question 4=ctorA 5=setText(QMB) 6=setInformativeText 7=setWindowTitle(QMB) 8=ctorB
-   9=setWindowTitle@QWidget 10=setText@QLabel 11=setText@QAbstractButton 12=QLabel ctor 13=QPushButton ctor */
-static struct qtgt g_qtgt[64];
+struct qtgt { const char *name; void *addr; int kind; int slot; };
+/* kind:
+   0=warning  1=critical  2=information  3=question
+   4=ctorA    5=setText(QMB)  6=setInformativeText  7=setWindowTitle(QMB)  8=ctorB
+   9=setWindowTitle@QWidget  10=setText@QLabel  11=setText@QAbstractButton
+   12=QLabel ctor  13=QPushButton ctor  14=about */
+#define QTGT_MAX         64
+#define QMB_STATIC_MAX   32
+#define QMB_ABOUT_MAX     8
+#define QMB_CTORA_MAX     4
+#define QMB_CTORB_MAX     4
+
+static struct qtgt g_qtgt[QTGT_MAX];
 static int g_qtgt_n = 0;
+
+static void *g_orig_qmb_static[QMB_STATIC_MAX];
+static int   g_qmb_static_n = 0;
+static void *g_orig_qmb_about[QMB_ABOUT_MAX];
+static int   g_qmb_about_n = 0;
+static void *g_orig_qmb_ctora[QMB_CTORA_MAX];
+static int   g_qmb_ctora_n = 0;
+static void *g_orig_qmb_ctorb[QMB_CTORB_MAX];
+static int   g_qmb_ctorb_n = 0;
+static void *g_orig_qmb_ss[3]; /* kinds 5, 6, 7 */
+static void *g_orig_ss[5];     /* kinds 9..13 */
 
 static void qtgt_resolve(void)
 {
@@ -260,14 +253,16 @@ static void qtgt_resolve(void)
         DWORD *names = (DWORD *)(base + ex->AddressOfNames);
         WORD *ords = (WORD *)(base + ex->AddressOfNameOrdinals);
         DWORD *funcs = (DWORD *)(base + ex->AddressOfFunctions);
-        for (DWORD i = 0; i < ex->NumberOfNames && g_qtgt_n < 32; i++) {
+        for (DWORD i = 0; i < ex->NumberOfNames && g_qtgt_n < QTGT_MAX; i++) {
             const char *nm = (const char *)(base + names[i]);
             int kind = -1;
-            if (strstr(nm, "@QMessageBox@@SA") &&
-                (strstr(nm, "?warning@") || strstr(nm, "?critical@") ||
-                 strstr(nm, "?information@") || strstr(nm, "?question@") ||
-                 strstr(nm, "?about@")))
-                kind = 0;
+            if (strstr(nm, "@QMessageBox@@SA")) {
+                if (strncmp(nm, "?warning@", 9) == 0)          kind = 0;
+                else if (strncmp(nm, "?critical@", 10) == 0)   kind = 1;
+                else if (strncmp(nm, "?information@", 13) == 0) kind = 2;
+                else if (strncmp(nm, "?question@", 10) == 0)   kind = 3;
+                else if (strncmp(nm, "?about@", 7) == 0)       kind = 14;
+            }
             else if (strstr(nm, "??0QMessageBox@@QEAA@AEBVQString@@0W4Icon@"))
                 kind = 4;
             else if (strstr(nm, "??0QMessageBox@@QEAA@W4Icon@"))
@@ -286,80 +281,190 @@ static void qtgt_resolve(void)
             if (funcs[ords[i]] >= exdir->VirtualAddress &&
                 funcs[ords[i]] < exdir->VirtualAddress + exdir->Size)
                 addr = (void *)GetProcAddress(hQt, nm);
+            if (!addr) continue;
             bool dup = false;
             for (int k = 0; k < g_qtgt_n; k++) if (g_qtgt[k].addr == addr) { dup = true; break; }
             if (dup) continue;
+            int slot = -1;
+            if (kind >= 0 && kind <= 3) {
+                if (g_qmb_static_n >= QMB_STATIC_MAX) continue;
+                slot = g_qmb_static_n++;
+            } else if (kind == 14) {
+                if (g_qmb_about_n >= QMB_ABOUT_MAX) continue;
+                slot = g_qmb_about_n++;
+            } else if (kind == 4) {
+                if (g_qmb_ctora_n >= QMB_CTORA_MAX) continue;
+                slot = g_qmb_ctora_n++;
+            } else if (kind == 8) {
+                if (g_qmb_ctorb_n >= QMB_CTORB_MAX) continue;
+                slot = g_qmb_ctorb_n++;
+            } else if (kind >= 5 && kind <= 7) {
+                slot = kind - 5;
+            } else if (kind >= 9 && kind <= 13) {
+                slot = kind - 9;
+            } else {
+                continue;
+            }
             g_qtgt[g_qtgt_n].name = nm;
             g_qtgt[g_qtgt_n].addr = addr;
             g_qtgt[g_qtgt_n].kind = kind;
+            g_qtgt[g_qtgt_n].slot = slot;
             g_qtgt_n++;
-            flog("QTGT kind=%d addr=%p name=%s", kind, addr, nm);
+            flog("QTGT kind=%d slot=%d addr=%p name=%s", kind, slot, addr, nm);
         }
     }
 }
 
-/* thunks */
-typedef int (*fn_qmb4)(void *p, const void *t, const void *x, int a,int b,int c,int d);
-static int __cdecl our_qmb_w(void *p, const void *t, const void *x, int a,int b,int c,int d){
-    fix_qstring(t,"title"); fix_qstring(x,"text");
-    return ((fn_qmb4)g_orig_qmb[0])(p,t,x,a,b,c,d);
+/* Per-slot thunks so every resolved QMessageBox export and overload routes to
+   its own original target pointer without aliasing. Using uintptr_t for args
+   4..7 preserves both int/StandardButtons and 64-bit QString* overload args. */
+typedef int (*fn_qmb_static)(void *p, const void *t, const void *x,
+                             uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d);
+#define DEF_QMB_STATIC_THUNK(N) \
+static int __cdecl our_qmb_static_##N(void *p, const void *t, const void *x, \
+                                      uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) { \
+    fix_qstring(t, "title"); fix_qstring(x, "text"); \
+    return ((fn_qmb_static)g_orig_qmb_static[N])(p, t, x, a, b, c, d); \
 }
-static int __cdecl our_qmb_c(void *p, const void *t, const void *x, int a,int b,int c,int d){
-    fix_qstring(t,"title"); fix_qstring(x,"text");
-    return ((fn_qmb4)g_orig_qmb[1])(p,t,x,a,b,c,d);
+DEF_QMB_STATIC_THUNK(0)  DEF_QMB_STATIC_THUNK(1)  DEF_QMB_STATIC_THUNK(2)  DEF_QMB_STATIC_THUNK(3)
+DEF_QMB_STATIC_THUNK(4)  DEF_QMB_STATIC_THUNK(5)  DEF_QMB_STATIC_THUNK(6)  DEF_QMB_STATIC_THUNK(7)
+DEF_QMB_STATIC_THUNK(8)  DEF_QMB_STATIC_THUNK(9)  DEF_QMB_STATIC_THUNK(10) DEF_QMB_STATIC_THUNK(11)
+DEF_QMB_STATIC_THUNK(12) DEF_QMB_STATIC_THUNK(13) DEF_QMB_STATIC_THUNK(14) DEF_QMB_STATIC_THUNK(15)
+DEF_QMB_STATIC_THUNK(16) DEF_QMB_STATIC_THUNK(17) DEF_QMB_STATIC_THUNK(18) DEF_QMB_STATIC_THUNK(19)
+DEF_QMB_STATIC_THUNK(20) DEF_QMB_STATIC_THUNK(21) DEF_QMB_STATIC_THUNK(22) DEF_QMB_STATIC_THUNK(23)
+DEF_QMB_STATIC_THUNK(24) DEF_QMB_STATIC_THUNK(25) DEF_QMB_STATIC_THUNK(26) DEF_QMB_STATIC_THUNK(27)
+DEF_QMB_STATIC_THUNK(28) DEF_QMB_STATIC_THUNK(29) DEF_QMB_STATIC_THUNK(30) DEF_QMB_STATIC_THUNK(31)
+
+static void *const g_qmb_static_thunks[QMB_STATIC_MAX] = {
+    (void*)our_qmb_static_0,  (void*)our_qmb_static_1,  (void*)our_qmb_static_2,  (void*)our_qmb_static_3,
+    (void*)our_qmb_static_4,  (void*)our_qmb_static_5,  (void*)our_qmb_static_6,  (void*)our_qmb_static_7,
+    (void*)our_qmb_static_8,  (void*)our_qmb_static_9,  (void*)our_qmb_static_10, (void*)our_qmb_static_11,
+    (void*)our_qmb_static_12, (void*)our_qmb_static_13, (void*)our_qmb_static_14, (void*)our_qmb_static_15,
+    (void*)our_qmb_static_16, (void*)our_qmb_static_17, (void*)our_qmb_static_18, (void*)our_qmb_static_19,
+    (void*)our_qmb_static_20, (void*)our_qmb_static_21, (void*)our_qmb_static_22, (void*)our_qmb_static_23,
+    (void*)our_qmb_static_24, (void*)our_qmb_static_25, (void*)our_qmb_static_26, (void*)our_qmb_static_27,
+    (void*)our_qmb_static_28, (void*)our_qmb_static_29, (void*)our_qmb_static_30, (void*)our_qmb_static_31
+};
+
+/* QMessageBox::about(QWidget *parent, const QString &title, const QString &text) */
+typedef void (*fn_qmb_about)(void *p, const void *t, const void *x);
+#define DEF_QMB_ABOUT_THUNK(N) \
+static void __cdecl our_qmb_about_##N(void *p, const void *t, const void *x) { \
+    fix_qstring(t, "title"); fix_qstring(x, "text"); \
+    ((fn_qmb_about)g_orig_qmb_about[N])(p, t, x); \
 }
-static int __cdecl our_qmb_i(void *p, const void *t, const void *x, int a,int b,int c,int d){
-    fix_qstring(t,"title"); fix_qstring(x,"text");
-    return ((fn_qmb4)g_orig_qmb[2])(p,t,x,a,b,c,d);
+DEF_QMB_ABOUT_THUNK(0) DEF_QMB_ABOUT_THUNK(1) DEF_QMB_ABOUT_THUNK(2) DEF_QMB_ABOUT_THUNK(3)
+DEF_QMB_ABOUT_THUNK(4) DEF_QMB_ABOUT_THUNK(5) DEF_QMB_ABOUT_THUNK(6) DEF_QMB_ABOUT_THUNK(7)
+
+static void *const g_qmb_about_thunks[QMB_ABOUT_MAX] = {
+    (void*)our_qmb_about_0, (void*)our_qmb_about_1, (void*)our_qmb_about_2, (void*)our_qmb_about_3,
+    (void*)our_qmb_about_4, (void*)our_qmb_about_5, (void*)our_qmb_about_6, (void*)our_qmb_about_7
+};
+
+/* ctorA: rcx=this, rdx=&title, r8=&text, r9=icon, ... */
+typedef void (*fn_ct)(void*,const void*,const void*,int,int,int,void*,const wchar_t*,int,int);
+#define DEF_QMB_CTORA_THUNK(N) \
+static void __cdecl our_qmb_ctora_##N(void *self, const void *t, const void *x, \
+                                      int ic, int a, int b, void *c, const wchar_t *d, int e, int f) { \
+    fix_qstring(t, "title"); fix_qstring(x, "text"); \
+    ((fn_ct)g_orig_qmb_ctora[N])(self, t, x, ic, a, b, c, d, e, f); \
 }
-static int __cdecl our_qmb_q(void *p, const void *t, const void *x, int a,int b,int c,int d){
-    fix_qstring(t,"title"); fix_qstring(x,"text");
-    return ((fn_qmb4)g_orig_qmb[3])(p,t,x,a,b,c,d);
-}
-static void __cdecl our_qmb_ct(void *self, const void *t, const void *x, int ic,int a,int b, void *c, const wchar_t *d, int e, int f){
-    fix_qstring(t,"title"); fix_qstring(x,"text");
-    typedef void (*fn_ct)(void*,const void*,const void*,int,int,int,void*,const wchar_t*,int,int);
-    ((fn_ct)g_orig_qmb[4])(self,t,x,ic,a,b,c,d,e,f);
-}
+DEF_QMB_CTORA_THUNK(0) DEF_QMB_CTORA_THUNK(1) DEF_QMB_CTORA_THUNK(2) DEF_QMB_CTORA_THUNK(3)
+static void *const g_qmb_ctora_thunks[QMB_CTORA_MAX] = {
+    (void*)our_qmb_ctora_0, (void*)our_qmb_ctora_1, (void*)our_qmb_ctora_2, (void*)our_qmb_ctora_3
+};
+
 /* ctorB: rcx=this, rdx=icon(int), r8=&title, r9=&text. Fix r8/r9 only. */
-static void *g_orig_qmb_ctb = NULL;
-static void __cdecl our_qmb_ctb(void *self, int icon, const void *t, const void *x,
-                                 void *c, void *d, void *e, void *f, void *g, void *h){
-    fix_qstring(t,"title"); fix_qstring(x,"text");
-    typedef void (*fn_ctb)(void*,int,const void*,const void*,void*,void*,void*,void*,void*,void*);
-    ((fn_ctb)g_orig_qmb_ctb)(self,icon,t,x,c,d,e,f,g,h);
+typedef void (*fn_ctb)(void*,int,const void*,const void*,void*,void*,void*,void*,void*,void*);
+#define DEF_QMB_CTORB_THUNK(N) \
+static void __cdecl our_qmb_ctorb_##N(void *self, int icon, const void *t, const void *x, \
+                                      void *c, void *d, void *e, void *f, void *g, void *h) { \
+    fix_qstring(t, "title"); fix_qstring(x, "text"); \
+    ((fn_ctb)g_orig_qmb_ctorb[N])(self, icon, t, x, c, d, e, f, g, h); \
 }
+DEF_QMB_CTORB_THUNK(0) DEF_QMB_CTORB_THUNK(1) DEF_QMB_CTORB_THUNK(2) DEF_QMB_CTORB_THUNK(3)
+static void *const g_qmb_ctorb_thunks[QMB_CTORB_MAX] = {
+    (void*)our_qmb_ctorb_0, (void*)our_qmb_ctorb_1, (void*)our_qmb_ctorb_2, (void*)our_qmb_ctorb_3
+};
+
 typedef void (*fn_ss)(void *self, const void *s);
-static void __cdecl our_ss5(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_qmb[5])(self,s); }
-static void __cdecl our_ss6(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_qmb[6])(self,s); }
-static void __cdecl our_ss7(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_qmb[7])(self,s); }
+static void __cdecl our_ss5(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_qmb_ss[0])(self,s); }
+static void __cdecl our_ss6(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_qmb_ss[1])(self,s); }
+static void __cdecl our_ss7(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_qmb_ss[2])(self,s); }
 
 /* generic single-QString setter thunks for kinds 9..13 */
-static void *g_orig_ss[8]; /* index 0..7 -> kinds 9..13 */
 static void __cdecl our_ss9 (void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_ss[0])(self,s); }
 static void __cdecl our_ss10(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_ss[1])(self,s); }
 static void __cdecl our_ss11(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_ss[2])(self,s); }
 static void __cdecl our_ss12(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_ss[3])(self,s); }
 static void __cdecl our_ss13(void *self, const void *s){ fix_qstring(s,"str"); ((fn_ss)g_orig_ss[4])(self,s); }
 
-static void *qmb_thunk_for_kind(int kind) {
-    switch(kind){
-        case 0: return (void*)our_qmb_w;
-        case 1: return (void*)our_qmb_c;
-        case 2: return (void*)our_qmb_i;
-        case 3: return (void*)our_qmb_q;
-        case 4: return (void*)our_qmb_ct;
-        case 5: return (void*)our_ss5;
-        case 6: return (void*)our_ss6;
-        case 7: return (void*)our_ss7;
-        case 8: return (void*)our_qmb_ctb;
+static void *qmb_thunk_for_target(const struct qtgt *t)
+{
+    if (!t) return NULL;
+    if (t->kind >= 0 && t->kind <= 3) {
+        if (t->slot >= 0 && t->slot < QMB_STATIC_MAX) return g_qmb_static_thunks[t->slot];
+        return NULL;
+    }
+    if (t->kind == 14) {
+        if (t->slot >= 0 && t->slot < QMB_ABOUT_MAX) return g_qmb_about_thunks[t->slot];
+        return NULL;
+    }
+    if (t->kind == 4) {
+        if (t->slot >= 0 && t->slot < QMB_CTORA_MAX) return g_qmb_ctora_thunks[t->slot];
+        return NULL;
+    }
+    if (t->kind == 8) {
+        if (t->slot >= 0 && t->slot < QMB_CTORB_MAX) return g_qmb_ctorb_thunks[t->slot];
+        return NULL;
+    }
+    switch (t->kind) {
+        case 5:  return (void*)our_ss5;
+        case 6:  return (void*)our_ss6;
+        case 7:  return (void*)our_ss7;
         case 9:  return (void*)our_ss9;
         case 10: return (void*)our_ss10;
         case 11: return (void*)our_ss11;
         case 12: return (void*)our_ss12;
         case 13: return (void*)our_ss13;
+        default: return NULL;
     }
-    return NULL;
+}
+
+static bool qmb_store_orig(const struct qtgt *t, void *orig)
+{
+    if (!t || !orig) return false;
+    if (t->kind >= 0 && t->kind <= 3) {
+        if (t->slot < 0 || t->slot >= QMB_STATIC_MAX) return false;
+        if (!g_orig_qmb_static[t->slot]) g_orig_qmb_static[t->slot] = orig;
+        return true;
+    }
+    if (t->kind == 14) {
+        if (t->slot < 0 || t->slot >= QMB_ABOUT_MAX) return false;
+        if (!g_orig_qmb_about[t->slot]) g_orig_qmb_about[t->slot] = orig;
+        return true;
+    }
+    if (t->kind == 4) {
+        if (t->slot < 0 || t->slot >= QMB_CTORA_MAX) return false;
+        if (!g_orig_qmb_ctora[t->slot]) g_orig_qmb_ctora[t->slot] = orig;
+        return true;
+    }
+    if (t->kind == 8) {
+        if (t->slot < 0 || t->slot >= QMB_CTORB_MAX) return false;
+        if (!g_orig_qmb_ctorb[t->slot]) g_orig_qmb_ctorb[t->slot] = orig;
+        return true;
+    }
+    if (t->kind >= 5 && t->kind <= 7) {
+        int idx = t->kind - 5;
+        if (!g_orig_qmb_ss[idx]) g_orig_qmb_ss[idx] = orig;
+        return true;
+    }
+    if (t->kind >= 9 && t->kind <= 13) {
+        int idx = t->kind - 9;
+        if (!g_orig_ss[idx]) g_orig_ss[idx] = orig;
+        return true;
+    }
+    return false;
 }
 
 /* idempotency: patched slots */
@@ -408,8 +513,8 @@ extern "C" void cit_qmb_hook_all(void)
         IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
         IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
         IMAGE_DATA_DIRECTORY *impdir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        if (!impdir->VirtualAddress) continue;
         IMAGE_IMPORT_DESCRIPTOR *imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + impdir->VirtualAddress);
-        if (!imp) continue;
         int modhits = 0;
         for (; imp->Name; imp++) {
             ULONG_PTR *ft = (ULONG_PTR *)(base + imp->FirstThunk);
@@ -419,14 +524,11 @@ extern "C" void cit_qmb_hook_all(void)
                     if (p != g_qtgt[t].addr) continue;
                     unsigned long rva = (unsigned long)((unsigned char *)ft - base);
                     if (modhits == 0) flog("QMBLIST mod=%s targets=", ln);
-                    flog("QMBLIST   rva=0x%x target=%d", rva, g_qtgt[t].kind);
+                    flog("QMBLIST   rva=0x%x target=%d slot=%d", rva, g_qtgt[t].kind, g_qtgt[t].slot);
                     modhits++;
                     if (qmb_done(base, rva)) break;
-                    void *thunk = qmb_thunk_for_kind(g_qtgt[t].kind);
-                    if (!thunk) break;
-                    if (g_qtgt[t].kind == 8) { if (!g_orig_qmb_ctb) g_orig_qmb_ctb = p; }
-                    else if (g_qtgt[t].kind >= 9 && g_qtgt[t].kind <= 13) { if (!g_orig_ss[g_qtgt[t].kind-9]) g_orig_ss[g_qtgt[t].kind-9] = p; }
-                    else if (g_orig_qmb[g_qtgt[t].kind] == NULL) g_orig_qmb[g_qtgt[t].kind] = p;
+                    void *thunk = qmb_thunk_for_target(&g_qtgt[t]);
+                    if (!thunk || !qmb_store_orig(&g_qtgt[t], p)) break;
                     DWORD oldp;
                     if (VirtualProtect(ft, 8, PAGE_READWRITE, &oldp)) {
                         *ft = (ULONG_PTR)(uintptr_t)thunk;
@@ -1019,8 +1121,8 @@ static void qmb_patch_module_lock(unsigned char *base)
     IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
     IMAGE_DATA_DIRECTORY *impdir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!impdir->VirtualAddress) return;
     IMAGE_IMPORT_DESCRIPTOR *imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + impdir->VirtualAddress);
-    if (!imp) return;
     for (; imp->Name; imp++) {
         ULONG_PTR *ft = (ULONG_PTR *)(base + imp->FirstThunk);
         for (; *ft; ft++) {
@@ -1029,9 +1131,8 @@ static void qmb_patch_module_lock(unsigned char *base)
                 if (p != g_qtgt[t].addr) continue;
                 unsigned long rva = (unsigned long)((unsigned char *)ft - base);
                 if (qmb_done(base, rva)) break;
-                void *thunk = qmb_thunk_for_kind(g_qtgt[t].kind);
-                if (!thunk) break;
-                if (g_orig_qmb[g_qtgt[t].kind] == NULL) g_orig_qmb[g_qtgt[t].kind] = p;
+                void *thunk = qmb_thunk_for_target(&g_qtgt[t]);
+                if (!thunk || !qmb_store_orig(&g_qtgt[t], p)) break;
                 DWORD oldp;
                 if (VirtualProtect(ft, 8, PAGE_READWRITE, &oldp)) {
                     *ft = (ULONG_PTR)(uintptr_t)thunk;

@@ -1,7 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdlib.h>
-#include <setjmp.h>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
@@ -88,8 +87,10 @@ static void broadcast_language_change(void)
     for (int i = 0; i < n; ++i) {
         void *w = tops.at(i);
         if (!w) continue;
+        if (g_qt.allWidgets && !qt_is_live_widget(w)) continue;
         /* build a QEvent(LanguageChange) on the heap (QEvent has a vtable) */
         void *ev = malloc(64);
+        if (!ev) continue;
         p_ev_ctor(ev, QEVENT_LANGUAGECHANGE);
         p_send_event(w, ev);
         free(ev);
@@ -107,6 +108,7 @@ static void broadcast_language_change(void)
 extern "C" void retranslate_send_language_change(void *w)
 {
     if (!w) return;
+    if (g_qt.allWidgets && !qt_is_live_widget(w)) return;
     resolve_symbols();
     if (!p_ev_ctor || !p_send_event) return;
     void *ev = malloc(64);
@@ -162,16 +164,9 @@ static void apply_font_fallback(int lang)
    dispatches WM_TIMER) and runs retranslate_all() outside paint. */
 static volatile int g_switch_pending = -1;
 
-/* Reentrancy + purecall guard for the whole retranslate. Qt objects belonging
-   to a dialog that is being torn down can resolve to pure-virtual slots
-   (msvcr90 _purecall -> abort(), which is NOT an access violation and so is
-   invisible to the VEH). A pure-call handler installed in bootstrap longjmps
-   here to abort the whole retranslate cleanly instead of killing the process. */
-extern "C" thread_local jmp_buf g_rt_jmp;
+/* Reentrancy flag for the full retranslate pass. */
 extern "C" void hook_mark_startup_done(void);
-extern "C" thread_local volatile int g_rt_active;
-thread_local jmp_buf g_rt_jmp;
-thread_local volatile int g_rt_active = 0;
+static volatile int g_rt_active = 0;
 
 static volatile int g_followup_step = 0;
 extern "C" void livetrans_followup_sweep(void);
@@ -217,10 +212,6 @@ static VOID CALLBACK switch_timer_proc(HWND h, UINT m, UINT_PTR id, DWORD t)
     s_in = 1;
     trk(0x5000, (void*)(intptr_t)n);
     flog("SWITCH TIMER run tid=%u lang=%d (clean dispatch point)", (unsigned)GetCurrentThreadId(), n);
-    /* At this clean dispatch point no other GUI-thread call can be active; if
-       g_rt_active is still set, a previous retranslate exited via an exception
-       longjmp that bypassed its reset. Clear it so the switch always runs. */
-    g_rt_active = 0;
     trk(0x5001, (void*)(intptr_t)n);
     set_current_language(n);
     trk(0x5002, (void*)(intptr_t)n);
@@ -532,13 +523,6 @@ void retranslate_all(void)
         return;
     }
     static volatile int s_rt_step = 0;
-    if (setjmp(g_rt_jmp) != 0) {
-        g_rt_active = 0;
-        freeze_end();
-        flog_err("retranslate_all ABORTED via guard at step=%d lang=%d, skipped",
-                 (int)s_rt_step, iseln_lang_idx());
-        return;
-    }
     g_rt_active = 1;
     s_rt_step = 0;
     resolve_symbols();

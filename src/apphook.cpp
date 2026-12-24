@@ -2,6 +2,8 @@
 #include <windows.h>
 #include <stdlib.h>
 #include "flog.h"
+#define SIGGUARD_LOG(msg) flog("%s", (msg))
+#include "sigguard.h"
 
 /* Install the QTranslator as soon as the QApplication constructor
    finishes — then every widget/menu built afterwards is translated at
@@ -73,17 +75,17 @@ static void *detours[3] = {
 
 static bool patch_site(int idx, void *export_fn)
 {
+    HMODULE lib = GetModuleHandleW(L"libQt_Gui.dll");
     unsigned char *real = (unsigned char *)export_fn;
     static const unsigned char sig[24] = {
         0x48,0x89,0x4C,0x24,0x08, 0x57,
         0x48,0x83,0xEC,0x30,
         0x48,0xC7,0x44,0x24,0x20, 0xFE,0xFF,0xFF,0xFF,
         0x48,0x89,0x5C,0x24,0x48 };
-    for (int i = 0; i < 24; ++i)
-        if (real[i] != sig[i]) {
-            flog("apphook %s signature mismatch", g_sites[idx].name);
-            return false;
-        }
+    if (!sg_ptr_in_module(real, lib) || !sg_prologue_matches(real, sig, NULL, 24)) {
+        flog("apphook %s signature mismatch", g_sites[idx].name);
+        return false;
+    }
 
     unsigned char *tr = (unsigned char *)alloc_near(real);
     if (!tr) { flog_err("apphook %s alloc failed", g_sites[idx].name); return false; }
