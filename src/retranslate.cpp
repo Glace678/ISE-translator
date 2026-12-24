@@ -116,13 +116,49 @@ extern "C" void retranslate_send_language_change(void *w)
     free(ev);
 }
 
-/* Best-effort font fallback: map the likely default GUI font families to a
-   glyph-capable font for non-Latin scripts. QFont::insertSubstitution is a
-   static; args are const QString* (RCX=family, RDX=substitute). Runs once per
-   language switch; substitutions accumulate harmlessly. */
+/* Best-effort font fallback: clear prior substitutions on every language switch
+   so stale fallbacks never accumulate, then probe installed fonts with
+   EnumFontFamiliesExW and register only installed candidates. For Hindi/Bengali,
+   prefer Qt 4.5.3 HarfBuzz v1-capable fonts (Mangal/Vrinda/Noto Sans) when
+   installed, and activate Nirmala UI immediately when those are absent on
+   default Windows 10/11 installations. */
+static int CALLBACK font_probe_cb(const LOGFONTW *lf, const TEXTMETRICW *tm,
+                                  DWORD type, LPARAM lp)
+{
+    (void)lf; (void)tm; (void)type;
+    *(int *)lp = 1;
+    return 0; /* stop on first match */
+}
+
+typedef int (WINAPI *fn_EnumFontFamiliesExW)(HDC, LPLOGFONTW, FONTENUMPROCW, LPARAM, DWORD);
+
+static bool is_font_installed(const wchar_t *face)
+{
+    if (!face || !*face) return false;
+    static fn_EnumFontFamiliesExW pEnum = NULL;
+    static int probed = 0;
+    if (!probed) {
+        probed = 1;
+        HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
+        if (!gdi) gdi = LoadLibraryW(L"gdi32.dll");
+        if (gdi) pEnum = (fn_EnumFontFamiliesExW)GetProcAddress(gdi, "EnumFontFamiliesExW");
+    }
+    if (!pEnum) return false;
+    HDC hdc = GetDC(NULL);
+    if (!hdc) return false;
+    LOGFONTW lf;
+    ZeroMemory(&lf, sizeof(lf));
+    lf.lfCharSet = DEFAULT_CHARSET;
+    wcsncpy(lf.lfFaceName, face, LF_FACESIZE - 1);
+    int found = 0;
+    pEnum(hdc, &lf, (FONTENUMPROCW)font_probe_cb, (LPARAM)&found, 0);
+    ReleaseDC(NULL, hdc);
+    return found != 0;
+}
+
 static void sub_pair(const char *family, const char *sub)
 {
-    if (!g_qt.font_insertSubstitution) return;
+    if (!g_qt.font_insertSubstitution || !g_qt.fromUtf8) return;
     QString f, s;
     g_qt.fromUtf8(&f, family, -1);
     g_qt.fromUtf8(&s, sub, -1);
@@ -136,19 +172,64 @@ static void apply_font_fallback(int lang)
         "MS Shell Dlg", "MS Shell Dlg 2", "Tahoma", "MS Sans Serif",
         "SimSun", "NSimSun", "Microsoft YaHei", "Segoe UI",
         "Times New Roman", "Verdana", 0 };
-    const char *fonts[4] = { NULL, NULL, NULL, NULL };
-    switch (lang) {
-        case 3: fonts[0] = "Tahoma"; fonts[1] = "Segoe UI"; fonts[2] = "Arial"; break; /* Arabic */
-        case 5: fonts[0] = "Mangal"; fonts[1] = "Noto Sans Devanagari"; fonts[2] = "Nirmala UI"; break; /* Hindi */
-        case 6: fonts[0] = "Vrinda"; fonts[1] = "Noto Sans Bengali"; fonts[2] = "Nirmala UI"; break;    /* Bengali */
-        case 7: fonts[0] = "Segoe UI"; fonts[1] = "Arial"; break;                      /* Russian (Cyrillic) */
-        case 9: fonts[0] = "Yu Gothic UI"; fonts[1] = "Meiryo"; fonts[2] = "MS Gothic"; break; /* Japanese */
-        default: return;
+
+    /* Always clear prior substitutions before switching (including back to EN). */
+    if (g_qt.font_removeSubstitution && g_qt.fromUtf8) {
+        for (int i = 0; defs[i]; ++i) {
+            QString f;
+            g_qt.fromUtf8(&f, defs[i], -1);
+            g_qt.font_removeSubstitution(&f);
+        }
     }
-    for (int f = 0; fonts[f]; ++f)
+
+    struct FontCand { const char *utf8; const wchar_t *wide; };
+    static const FontCand ar_fonts[] = {
+        { "Tahoma", L"Tahoma" }, { "Segoe UI", L"Segoe UI" }, { "Arial", L"Arial" }, { NULL, NULL }
+    };
+    static const FontCand hi_fonts[] = {
+        { "Mangal", L"Mangal" }, { "Noto Sans Devanagari", L"Noto Sans Devanagari" },
+        { "Nirmala UI", L"Nirmala UI" }, { NULL, NULL }
+    };
+    static const FontCand bn_fonts[] = {
+        { "Vrinda", L"Vrinda" }, { "Noto Sans Bengali", L"Noto Sans Bengali" },
+        { "Nirmala UI", L"Nirmala UI" }, { NULL, NULL }
+    };
+    static const FontCand ru_fonts[] = {
+        { "Segoe UI", L"Segoe UI" }, { "Arial", L"Arial" }, { NULL, NULL }
+    };
+    static const FontCand ja_fonts[] = {
+        { "Yu Gothic UI", L"Yu Gothic UI" }, { "Meiryo", L"Meiryo" },
+        { "MS Gothic", L"MS Gothic" }, { NULL, NULL }
+    };
+
+    const FontCand *cands = NULL;
+    switch (lang) {
+        case 3: cands = ar_fonts; break; /* Arabic */
+        case 5: cands = hi_fonts; break; /* Hindi */
+        case 6: cands = bn_fonts; break; /* Bengali */
+        case 7: cands = ru_fonts; break; /* Russian (Cyrillic) */
+        case 9: cands = ja_fonts; break; /* Japanese */
+        default:
+            flog("font fallback: lang=%d cleared (default fonts)", lang);
+            return;
+    }
+
+    const char *active[4] = { NULL, NULL, NULL, NULL };
+    int na = 0;
+    for (int f = 0; cands[f].utf8 && na < 3; ++f) {
+        if (is_font_installed(cands[f].wide))
+            active[na++] = cands[f].utf8;
+    }
+    /* Safety fallback if GDI enumeration returned nothing (e.g. headless/DC error). */
+    if (na == 0) {
+        for (int f = 0; cands[f].utf8 && na < 3; ++f)
+            active[na++] = cands[f].utf8;
+    }
+
+    for (int f = 0; f < na; ++f)
         for (int i = 0; defs[i]; ++i)
-            sub_pair(defs[i], fonts[f]);
-    flog("font fallback: lang=%d -> %s", lang, fonts[0]);
+            sub_pair(defs[i], active[f]);
+    flog("font fallback: lang=%d -> %s (count=%d)", lang, na > 0 ? active[0] : "(none)", na);
 }
 
 /* Deferred LANGUAGE SWITCH.
@@ -559,7 +640,15 @@ void retranslate_all(void)
     ST("step0_capture");
 
     s_rt_step = 11;
-    apply_font_fallback(iseln_lang_idx());  /* 0b. font fallback for non-Latin */
+    {
+        int cur_lang = iseln_lang_idx();
+        apply_font_fallback(cur_lang);  /* 0b. font fallback for non-Latin */
+        if (g_qt.app_setLayoutDirection) {
+            int dir = (cur_lang == 3) ? 1 : 0; /* Qt::RightToLeft=1 for Arabic, Qt::LeftToRight=0 otherwise */
+            g_qt.app_setLayoutDirection(dir);
+            flog("layout direction: lang=%d -> %s", cur_lang, dir ? "RTL" : "LTR");
+        }
+    }
     flog("RT step1 broadcast...");
     s_rt_step = 12;
     broadcast_language_change();   /* 1. Qt-native widgets self-retranslate */

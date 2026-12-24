@@ -75,7 +75,7 @@ for %%B in ("%ISEDS%\ISE\%BIN%" "%ISEDS%\ISE\%LIB%") do (
     for %%F in (ISELang.ini ISELang_switch.txt ISELang_hook.log ISELang_hook_error.log ISELang_proxy.log) do (
         if exist "%%~B\%%F" del /F /Q "%%~B\%%F" >nul 2>&1
     )
-    for %%D in (langs frags tcllang tcl_mc msg tcl_ar tcl_bn tcl_es tcl_fr tcl_hi tcl_ja tcl_pt tcl_ru reports_ar reports_bn reports_es reports_fr reports_hi reports_ja reports_pt reports_ru) do (
+    for %%D in (langs frags tcllang tcl_mc msg tcl_ar tcl_bn tcl_es tcl_fr tcl_hi tcl_ja tcl_pt tcl_ru reports_zh reports_ar reports_bn reports_es reports_fr reports_hi reports_ja reports_pt reports_ru) do (
         if exist "%%~B\%%D" rmdir /S /Q "%%~B\%%D" >nul 2>&1
     )
 )

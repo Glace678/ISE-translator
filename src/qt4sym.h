@@ -155,6 +155,10 @@ struct QtSym {
     const unsigned short *(*qstring_unicode)(const void *self);
     /* static QFont::insertSubstitution(const QString& family, const QString& sub) */
     void (*font_insertSubstitution)(const QString *family, const QString *sub);
+    /* static QFont::removeSubstitution(const QString& family) */
+    void (*font_removeSubstitution)(const QString *family);
+    /* static QApplication::setLayoutDirection(Qt::LayoutDirection) */
+    void (*app_setLayoutDirection)(int direction);
     /* Live traversal symbols */
     int (*tw_topLevelItemCount)(const void *self);
     void *(*tw_topLevelItem)(const void *self, int i);

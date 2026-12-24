@@ -101,11 +101,14 @@ static bool cit_restore_sb(void *sb, const char *tag)
                                    (int)(sizeof(w) / sizeof(w[0])));
     if (wlen < 2) return false;
 
-    /* 2) re-encode unicode as CP936 -> recovered bytes (= real UTF-8) */
+    /* 2) re-encode unicode as GetACP() -> recovered bytes (= real UTF-8) */
+    UINT acp = GetACP();
+    if (acp == CP_UTF8) return false;
     char rec[8192];
-    int blen = WideCharToMultiByte(936, 0, w, wlen, rec, sizeof(rec),
-                                   NULL, NULL);
-    if (blen <= 0) return false;
+    BOOL used_def = FALSE;
+    int blen = WideCharToMultiByte(acp, 0, w, wlen, rec, sizeof(rec),
+                                   NULL, &used_def);
+    if (blen <= 0 || used_def) return false;
 
     /* 3) recovered bytes must be STRICT valid UTF-8 (MB_ERR_INVALID_CHARS) */
     wchar_t vw[4096];
@@ -114,10 +117,11 @@ static bool cit_restore_sb(void *sb, const char *tag)
                                    (int)(sizeof(vw) / sizeof(vw[0])));
     if (vlen <= 0) { flog("CITIN %s reject:not-valid-utf8", tag); return false; }
 
-    bool cjk = false;
+    bool has_non_ascii = false;
     for (int i = 0; i < vlen; ++i)
-        if (vw[i] >= 0x4E00 && vw[i] <= 0x9FFF) { cjk = true; break; }
-    if (!cjk) { flog("CITIN %s reject:no-cjk", tag); return false; }
+        if (vw[i] >= 0x80) { has_non_ascii = true; break; }
+    if (!has_non_ascii) { flog("CITIN %s reject:no-non-ascii", tag); return false; }
+    if (blen == len && memcmp(rec, bytes, (size_t)blen) == 0) return false;
     bool impact = false;
     {
         static const char need[] = "iMPACT";
@@ -168,20 +172,22 @@ static bool fix_qstring(const void *qstr, const char *kind)
     int n = d->size;
     if (n <= 0 || n > 2048) return false;
     const wchar_t *w = (const wchar_t *)d->data;
-    /* encode current UTF-16 as CP936 bytes */
+    /* encode current UTF-16 as GetACP() bytes */
+    UINT acp = GetACP();
+    if (acp == CP_UTF8) return false;
     char gbk[4096];
-    int gn = WideCharToMultiByte(936, 0, w, n, gbk, sizeof(gbk), NULL, NULL);
-    if (gn <= 0) return false;
+    BOOL used_def = FALSE;
+    int gn = WideCharToMultiByte(acp, 0, w, n, gbk, sizeof(gbk), NULL, &used_def);
+    if (gn <= 0 || used_def) return false;
     /* strict decode as UTF-8 */
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, gbk, gn, NULL, 0))
-        return false;
     wchar_t wout[2048];
-    int wn = MultiByteToWideChar(CP_UTF8, 0, gbk, gn, wout, 2048);
+    int wn = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, gbk, gn, wout, 2048);
     if (wn <= 0) return false;
-    bool cjk = false;
+    bool has_non_ascii = false;
     for (int i = 0; i < wn; ++i)
-        if (wout[i] >= 0x4E00 && wout[i] <= 0x9FFF) { cjk = true; break; }
-    if (!cjk) return false;
+        if (wout[i] >= 0x80) { has_non_ascii = true; break; }
+    if (!has_non_ascii) return false;
+    if (wn == n && memcmp(wout, w, (size_t)wn * sizeof(wchar_t)) == 0) return false;
     /* text must mention iMPACT (the warning body); title just needs CJK */
     if (kind[0] == 't' && strstr(kind, "text")) {
         bool impact = false;
