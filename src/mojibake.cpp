@@ -22,26 +22,33 @@ static fn_MessageBoxA   real_MBA = NULL;
 /* Mojibake reverse transform + translation on wide strings.          */
 /* ------------------------------------------------------------------ */
 
-/* If w (len n wchars) is the result of decoding UTF-8 bytes as CP936,
+/* If w (len n wchars) is the result of decoding UTF-8 bytes as GetACP(),
    recover the correct Unicode. Returns a malloc'd wchar buffer that the
    caller frees, or NULL when not mojibake. A string is treated as mojibake
-   only when: its CP936 byte form is STRICT valid UTF-8 AND the recovered
-   text differs from the input. This discriminator works for every language
-   (real CP936 text is almost never valid UTF-8; correct ASCII/English maps
-   to itself and so is rejected by the "differs" test). */
+   only when: its GetACP() byte form has no lossy substitutions, is STRICT
+   valid UTF-8 containing at least one non-ASCII code point, AND the recovered
+   text differs from the input. */
 static wchar_t *restore_moji_w(const wchar_t *w, int n)
 {
     if (!w || n <= 0) return NULL;
+    UINT acp = GetACP();
+    if (acp == CP_UTF8) return NULL;
     char gbk[8192];
-    int gn = WideCharToMultiByte(936, 0, w, n, gbk, sizeof(gbk) - 1, NULL, NULL);
-    if (gn <= 0) return NULL;
+    BOOL used_def = FALSE;
+    int gn = WideCharToMultiByte(acp, 0, w, n, gbk, sizeof(gbk) - 1, NULL, &used_def);
+    if (gn <= 0 || used_def) return NULL;
     int wn = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, gbk, gn, NULL, 0);
     if (wn <= 0) return NULL;
     wchar_t *out = (wchar_t *)malloc((wn + 1) * sizeof(wchar_t));
     if (!out) return NULL;
     MultiByteToWideChar(CP_UTF8, 0, gbk, gn, out, wn);
     out[wn] = 0;
-    if (wn == n && memcmp(out, w, (size_t)n * sizeof(wchar_t)) == 0) {
+    int has_non_ascii = 0;
+    for (int i = 0; i < wn; ++i) {
+        if (out[i] >= 0x80) { has_non_ascii = 1; break; }
+    }
+    if (!has_non_ascii ||
+        (wn == n && memcmp(out, w, (size_t)n * sizeof(wchar_t)) == 0)) {
         free(out);
         return NULL;
     }
@@ -81,8 +88,11 @@ static wchar_t *fix_w(const wchar_t *w)
     wchar_t *r = restore_moji_w(w, n);
     const wchar_t *base = r ? (const wchar_t *)r : w;
     wchar_t *t = translate_w(base);
-    if (r) free(r);
-    return t;   // may be NULL
+    if (t) {
+        if (r) free(r);
+        return t;
+    }
+    return r;   // preserve restored mojibake even if no dict translation
 }
 
 static void log_w(const char *tag, const wchar_t *w)
@@ -120,45 +130,49 @@ static int WINAPI our_MessageBoxExW(HWND h, LPCWSTR text, LPCWSTR cap,
     return r;
 }
 
-/* ANSI variant: text is GBK on this box. If the bytes are actually strict
-   UTF-8 mis-declared, recover them; then translate where possible. */
+/* Decode an incoming 8-bit string (strict UTF-8 if non-ASCII and valid UTF-8,
+   otherwise system GetACP()) to a malloc'd UTF-16 buffer. */
+static wchar_t *decode_mb_to_w(LPCSTR s)
+{
+    if (!s) return NULL;
+    int has_non_ascii = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; ++p) {
+        if (*p >= 0x80) { has_non_ascii = 1; break; }
+    }
+    UINT cp = GetACP();
+    DWORD flags = 0;
+    if (has_non_ascii &&
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, -1, NULL, 0) > 0) {
+        cp = CP_UTF8;
+        flags = MB_ERR_INVALID_CHARS;
+    }
+    int wn = MultiByteToWideChar(cp, flags, s, -1, NULL, 0);
+    if (wn <= 0) return NULL;
+    wchar_t *w = (wchar_t *)malloc((size_t)wn * sizeof(wchar_t));
+    if (!w) return NULL;
+    MultiByteToWideChar(cp, flags, s, -1, w, wn);
+    return w;
+}
+
+/* ANSI variant: decode incoming ANSI or UTF-8 text to UTF-16, run the wide
+   recovery/translation pipeline, and forward directly to Unicode MessageBoxW
+   so any script renders without code-page loss. */
 static int WINAPI our_MessageBoxA(HWND h, LPCSTR text, LPCSTR cap, UINT type)
 {
     flog("MSGBOX A.text: %s", text ? text : "(null)");
     flog("MSGBOX A.caption: %s", cap ? cap : "(null)");
-    char *out_t = (char *)text, *out_c = (char *)cap;
-    char *new_t = NULL, *new_c = NULL;
+    if (!real_MBW)
+        return real_MBA(h, text, cap, type);
 
-    /* decode ANSI -> wide, then run the wide pipeline, then re-encode GBK */
-    wchar_t *wt = NULL, *wc = NULL;
-    if (text) {
-        int wn = MultiByteToWideChar(936, 0, text, -1, NULL, 0);
-        if (wn > 0) { wt = (wchar_t *)malloc(wn * sizeof(wchar_t));
-                      MultiByteToWideChar(936, 0, text, -1, wt, wn); }
-    }
-    if (cap) {
-        int wn = MultiByteToWideChar(936, 0, cap, -1, NULL, 0);
-        if (wn > 0) { wc = (wchar_t *)malloc(wn * sizeof(wchar_t));
-                      MultiByteToWideChar(936, 0, cap, -1, wc, wn); }
-    }
-    wchar_t *ft = fix_w(wt ? wt : L"");
-    wchar_t *fc = fix_w(wc ? wc : L"");
-    const wchar_t *final_t = ft ? ft : wt;
-    const wchar_t *final_c = fc ? fc : wc;
-    if (ft) {
-        int an = WideCharToMultiByte(936, 0, ft, -1, NULL, 0, NULL, NULL);
-        if (an > 0) { new_t = (char *)malloc(an);
-                      WideCharToMultiByte(936, 0, ft, -1, new_t, an, NULL, NULL);
-                      out_t = new_t; }
-    }
-    if (fc) {
-        int an = WideCharToMultiByte(936, 0, fc, -1, NULL, 0, NULL, NULL);
-        if (an > 0) { new_c = (char *)malloc(an);
-                      WideCharToMultiByte(936, 0, fc, -1, new_c, an, NULL, NULL);
-                      out_c = new_c; }
-    }
-    int r = real_MBA(h, out_t, out_c, type);
-    free(wt); free(wc); free(ft); free(fc); free(new_t); free(new_c);
+    wchar_t *wt = decode_mb_to_w(text);
+    wchar_t *wc = decode_mb_to_w(cap);
+    wchar_t *ft = wt ? fix_w(wt) : NULL;
+    wchar_t *fc = wc ? fix_w(wc) : NULL;
+    LPCWSTR final_t = ft ? ft : wt;
+    LPCWSTR final_c = fc ? fc : wc;
+
+    int r = real_MBW(h, final_t, final_c, type);
+    free(wt); free(wc); free(ft); free(fc);
     return r;
 }
 
@@ -217,11 +231,14 @@ void mojibake_rescan(void)
     CloseHandle(snap);
 }
 
+extern void reporthook_rescan(void);
+
 static DWORD WINAPI moji_watcher(LPVOID)
 {
     for (int i = 0; i < 100; ++i) {       /* ~150 s of late-module scanning */
         Sleep(1500);
         mojibake_rescan();
+        reporthook_rescan();
     }
     return 0;
 }

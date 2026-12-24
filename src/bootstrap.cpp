@@ -14,6 +14,7 @@ extern void popuphook_init(void);
 extern void tiphook_init(void);
 extern void uihook_init(void);
 extern void mojibake_init(void);
+extern void reporthook_init(void);
 extern bool installer_is_done(void);
 extern void installer_perform(void);
 extern "C" void installer_sweep_all(void);
@@ -530,6 +531,7 @@ extern "C" void iseln_bootstrap(void)
         }
     }
     mojibake_init();   /* Win32 MessageBox IAT hooks (no Qt dependency) */
+    reporthook_init(); /* Localized report template resolver (no Qt dependency) */
     bool symbols_ok = false;
     /* Keep retrying for several minutes: the real Project Navigator window
        (MainWindowBase) can appear well after the early ClipHost shell, and a

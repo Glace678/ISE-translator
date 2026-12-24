@@ -55,6 +55,7 @@ echo [1/2] Compiling libPortability.dll (x64)...
   "%SRC%\apphook.cpp" ^
   "%SRC%\popuphook.cpp" ^
   "%SRC%\tiphook.cpp" ^
+  "%SRC%\reporthook.cpp" ^
   "%SRC%\uihook.cpp" ^
   "%SRC%\citmsg.cpp" ^
   "%SRC%\citmsg.S" ^

@@ -170,7 +170,7 @@ rem  STEP 3: Deploy all 10 language packs (to BOTH bin and lib) + rich HTML tips
 rem ----------------------------------------------------------------------------
 echo.
 echo [3/5] Deploying 10-language data packs ^(langs, frags, tcllang, tcl_mc, msg, tips^)...
-for %%D in (langs frags tcllang tcl_mc msg reports_es reports_ar reports_fr reports_hi reports_bn reports_ru reports_pt reports_ja) do (
+for %%D in (langs frags tcllang tcl_mc msg reports_zh reports_es reports_ar reports_fr reports_hi reports_bn reports_ru reports_pt reports_ja) do (
     if exist "%OVL%%%D" (
         xcopy /E /I /Y /Q "%OVL%%%D" "%ISEDS%\ISE\%BIN%\%%D" >nul
         xcopy /E /I /Y /Q "%OVL%%%D" "%ISEDS%\ISE\%LIB%\%%D" >nul

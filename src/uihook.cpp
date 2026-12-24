@@ -112,32 +112,37 @@ static bool xlate(const QString *s, QString *out)
 {
     if (iseln_lang_idx() == 0) return false;          /* English: untouched */
 
-    /* R-01 mojibake restoration: Tcl->COM bridge decodes UTF-8 bytes with
-       CP_ACP(936), producing "UTF-8-as-GBK" Unicode (e.g. mojibake). Recover by
-       re-encoding the QString to the local code page (CP936) and treating
-       those bytes as strict UTF-8. Only accept when:
-         1) the bytes pass strict UTF-8 decoding (MB_ERR_INVALID_CHARS),
-         2) the recovered text contains CJK.
-       A correctly-displayed Chinese string encodes to GBK bytes that are
-       almost never valid UTF-8, so it is left untouched. */
-    /* R-01 mojibake restoration: use WideCharToMultiByte(936) directly. */
+    /* R-01 mojibake restoration: Tcl->COM bridge decodes UTF-8 bytes with the
+       system ANSI code page (GetACP()), producing "UTF-8-as-ACP" Unicode.
+       Recover by re-encoding the QString to GetACP() (rejecting lossy default
+       char substitutions and skipping when ACP is already UTF-8) and treating
+       those bytes as strict UTF-8 (MB_ERR_INVALID_CHARS). Accept any non-ASCII
+       Unicode code point when the recovered text differs from the input. */
     if (g_qt.qstring_unicode && g_qt.fromUtf8) {
+        UINT acp = GetACP();
         const unsigned short *w16 = g_qt.qstring_unicode(s);
-        if (w16) {
-            char buf[4096];
-            int n = WideCharToMultiByte(936, 0, (const wchar_t *)w16, -1,
-                                        buf, sizeof(buf), NULL, NULL);
-            if (n > 0) n--;
-            if (n > 0 &&
-                MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, buf, n, NULL, 0)) {
-                wchar_t wout[2048];
-                int wn = MultiByteToWideChar(CP_UTF8, 0, buf, n, wout, 2048);
-                bool cjk = false;
-                for (int i = 0; i < wn; ++i)
-                    if (wout[i] >= 0x4E00 && wout[i] <= 0x9FFF) { cjk = true; break; }
-                if (cjk) {
-                    g_qt.fromUtf8(out, buf, n);
-                    return true;
+        if (w16 && acp != CP_UTF8) {
+            int w16_len = lstrlenW((const wchar_t *)w16);
+            if (w16_len > 0 && w16_len < 2048) {
+                char buf[4096];
+                BOOL used_def = FALSE;
+                int n = WideCharToMultiByte(acp, 0, (const wchar_t *)w16, w16_len,
+                                            buf, sizeof(buf), NULL, &used_def);
+                if (n > 0 && !used_def) {
+                    wchar_t wout[2048];
+                    int wn = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                                 buf, n, wout, 2048);
+                    if (wn > 0) {
+                        bool has_non_ascii = false;
+                        for (int i = 0; i < wn; ++i)
+                            if (wout[i] >= 0x80) { has_non_ascii = true; break; }
+                        bool changed = (wn != w16_len) ||
+                            (memcmp(wout, w16, (size_t)wn * sizeof(wchar_t)) != 0);
+                        if (has_non_ascii && changed) {
+                            g_qt.fromUtf8(out, buf, n);
+                            return true;
+                        }
+                    }
                 }
             }
         }
@@ -2052,20 +2057,23 @@ static bool fix_qstring_mojibake(const QString *q, const char *tag) {
     if (size <= 0 || size > 4096) return false;
     if (ref != 1 && ref != -1) return false;
     const unsigned short *w = (const unsigned short *)(d + 0xC);
-    /* WideCharToMultiByte(936) to get CP936 bytes */
+    /* WideCharToMultiByte(GetACP()) to recover original ANSI bytes */
+    UINT acp = GetACP();
+    if (acp == CP_UTF8) return false;
     char gbk[4096];
-    int gbk_len = WideCharToMultiByte(936, 0, (LPCWSTR)w, size, gbk, sizeof(gbk), NULL, NULL);
-    if (gbk_len <= 0) return false;
+    BOOL used_def = FALSE;
+    int gbk_len = WideCharToMultiByte(acp, 0, (LPCWSTR)w, size, gbk, sizeof(gbk), NULL, &used_def);
+    if (gbk_len <= 0 || used_def) return false;
     /* Strict UTF-8 decode */
     wchar_t utf16[4096];
-    int u16_len = MultiByteToWideChar(65001, MB_ERR_INVALID_CHARS, gbk, gbk_len, utf16, 4096);
+    int u16_len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, gbk, gbk_len, utf16, 4096);
     if (u16_len <= 0) return false;
-    /* Must contain CJK */
-    bool has_cjk = false;
+    /* Must contain at least one non-ASCII Unicode code point */
+    bool has_non_ascii = false;
     for (int i = 0; i < u16_len; i++) {
-        if (utf16[i] >= 0x4e00 && utf16[i] <= 0x9fff) { has_cjk = true; break; }
+        if (utf16[i] >= 0x80) { has_non_ascii = true; break; }
     }
-    if (!has_cjk) return false;
+    if (!has_non_ascii) return false;
     /* Must be different from original */
     if (u16_len == size) {
         bool same = true;
@@ -2176,30 +2184,25 @@ static void setup_QmbCtor(void)
 
 /* QString::fromLocal8Bit(const char*, int) -- static, returns QString by value.
    ABI: retbuf=RCX, const char*=RDX, int=R8.
-   Thunk: if bytes are valid UTF-8 with CJK, use fromUtf8 instead of fromLocal8Bit. */
+   Thunk: pass pure ASCII straight to orig_fromLocal8Bit(); if non-ASCII bytes
+   form strict valid UTF-8 for any script, decode via fromUtf8 instead. */
 typedef void (*fn_fromLocal8Bit)(void *retbuf, const char *, int);
 static fn_fromLocal8Bit orig_fromLocal8Bit;
 static void __cdecl our_fromLocal8Bit(void *retbuf, const char *str, int len)
 {
-    if (str && len > 0 && g_qt.fromUtf8) {
-        int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, str, len, NULL, 0);
-        if (wlen > 0) {
-            wchar_t *wbuf = (wchar_t *)malloc(wlen * sizeof(wchar_t) + 2);
-            if (wbuf) {
-                MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, str, len, wbuf, wlen);
-                int has_cjk = 0;
-                for (int i = 0; i < wlen; ++i) {
-                    if (wbuf[i] >= 0x4E00 && wbuf[i] <= 0x9FFF) { has_cjk = 1; break; }
-                }
-                free(wbuf);
-                if (has_cjk) {
-                    g_qt.fromUtf8(retbuf, str, len);
-                    static int s_l8b_log = 0;
-                    if ((++s_l8b_log % 20) == 1)
-                        flog("L8B-UTF8 len=%d pid=%lu", len, GetCurrentProcessId());
-                    return;
-                }
-            }
+    if (str && len != 0 && g_qt.fromUtf8) {
+        int actual_len = (len < 0) ? (int)strlen(str) : len;
+        int has_non_ascii = 0;
+        for (int i = 0; i < actual_len; ++i) {
+            if ((unsigned char)str[i] >= 0x80) { has_non_ascii = 1; break; }
+        }
+        if (has_non_ascii &&
+            MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, str, actual_len, NULL, 0) > 0) {
+            g_qt.fromUtf8(retbuf, str, len);
+            static int s_l8b_log = 0;
+            if ((++s_l8b_log % 20) == 1)
+                flog("L8B-UTF8 len=%d pid=%lu", actual_len, GetCurrentProcessId());
+            return;
         }
     }
     orig_fromLocal8Bit(retbuf, str, len);

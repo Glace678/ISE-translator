@@ -33,7 +33,7 @@ echo [1/1] Compiling 32-bit (nt) experimental proxy DLL...
   "-Wl,--subsystem,console:5.1" ^
   -o "%OUT%\libPortability.dll" ^
   "%SRC%\dllmain.c" "%SRC%\bootstrap.cpp" "%SRC%\qt4.cpp" "%SRC%\qt4sym.cpp" ^
-  "%SRC%\installer.cpp" "%SRC%\apphook.cpp" "%SRC%\popuphook.cpp" "%SRC%\tiphook.cpp" ^
+  "%SRC%\installer.cpp" "%SRC%\apphook.cpp" "%SRC%\popuphook.cpp" "%SRC%\tiphook.cpp" "%SRC%\reporthook.cpp" ^
   "%SRC%\uihook.cpp" "%SRC%\citmsg.cpp" "%SRC%\citmsg.S" "%SRC%\triggerhook.cpp" ^
   "%SRC%\translator.cpp" "%SRC%\langstate.cpp" "%SRC%\objreg.cpp" ^
   "%SRC%\retranslate.cpp" "%SRC%\mojibake.cpp" "%SRC%\datetime.cpp" ^

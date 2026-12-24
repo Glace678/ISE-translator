@@ -632,7 +632,7 @@ EXPORTS
 	?GetInstance@XilenvPath@Port@@SAAEBVPathList@2@XZ = libPortability_orig.?GetInstance@XilenvPath@Port@@SAAEBVPathList@2@XZ
 	?GetInstance@XilinxPath@Port@@SAAEBVPathList@2@XZ = libPortability_orig.?GetInstance@XilinxPath@Port@@SAAEBVPathList@2@XZ
 	?GetInstance@ZipFile@Port@@SA?AV?$shared_ptr@VZipFile@Port@@@boost@@AEBV?$StringBase@D@2@@Z = libPortability_orig.?GetInstance@ZipFile@Port@@SA?AV?$shared_ptr@VZipFile@Port@@@boost@@AEBV?$StringBase@D@2@@Z
-	?GetLang@Port_Env@@SAPEBDXZ = libPortability_orig.?GetLang@Port_Env@@SAPEBDXZ
+	?GetLang@Port_Env@@SAPEBDXZ = iseln_getlang
 	?GetLength@Port_Range@@QEBAIXZ = libPortability_orig.?GetLength@Port_Range@@QEBAIXZ
 	?GetLicense@Port_IpLicenseData@@SAPEBVPort_IpLicenseExt@@PEBD@Z = libPortability_orig.?GetLicense@Port_IpLicenseData@@SAPEBVPort_IpLicenseExt@@PEBD@Z
 	?GetLocalHostId@Host@Port@@SA?AV?$StringBase@D@2@XZ = libPortability_orig.?GetLocalHostId@Host@Port@@SA?AV?$StringBase@D@2@XZ

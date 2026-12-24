@@ -166,6 +166,14 @@ int qt4_symbols_load(void)
     g_qt.qstring_unicode = (const unsigned short*(*)(const void*))P(g_qt.core, "?unicode@QString@@QEBAPEBQChar@@XZ");
     g_qt.font_insertSubstitution = (void(*)(const QString*,const QString*))P(g_qt.gui, "?insertSubstitution@QFont@@SAXAEBVQString@@0@Z");
     if (!g_qt.font_insertSubstitution) flog("MISSING symbol: font_insertSubstitution");
+    g_qt.font_removeSubstitution = (void(*)(const QString*))P(g_qt.gui, "?removeSubstitution@QFont@@SAXAEBVQString@@@Z");
+    if (!g_qt.font_removeSubstitution)
+        g_qt.font_removeSubstitution = (void(*)(const QString*))Pfind(g_qt.gui, "?removeSubstitution@QFont@@");
+    if (!g_qt.font_removeSubstitution) flog("MISSING symbol: font_removeSubstitution");
+    g_qt.app_setLayoutDirection = (void(*)(int))P(g_qt.gui, "?setLayoutDirection@QApplication@@SAXW4LayoutDirection@Qt@@@Z");
+    if (!g_qt.app_setLayoutDirection)
+        g_qt.app_setLayoutDirection = (void(*)(int))Pfind(g_qt.gui, "?setLayoutDirection@QApplication@@");
+    if (!g_qt.app_setLayoutDirection) flog("MISSING symbol: app_setLayoutDirection");
 
     /* Live traversal symbols */
     g_qt.tw_topLevelItemCount = (int(*)(const void*))P(g_qt.gui, "?topLevelItemCount@QTreeWidget@@QEBAHXZ");
