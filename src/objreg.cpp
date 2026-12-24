@@ -18,6 +18,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <setjmp.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include "qt4.h"
@@ -34,6 +35,8 @@ extern "C" int iseln_lang_idx(void);
 extern const char *dict_lookup(const char *s);
 extern "C" void uihook_apply(int kind, void *obj, int col, const QString *q);
 extern "C" void livetrans_notify_show(void *w);
+extern "C" void livetrans_on_object_destroyed(void *qobj);
+extern "C" void uihook_on_object_destroyed(void *qobj);
 
 #define MAX_REG 12000
 
@@ -109,8 +112,9 @@ static long __cdecl our_event_filter(void *self, void *watched, void *ev)
         }
         if (type == 16) {           /* QEvent::Destroy */
             ++g_destroy_count;
-            extern void objreg_on_object_destroyed(void *qobj);
             objreg_on_object_destroyed(watched);
+            livetrans_on_object_destroyed(watched);
+            uihook_on_object_destroyed(watched);
         } else if (type == 17) {    /* QEvent::Show */
             ++g_show_count;
             if (watched && iseln_lang_idx() > 0 && g_qt.widget_isWindow) {
@@ -206,6 +210,26 @@ static void install_filter_on(int idx)
         g_replay_active = 0;
         ++g_filter_fail;
         flog("objreg filter: install AV on kind=%d obj=%p", e.kind, e.obj);
+    }
+}
+
+/* Install the shared Destroy filter on an arbitrary live QObject (GUI thread). */
+extern "C" void objreg_watch_object(void *qobj)
+{
+    if (!qobj || !qt_ok()) return;
+    if (g_gui_tid && GetCurrentThreadId() != g_gui_tid) return;
+    if (!g_filter && g_gui_tid && GetCurrentThreadId() == g_gui_tid)
+        create_filter();
+    if (!g_filter || !g_qt.installEventFilter) return;
+    if (!mem_readable(qobj)) return;
+    if (!setjmp(g_replay_jmp)) {
+        g_replay_active = 1;
+        g_qt.installEventFilter(qobj, g_filter);
+        g_replay_active = 0;
+        ++g_filter_ok;
+    } else {
+        g_replay_active = 0;
+        ++g_filter_fail;
     }
 }
 

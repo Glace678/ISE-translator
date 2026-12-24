@@ -5,8 +5,10 @@
 #include <vector>
 #include <string>
 #include <ctype.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
@@ -22,7 +24,7 @@ extern "C" void tcllang_set_lang(int idx);
    path.  Diagnostic only; never enabled in a normal release launch. */
 #define GAP_MAX 4000
 #define GAP_LEN 2048
-static char g_gap_buf[GAP_MAX][GAP_LEN + 8];
+static char (*g_gap_buf)[GAP_LEN + 8] = NULL;
 static int  g_gap_n = 0;
 static bool g_gap_enabled = false;
 static bool g_gap_probed = false;
@@ -57,6 +59,10 @@ static void gap_record(const char *s, int li)
     }
     if (!g_gap_enabled || li == 0) return;
     if (!gap_is_ascii_word(s)) return;
+    if (!g_gap_buf) {
+        g_gap_buf = (char (*)[GAP_LEN + 8])calloc(GAP_MAX, GAP_LEN + 8);
+        if (!g_gap_buf) return;
+    }
 
     int len = 0;
     while (s[len] && len < GAP_LEN) ++len;
@@ -193,23 +199,67 @@ static TEntry g_dict[] = {
 };
 #define DICT_N (sizeof(g_dict)/sizeof(g_dict[0]))
 
-/* External dictionary: parallel malloc'd arrays per language. */
-static char **ex_src[10];
-static char **ex_dst[10];
-static int    ex_n[10];
+/* Non-owning view into a language's frozen string arena (or static g_dict). */
+struct StrView {
+    const char *ptr;
+    size_t len;
+    StrView() : ptr(""), len(0) {}
+    StrView(const char *p, size_t n) : ptr(p ? p : ""), len(p ? n : 0) {}
+    explicit StrView(const char *p) : ptr(p ? p : ""), len(p ? strlen(p) : 0) {}
+    bool operator==(const StrView &o) const {
+        return len == o.len && (ptr == o.ptr || memcmp(ptr, o.ptr, len) == 0);
+    }
+};
 
-/* Language active before the current switch (used to make the English revert
-   O(1) by looking up the just-left language first instead of scanning all 9). */
+struct StrViewHash {
+    size_t operator()(const StrView &v) const {
+        size_t h = (sizeof(size_t) == 8)
+            ? (size_t)14695981039346656037ULL
+            : (size_t)2166136261U;
+        const size_t prime = (sizeof(size_t) == 8)
+            ? (size_t)1099511628211ULL
+            : (size_t)16777619U;
+        for (size_t i = 0; i < v.len; ++i) {
+            h ^= (unsigned char)v.ptr[i];
+            h *= prime;
+        }
+        return h;
+    }
+};
+
+struct RawEntry {
+    uint32_t src_off, src_len;
+    uint32_t dst_off, dst_len;
+};
+
+struct LangArena {
+    std::vector<char> buf;
+    uint32_t append(const char *s, size_t n) {
+        uint32_t off = (uint32_t)buf.size();
+        buf.insert(buf.end(), s, s + n);
+        buf.push_back('\0');
+        return off;
+    }
+};
+
+/* Per-language contiguous arena + non-owning pointer views (lazy-loaded). */
+static LangArena g_arena[10];
+static std::vector<const char *> ex_src[10];
+static std::vector<const char *> ex_dst[10];
+static int    ex_n[10];
+static int    g_lang_loaded[10];
+
+/* Language active before the current switch (kept loaded until retranslation
+   completes so reverse lookup stays O(1)). */
 static int g_switch_from_lang = 0;
 
-/* O(1) exact translation indexes, built once after all language files load:
-   g_fwd[li]  English source -> translated target for language li;
-   g_rev[li]  translated target -> English source. Pattern/normalized
-   matching remains as the linear fallback only on an exact miss. */
-static std::unordered_map<std::string, const char*> g_fwd[10];
-static std::unordered_map<std::string, const char*> g_rev[10];
-static void build_indexes(void);
-static void load_msgcat_file(int li);
+/* O(1) exact translation indexes per loaded language, keyed by non-owning
+   StrView into g_arena[li] (or static g_dict literals). */
+static std::unordered_map<StrView, const char*, StrViewHash> g_fwd[10];
+static std::unordered_map<StrView, const char*, StrViewHash> g_rev[10];
+static void ensure_lang_loaded(int li);
+static void unload_lang(int li);
+static void load_msgcat_file(int li, std::vector<RawEntry> &raw);
 
 volatile int g_lang = 0;
 static void *g_translator = NULL;
@@ -270,15 +320,27 @@ extern "C" void iseln_capture(const char *ctx, const char *src)
     capture_query(ctx, src);
 }
 
-static char *dup_n(const char *s, int n)
+static uint32_t arena_append_unquoted(LangArena &arena, const char *s, int n, uint32_t *out_len)
 {
-    char *p = (char *)malloc(n + 1);
-    memcpy(p, s, n);
-    p[n] = 0;
-    return p;
+    uint32_t off = (uint32_t)arena.buf.size();
+    for (int i = 0; i < n; ++i) {
+        char c = s[i];
+        if (c == '\\' && i + 1 < n) {
+            char e = s[i + 1];
+            if (e == 'n') { arena.buf.push_back('\n'); i++; }
+            else if (e == 't') { arena.buf.push_back('\t'); i++; }
+            else if (e == 'r') { arena.buf.push_back('\r'); i++; }
+            else { arena.buf.push_back(e); i++; }
+        }
+        else if (c == '"' && i + 1 < n && s[i + 1] == '"') { arena.buf.push_back('"'); i++; }
+        else arena.buf.push_back(c);
+    }
+    *out_len = (uint32_t)arena.buf.size() - off;
+    arena.buf.push_back('\0');
+    return off;
 }
 
-static void load_language_file(int li)
+static void load_language_file(int li, std::vector<RawEntry> &raw)
 {
     HMODULE self = GetModuleHandleW(L"libPortability.dll");
     wchar_t root[MAX_PATH];
@@ -295,34 +357,15 @@ static void load_language_file(int li)
     DWORD size = GetFileSize(h, NULL);
     if (size == INVALID_FILE_SIZE || size > 4 * 1024 * 1024) { CloseHandle(h); return; }
     char *data = (char *)malloc(size + 1);
+    if (!data) { CloseHandle(h); return; }
     DWORD rd = 0;
     ReadFile(h, data, size, &rd, NULL);
     CloseHandle(h);
     data[rd] = 0;
 
-    int cap = 64, cnt = 0;
-    char **src = (char **)malloc(cap * sizeof(char *));
-    char **dst = (char **)malloc(cap * sizeof(char *));
-
-    /* Unescape a quoted token: "" -> " , \" -> " , \\ -> \ . */
-    auto unquote = [](const char *s, int n) -> char * {
-        char *o = (char *)malloc(n + 1);
-        int k = 0;
-        for (int i = 0; i < n; ++i) {
-            char c = s[i];
-            if (c == '\\' && i + 1 < n) {
-                char e = s[i + 1];
-                if (e == 'n') { o[k++] = '\n'; i++; }
-                else if (e == 't') { o[k++] = '\t'; i++; }
-                else if (e == 'r') { o[k++] = '\r'; i++; }
-                else { o[k++] = e; i++; }
-            }
-            else if (c == '"' && i + 1 < n && s[i + 1] == '"') { o[k++] = '"'; i++; }
-            else o[k++] = c;
-        }
-        o[k] = 0;
-        return o;
-    };
+    LangArena &arena = g_arena[li];
+    arena.buf.reserve(arena.buf.size() + rd + 16384);
+    int cnt = 0;
 
     int i = 0;
     while (i < (int)rd) {
@@ -330,7 +373,9 @@ static void load_language_file(int li)
         while (j < (int)rd && data[j] != '\n' && data[j] != '\r') j++;
         int len = j - i;
         if (len > 0 && data[i] != '#' && data[i] != ';') {
-            char *ks = NULL, *vs = NULL;
+            size_t mark = arena.buf.size();
+            RawEntry re;
+            bool ok = false;
             if (data[i] == '"') {
                 /* Quoted key: find closing quote (respect escapes) */
                 int p = i + 1;
@@ -342,7 +387,7 @@ static void load_language_file(int li)
                     } else p++;
                 }
                 if (p < i + len && data[p] == '"') {
-                    ks = unquote(data + i + 1, p - (i + 1));
+                    re.src_off = arena_append_unquoted(arena, data + i + 1, p - (i + 1), &re.src_len);
                     int q = p + 1;
                     while (q < i + len && (data[q] == ' ' || data[q] == '\t')) q++;
                     if (q < i + len && data[q] == '=') {
@@ -357,10 +402,14 @@ static void load_language_file(int li)
                                     break;
                                 } else r++;
                             }
-                            if (r < i + len && data[r] == '"')
-                                vs = unquote(data + q + 1, r - (q + 1));
+                            if (r < i + len && data[r] == '"') {
+                                re.dst_off = arena_append_unquoted(arena, data + q + 1, r - (q + 1), &re.dst_len);
+                                ok = true;
+                            }
                         } else if (q < i + len) {
-                            vs = dup_n(data + q, i + len - q);
+                            re.dst_len = (uint32_t)(i + len - q);
+                            re.dst_off = arena.append(data + q, re.dst_len);
+                            ok = true;
                         }
                     }
                 }
@@ -368,21 +417,18 @@ static void load_language_file(int li)
                 int eq = -1;
                 for (int k = 0; k < len; ++k) if (data[i + k] == '=') { eq = k; break; }
                 if (eq > 0 && eq < len - 1) {
-                    ks = dup_n(data + i, eq);
-                    vs = dup_n(data + i + eq + 1, len - eq - 1);
+                    re.src_len = (uint32_t)eq;
+                    re.src_off = arena.append(data + i, re.src_len);
+                    re.dst_len = (uint32_t)(len - eq - 1);
+                    re.dst_off = arena.append(data + i + eq + 1, re.dst_len);
+                    ok = true;
                 }
             }
-            if (ks && vs) {
-                if (cnt == cap) {
-                    cap *= 2;
-                    src = (char **)realloc(src, cap * sizeof(char *));
-                    dst = (char **)realloc(dst, cap * sizeof(char *));
-                }
-                src[cnt] = ks;
-                dst[cnt] = vs;
+            if (ok) {
+                raw.push_back(re);
                 cnt++;
             } else {
-                free(ks); free(vs);
+                arena.buf.resize(mark);
             }
         }
         i = j;
@@ -391,9 +437,6 @@ static void load_language_file(int li)
     }
     free(data);
 
-    ex_src[li] = src;
-    ex_dst[li] = dst;
-    ex_n[li] = cnt;
     flog("loaded %d entries from lang_%s.txt", cnt, g_code[li]);
 }
 
@@ -632,22 +675,26 @@ static const char *dict_composite_x(const char *text, int n,
 
 static const char *dict_reverse_composite(const char *native, int from_lang)
 {
+    if (ex_n[from_lang] <= 0) return NULL;
     return dict_composite_x(native, ex_n[from_lang],
-                            (const char **)ex_dst[from_lang],
-                            (const char **)ex_src[from_lang], 0);
+                            ex_dst[from_lang].data(),
+                            ex_src[from_lang].data(), 0);
 }
 
 static const char *dict_composite_lookup(const char *s, int li)
 {
+    if (ex_n[li] <= 0) return NULL;
     return dict_composite_x(s, ex_n[li],
-                            (const char **)ex_src[li],
-                            (const char **)ex_dst[li], li);
+                            ex_src[li].data(),
+                            ex_dst[li].data(), li);
 }
 
 const char *dict_lookup(const char *s)
 {
     if (!s) return NULL;
     int li = g_lang;
+    if (li < 0 || li >= 10) li = 0;
+    if (!g_lang_loaded[li]) ensure_lang_loaded(li);
     /* Embedded shortcut suffix: Qt texts such as "&Close\tCtrl+F4"
        carry the shortcut as a tab-separated hint inside the text.
        Translate only the prefix and re-append the suffix verbatim. */
@@ -670,8 +717,8 @@ const char *dict_lookup(const char *s)
         }
     }
     {
-        std::unordered_map<std::string, const char*>::const_iterator fit =
-            g_fwd[li].find(std::string(s));
+        std::unordered_map<StrView, const char*, StrViewHash>::const_iterator fit =
+            g_fwd[li].find(StrView(s));
         if (fit != g_fwd[li].end()) return fit->second;
     }
     {
@@ -729,13 +776,11 @@ void translator_ensure(void)
     tcllang_set_lang(g_lang);
     flog("initial language=%d", g_lang);
 
-    for (int i = 0; i < 10; ++i) load_language_file(i);
-    for (int i = 1; i < 10; ++i) load_msgcat_file(i);
-    build_indexes();
+    ensure_lang_loaded(g_lang);
 
     QString nullq;
     g_qt.fromUtf8(&nullq, NULL, -1);
-    g_null_d = nullq.d;
+    g_null_d = nullq.release();
 
     void *mem = qt_alloc(128);
     g_qt.ctor_QTranslator(mem, NULL);
@@ -770,13 +815,29 @@ void set_current_language(int idx)
 {
     if (idx < 0 || idx >= 10) return;
     if (idx != g_lang) g_switch_from_lang = g_lang;
+    ensure_lang_loaded(idx);
+    /* Keep the active language and the previous language (for reverse lookup
+       during retranslation) loaded; drop any earlier inactive dictionaries. */
+    for (int li = 0; li < 10; ++li) {
+        if (g_lang_loaded[li] && li != idx && li != g_switch_from_lang)
+            unload_lang(li);
+    }
     g_lang = idx;
     iseln_lang_refresh(idx);
     tcllang_set_lang(idx);
     prefs_save(idx);
-    flog("language set to %d", idx);
+    flog("language set to %d (from=%d)", idx, g_switch_from_lang);
     /* Translator stays installed; subsequent tr() sees the new language.
        Widgets that do not retranslate on the fly require an ISE restart. */
+}
+
+extern "C" void translator_unload_inactive(void)
+{
+    int cur = g_lang;
+    for (int li = 0; li < 10; ++li) {
+        if (g_lang_loaded[li] && li != cur)
+            unload_lang(li);
+    }
 }
 
 /* ---- Reverse lookup (hot-switch restoration) -----------------------------
@@ -850,11 +911,11 @@ struct RevNormRec {
     int hits;
 };
 struct PrefixRec {
-    std::string dst;
-    std::string esrc;
+    StrView dst;
+    StrView esrc;
 };
-static std::unordered_map<std::string, FwdNormRec> g_fwd_norm[10];
-static std::unordered_map<std::string, RevNormRec> g_rev_norm[10][2];
+static std::unordered_map<StrView, FwdNormRec, StrViewHash> g_fwd_norm[10];
+static std::unordered_map<StrView, RevNormRec, StrViewHash> g_rev_norm[10][2];
 static std::vector<PrefixRec> g_rev_prefix[10];
 
 /* Forward normalized fallback: O(1) hash lookup on normalized source (& /
@@ -862,13 +923,14 @@ static std::vector<PrefixRec> g_rev_prefix[10];
    returns a value only when all matches agree. */
 static const char *dict_lookup_norm(const char *s, int li)
 {
+    if (!g_lang_loaded[li]) return NULL;
     char sa[1024];
     strncpy(sa, s, sizeof(sa) - 1); sa[sizeof(sa) - 1] = 0;
     norm_match(sa, sizeof(sa));
     if (!sa[0]) return NULL;
 
-    std::unordered_map<std::string, FwdNormRec>::const_iterator it =
-        g_fwd_norm[li].find(std::string(sa));
+    std::unordered_map<StrView, FwdNormRec, StrViewHash>::const_iterator it =
+        g_fwd_norm[li].find(StrView(sa));
     if (it != g_fwd_norm[li].end()) {
         const FwdNormRec &rec = it->second;
         if (rec.plain_hits == 1 && rec.plain) return rec.plain;
@@ -882,14 +944,15 @@ static const char *dict_lookup_norm(const char *s, int li)
    English source only when the match is unique (no ambiguity). */
 static const char *dict_reverse_norm(const char *native, int from_lang)
 {
+    if (!g_lang_loaded[from_lang]) return NULL;
     char na[1024];
     strncpy(na, native, sizeof(na)-1); na[sizeof(na)-1] = 0;
     int nat_el = (strstr(na, "...") != NULL ||
                   strstr(na, "\xE2\x80\xA6") != NULL) ? 1 : 0;
     norm_match_ex(na, sizeof(na), nat_el);
     if (!na[0]) return NULL;
-    std::unordered_map<std::string, RevNormRec>::const_iterator it =
-        g_rev_norm[from_lang][nat_el].find(std::string(na));
+    std::unordered_map<StrView, RevNormRec, StrViewHash>::const_iterator it =
+        g_rev_norm[from_lang][nat_el].find(StrView(na));
     if (it != g_rev_norm[from_lang][nat_el].end() && it->second.hits == 1)
         return it->second.src;
     return NULL;
@@ -899,9 +962,10 @@ extern "C" const char *dict_reverse_to_en(const char *native, int from_lang)
 {
     if (!native) return NULL;
     if (from_lang < 1 || from_lang >= 10) return NULL;
+    if (!g_lang_loaded[from_lang]) return NULL;
     {
-        std::unordered_map<std::string, const char*>::const_iterator rit =
-            g_rev[from_lang].find(std::string(native));
+        std::unordered_map<StrView, const char*, StrViewHash>::const_iterator rit =
+            g_rev[from_lang].find(StrView(native));
         if (rit != g_rev[from_lang].end()) return rit->second;
     }
     /* placeholder-template (runtime-substituted) messages */
@@ -920,28 +984,46 @@ extern "C" const char *dict_reverse_to_en(const char *native, int from_lang)
     return NULL;
 }
 
-/* Current UI is in some unknown non-English language; try every language. */
+/* Current UI is in some unknown non-English language; try loaded languages
+   (prioritizing g_switch_from_lang and g_lang). */
 extern "C" const char *dict_reverse_to_en_any(const char *native)
 {
     if (!native || !*native) return NULL;
+    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10 && g_lang_loaded[g_switch_from_lang]) {
+        const char *en = dict_reverse_to_en(native, g_switch_from_lang);
+        if (en) return en;
+    }
+    int cur = g_lang;
+    if (cur >= 1 && cur < 10 && cur != g_switch_from_lang && g_lang_loaded[cur]) {
+        const char *en = dict_reverse_to_en(native, cur);
+        if (en) return en;
+    }
     for (int li = 1; li < 10; ++li) {
+        if (!g_lang_loaded[li] || li == g_switch_from_lang || li == cur) continue;
         const char *en = dict_reverse_to_en(native, li);
         if (en) return en;
     }
     return NULL;
 }
 
-/* English-source key set: every known English UI string (built-in table,
-   external lang files, msgcat catalogs). Used to distinguish a genuine
-   English source from an accent-free *foreign* string (e.g. Spanish
-   "Mapeo"/"Restricciones de usuario" are pure ASCII and would otherwise be
-   mis-registered as English originals, poisoning hot-switch source stores). */
-static std::unordered_set<std::string> g_en_keys;
+/* Per-language English-source key set (non-owning StrView into g_arena[li] or
+   static g_dict). Keeps the active language's English key set available so
+   accent-free foreign strings are not mis-recorded as English sources. */
+static std::unordered_set<StrView, StrViewHash> g_lang_en_keys[10];
 
 extern "C" int dict_is_english_key(const char *s)
 {
     if (!s || !*s) return 0;
-    return g_en_keys.find(std::string(s)) != g_en_keys.end() ? 1 : 0;
+    StrView sv(s);
+    int cur = g_lang;
+    if (cur >= 0 && cur < 10 && g_lang_loaded[cur]) {
+        if (g_lang_en_keys[cur].find(sv) != g_lang_en_keys[cur].end()) return 1;
+    }
+    for (int li = 0; li < 10; ++li) {
+        if (!g_lang_loaded[li] || li == cur) continue;
+        if (g_lang_en_keys[li].find(sv) != g_lang_en_keys[li].end()) return 1;
+    }
+    return 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -952,29 +1034,29 @@ extern "C" int dict_is_english_key(const char *s)
 /*  2) accent-free foreign values reverse back to English instead of   */
 /*     being mistaken for English sources (hot-switch residual fix).   */
 /* ------------------------------------------------------------------ */
-static char *mc_unquote(const char *s, int n)
+static uint32_t arena_append_mc_unquoted(LangArena &arena, const char *s, int n, uint32_t *out_len)
 {
-    char *o = (char *)malloc(n + 1);
-    int k = 0;
+    uint32_t off = (uint32_t)arena.buf.size();
     for (int i = 0; i < n; ++i) {
         char c = s[i];
         if (c == '\\' && i + 1 < n) {
             char e = s[i + 1];
-            if (e == 'n') { o[k++] = '\n'; i++; }
-            else if (e == 't') { o[k++] = '\t'; i++; }
-            else if (e == 'r') { o[k++] = '\r'; i++; }
-            else { o[k++] = e; i++; }
-        } else o[k++] = c;
+            if (e == 'n') { arena.buf.push_back('\n'); i++; }
+            else if (e == 't') { arena.buf.push_back('\t'); i++; }
+            else if (e == 'r') { arena.buf.push_back('\r'); i++; }
+            else { arena.buf.push_back(e); i++; }
+        } else arena.buf.push_back(c);
     }
-    o[k] = 0;
-    return o;
+    *out_len = (uint32_t)arena.buf.size() - off;
+    arena.buf.push_back('\0');
+    return off;
 }
 
-/* Parse one line: mcset <lc> "src" "dst"   (returns 1 and fills *ps/*pd) */
+/* Parse one line: mcset <lc> "src" "dst"   (returns 1 and fills *out) */
 static int mc_parse_line(const char *line, int len, const char *lc,
-                         char **ps, char **pd)
+                         LangArena &arena, RawEntry *out)
 {
-    *ps = NULL; *pd = NULL;
+    size_t mark = arena.buf.size();
     int i = 0;
     while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
     if (i + 6 > len || memcmp(line + i, "mcset ", 6) != 0) return 0;
@@ -994,22 +1076,23 @@ static int mc_parse_line(const char *line, int len, const char *lc,
         i++;
     }
     if (i >= len) return 0;
-    *ps = mc_unquote(line + start, i - start);
+    out->src_off = arena_append_mc_unquoted(arena, line + start, i - start, &out->src_len);
     i++;
     while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
-    if (i >= len || line[i] != '"') { free(*ps); *ps = NULL; return 0; }
+    if (i >= len || line[i] != '"') { arena.buf.resize(mark); return 0; }
     start = ++i;
     while (i < len) {
         if (line[i] == '\\' && i + 1 < len) { i += 2; continue; }
         if (line[i] == '"') break;
         i++;
     }
-    if (i >= len) { free(*ps); *ps = NULL; return 0; }
-    *pd = mc_unquote(line + start, i - start);
+    if (i >= len) { arena.buf.resize(mark); return 0; }
+    out->dst_off = arena_append_mc_unquoted(arena, line + start, i - start, &out->dst_len);
+    if (out->src_len == 0 || out->dst_len == 0) { arena.buf.resize(mark); return 0; }
     return 1;
 }
 
-static void load_msgcat_file(int li)
+static void load_msgcat_file(int li, std::vector<RawEntry> &raw)
 {
     if (li < 1 || li >= 10) return;
     HMODULE self = GetModuleHandleW(L"libPortability.dll");
@@ -1027,17 +1110,14 @@ static void load_msgcat_file(int li)
     DWORD size = GetFileSize(h, NULL);
     if (size == INVALID_FILE_SIZE || size > 1024 * 1024) { CloseHandle(h); return; }
     char *data = (char *)malloc(size + 1);
+    if (!data) { CloseHandle(h); return; }
     DWORD rd = 0;
     ReadFile(h, data, size, &rd, NULL);
     CloseHandle(h);
     data[rd] = 0;
 
+    LangArena &arena = g_arena[li];
     int added = 0;
-    int cap = ex_n[li] + 64;
-    char **src = ex_src[li];
-    char **dst = ex_dst[li];
-    int cnt = ex_n[li];
-    if (cnt == 0) { cap = 64; src = NULL; dst = NULL; }
 
     int i = 0;
     while (i < (int)rd) {
@@ -1045,20 +1125,10 @@ static void load_msgcat_file(int li)
         while (j < (int)rd && data[j] != '\n' && data[j] != '\r') j++;
         int len = j - i;
         if (len > 4) {
-            char *ks = NULL, *vs = NULL;
-            if (mc_parse_line(data + i, len, g_code[li], &ks, &vs) &&
-                ks && vs && *ks && *vs) {
-                if (cnt == cap) {
-                    cap *= 2;
-                    src = (char **)realloc(src, cap * sizeof(char *));
-                    dst = (char **)realloc(dst, cap * sizeof(char *));
-                }
-                src[cnt] = ks;
-                dst[cnt] = vs;
-                cnt++;
+            RawEntry re;
+            if (mc_parse_line(data + i, len, g_code[li], arena, &re)) {
+                raw.push_back(re);
                 added++;
-            } else {
-                free(ks); free(vs);
             }
         }
         i = j;
@@ -1066,26 +1136,37 @@ static void load_msgcat_file(int li)
         if (i < (int)rd && data[i] == '\n') i++;
     }
     free(data);
-    ex_src[li] = src;
-    ex_dst[li] = dst;
-    ex_n[li] = cnt;
     if (added) flog("msgcat %s: merged %d entries", g_code[li], added);
 }
 
-/* Exact-only reverse across all non-English languages (O(1), no fuzzy). */
+/* Exact-only reverse across loaded non-English languages (O(1), no fuzzy). */
 static const char *dict_reverse_exact_any(const char *native)
 {
     if (!native || !*native) return NULL;
+    StrView sv(native);
+    int cur = g_lang;
+    if (cur >= 1 && cur < 10 && g_lang_loaded[cur]) {
+        std::unordered_map<StrView, const char*, StrViewHash>::const_iterator it =
+            g_rev[cur].find(sv);
+        if (it != g_rev[cur].end()) return it->second;
+    }
+    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10 &&
+        g_switch_from_lang != cur && g_lang_loaded[g_switch_from_lang]) {
+        std::unordered_map<StrView, const char*, StrViewHash>::const_iterator it =
+            g_rev[g_switch_from_lang].find(sv);
+        if (it != g_rev[g_switch_from_lang].end()) return it->second;
+    }
     for (int li = 1; li < 10; ++li) {
-        std::unordered_map<std::string, const char*>::const_iterator it =
-            g_rev[li].find(std::string(native));
+        if (!g_lang_loaded[li] || li == cur || li == g_switch_from_lang) continue;
+        std::unordered_map<StrView, const char*, StrViewHash>::const_iterator it =
+            g_rev[li].find(sv);
         if (it != g_rev[li].end()) return it->second;
     }
     return NULL;
 }
 
 /* If s is a pure-ASCII string that is NOT a known English source but IS a
-   known translation value in some language, return the real English source.
+   known translation value in a loaded language, return the real English source.
    Otherwise return s unchanged. Prevents accent-free foreign strings from
    poisoning English-source stores during hot switches. */
 extern "C" const char *dict_sanitize_en(const char *s)
@@ -1099,18 +1180,139 @@ extern "C" const char *dict_sanitize_en(const char *s)
     return s;
 }
 
-/* Build the exact-lookup hash indexes. External files take precedence over the
-   built-in table (same as dict_lookup): insert external entries with assignment
-   (override) and built-in entries with emplace (keep first). */
-static void build_indexes(void)
+struct NormOff {
+    uint32_t fwd_off, fwd_len;
+    uint32_t rev_off[2], rev_len[2];
+};
+
+static const uint32_t NORM_NONE = 0xFFFFFFFFU;
+static const uint32_t NORM_LITERAL = 0xFFFFFFFEU;
+
+/* Build all indexes for a single language `li` using non-owning StrViews into
+   its frozen contiguous string arena (plus static g_dict literals). */
+static void build_lang_index(int li, const std::vector<RawEntry> &raw)
 {
-    auto add_norm_pair = [](int li, const char *k, const char *v) {
-        if (!k || !v || !*k || !*v) return;
+    LangArena &arena = g_arena[li];
+    std::vector<NormOff> raw_norms(raw.size());
+    NormOff dict_norms[DICT_N];
+
+    /* Phase 1: compute normalized strings and append ONLY those that differ
+       from their raw source/target into the arena before freezing its base. */
+    for (size_t i = 0; i < raw.size(); ++i) {
+        const RawEntry &re = raw[i];
+        NormOff &no = raw_norms[i];
+        no.fwd_off = NORM_NONE; no.fwd_len = 0;
+        no.rev_off[0] = no.rev_off[1] = NORM_NONE;
+        no.rev_len[0] = no.rev_len[1] = 0;
+
+        if (re.src_len == 0 || re.dst_len == 0) continue;
+
+        char kb[1024];
+        size_t copy_k = re.src_len < sizeof(kb) - 1 ? re.src_len : sizeof(kb) - 1;
+        memcpy(kb, arena.buf.data() + re.src_off, copy_k);
+        kb[copy_k] = 0;
+        norm_match(kb, sizeof(kb));
+        size_t kbl = strlen(kb);
+        if (kbl > 0) {
+            if (kbl == re.src_len && memcmp(kb, arena.buf.data() + re.src_off, kbl) == 0) {
+                no.fwd_off = re.src_off; no.fwd_len = re.src_len;
+            } else {
+                no.fwd_off = arena.append(kb, kbl); no.fwd_len = (uint32_t)kbl;
+            }
+        }
+        if (li >= 1) {
+            for (int el = 0; el < 2; ++el) {
+                char nb[1024];
+                size_t copy_v = re.dst_len < sizeof(nb) - 1 ? re.dst_len : sizeof(nb) - 1;
+                memcpy(nb, arena.buf.data() + re.dst_off, copy_v);
+                nb[copy_v] = 0;
+                norm_match_ex(nb, sizeof(nb), el);
+                size_t nbl = strlen(nb);
+                if (nbl > 0) {
+                    if (nbl == re.dst_len && memcmp(nb, arena.buf.data() + re.dst_off, nbl) == 0) {
+                        no.rev_off[el] = re.dst_off; no.rev_len[el] = re.dst_len;
+                    } else if (el == 1 && no.rev_off[0] != NORM_NONE &&
+                               nbl == no.rev_len[0] &&
+                               memcmp(nb, arena.buf.data() + no.rev_off[0], nbl) == 0) {
+                        no.rev_off[1] = no.rev_off[0]; no.rev_len[1] = no.rev_len[0];
+                    } else {
+                        no.rev_off[el] = arena.append(nb, nbl); no.rev_len[el] = (uint32_t)nbl;
+                    }
+                }
+            }
+        }
+    }
+
+    for (unsigned i = 0; i < DICT_N; ++i) {
+        NormOff &no = dict_norms[i];
+        no.fwd_off = NORM_NONE; no.fwd_len = 0;
+        no.rev_off[0] = no.rev_off[1] = NORM_NONE;
+        no.rev_len[0] = no.rev_len[1] = 0;
+        const char *k = g_dict[i].src;
+        const char *v = g_dict[i].dst[li];
+        if (!k || !v || !*k || !*v) continue;
+        size_t kl = strlen(k), vl = strlen(v);
+
         char kb[1024];
         strncpy(kb, k, sizeof(kb) - 1); kb[sizeof(kb) - 1] = 0;
         norm_match(kb, sizeof(kb));
-        if (kb[0]) {
-            FwdNormRec &fr = g_fwd_norm[li][std::string(kb)];
+        size_t kbl = strlen(kb);
+        if (kbl > 0) {
+            if (kbl == kl && memcmp(kb, k, kbl) == 0) {
+                no.fwd_off = NORM_LITERAL; no.fwd_len = (uint32_t)kl;
+            } else {
+                no.fwd_off = arena.append(kb, kbl); no.fwd_len = (uint32_t)kbl;
+            }
+        }
+        if (li >= 1) {
+            for (int el = 0; el < 2; ++el) {
+                char nb[1024];
+                strncpy(nb, v, sizeof(nb) - 1); nb[sizeof(nb) - 1] = 0;
+                norm_match_ex(nb, sizeof(nb), el);
+                size_t nbl = strlen(nb);
+                if (nbl > 0) {
+                    if (nbl == vl && memcmp(nb, v, nbl) == 0) {
+                        no.rev_off[el] = NORM_LITERAL; no.rev_len[el] = (uint32_t)vl;
+                    } else {
+                        no.rev_off[el] = arena.append(nb, nbl); no.rev_len[el] = (uint32_t)nbl;
+                    }
+                }
+            }
+        }
+    }
+
+    /* Phase 2: freeze arena storage so all StrView pointers remain valid. */
+    arena.buf.shrink_to_fit();
+    const char *base = arena.buf.empty() ? "" : arena.buf.data();
+
+    g_fwd[li].clear();
+    g_rev[li].clear();
+    g_fwd_norm[li].clear();
+    g_rev_norm[li][0].clear();
+    g_rev_norm[li][1].clear();
+    g_rev_prefix[li].clear();
+    g_lang_en_keys[li].clear();
+
+    ex_src[li].resize(raw.size());
+    ex_dst[li].resize(raw.size());
+    ex_n[li] = (int)raw.size();
+
+    size_t reserve_n = raw.size() + DICT_N;
+    g_fwd[li].reserve(reserve_n);
+    g_rev[li].reserve(reserve_n);
+    g_fwd_norm[li].reserve(reserve_n);
+    g_lang_en_keys[li].reserve(reserve_n);
+    if (li >= 1) {
+        g_rev_norm[li][0].reserve(reserve_n);
+        g_rev_norm[li][1].reserve(reserve_n);
+    }
+
+    auto index_norm_and_prefix = [&](const char *k, size_t kl, const char *v, size_t vl, const NormOff &no) {
+        if (!k || !v || kl == 0 || vl == 0) return;
+        if (no.fwd_off != NORM_NONE) {
+            StrView ksv = (no.fwd_off == NORM_LITERAL)
+                ? StrView(k, kl) : StrView(base + no.fwd_off, no.fwd_len);
+            FwdNormRec &fr = g_fwd_norm[li][ksv];
             int is_plain = (strchr(k, '&') == NULL && strstr(k, "...") == NULL);
             if (is_plain) { if (!fr.plain) fr.plain = v; fr.plain_hits++; }
             if (!fr.anyval) fr.anyval = v;
@@ -1119,76 +1321,106 @@ static void build_indexes(void)
         }
         if (li >= 1) {
             for (int el = 0; el < 2; ++el) {
-                char nb[1024];
-                strncpy(nb, v, sizeof(nb) - 1); nb[sizeof(nb) - 1] = 0;
-                norm_match_ex(nb, sizeof(nb), el);
-                if (nb[0]) {
-                    RevNormRec &rr = g_rev_norm[li][el][std::string(nb)];
+                if (no.rev_off[el] != NORM_NONE) {
+                    StrView nsv = (no.rev_off[el] == NORM_LITERAL)
+                        ? StrView(v, vl) : StrView(base + no.rev_off[el], no.rev_len[el]);
+                    RevNormRec &rr = g_rev_norm[li][el][nsv];
                     if (rr.hits == 0) { rr.src = k; rr.hits = 1; }
                     else if (rr.src && lstrcmpA(rr.src, k) != 0) { rr.hits++; }
                 }
             }
-            size_t dl = strlen(v), kl = strlen(k);
-            if (dl >= 2 && kl >= 2) {
-                char last = v[dl - 1];
+            if (vl >= 2 && kl >= 2) {
+                char last = v[vl - 1];
                 bool sep = (last == ':' || last == ' ');
-                if (!sep && dl >= 3 &&
-                    (unsigned char)v[dl - 3] == 0xEF &&
-                    (unsigned char)v[dl - 2] == 0xBC &&
-                    (unsigned char)v[dl - 1] == 0x9A) sep = true;
+                if (!sep && vl >= 3 &&
+                    (unsigned char)v[vl - 3] == 0xEF &&
+                    (unsigned char)v[vl - 2] == 0xBC &&
+                    (unsigned char)v[vl - 1] == 0x9A) sep = true;
                 char sl = k[kl - 1];
                 if (sep && (sl == ':' || sl == ' ')) {
                     PrefixRec pr;
-                    pr.dst.assign(v, dl);
-                    pr.esrc.assign(k, kl);
+                    pr.dst = StrView(v, vl);
+                    pr.esrc = StrView(k, kl);
                     g_rev_prefix[li].push_back(pr);
                 }
             }
         }
     };
 
-    for (int li = 0; li < 10; ++li) {
-        g_fwd[li].clear();
-        g_rev[li].clear();
-        g_fwd_norm[li].clear();
-        g_rev_norm[li][0].clear();
-        g_rev_norm[li][1].clear();
-        g_rev_prefix[li].clear();
-        for (int i = 0; i < ex_n[li]; ++i) {
-            if (ex_src[li][i] && ex_dst[li][i]) {
-                g_fwd[li][std::string(ex_src[li][i])] = ex_dst[li][i];
-                g_rev[li][std::string(ex_dst[li][i])] = ex_src[li][i];
-                if (ex_src[li][i][0]) g_en_keys.insert(std::string(ex_src[li][i]));
-                add_norm_pair(li, ex_src[li][i], ex_dst[li][i]);
-            }
-        }
-        for (unsigned i = 0; i < DICT_N; ++i) {
-            const char *src = g_dict[i].src;
-            const char *dst = g_dict[i].dst[li];
-            if (src && dst) {
-                g_fwd[li].emplace(std::string(src), dst);
-                g_rev[li].emplace(std::string(dst), src);
-                add_norm_pair(li, src, dst);
-            }
-            if (src && src[0]) g_en_keys.insert(std::string(src));
-        }
+    /* Phase 3: populate non-owning views. */
+    for (size_t i = 0; i < raw.size(); ++i) {
+        const RawEntry &re = raw[i];
+        const char *k = base + re.src_off;
+        const char *v = base + re.dst_off;
+        ex_src[li][i] = k;
+        ex_dst[li][i] = v;
+        StrView ksv(k, re.src_len);
+        StrView vsv(v, re.dst_len);
+        g_fwd[li][ksv] = v;
+        g_rev[li][vsv] = k;
+        if (re.src_len > 0) g_lang_en_keys[li].insert(ksv);
+        index_norm_and_prefix(k, re.src_len, v, re.dst_len, raw_norms[i]);
     }
-    flog("dict indexes built (DICT_N=%u, ex0=%d ex1=%d ex9=%d, enkeys=%u)",
-         (unsigned)DICT_N, ex_n[0], ex_n[1], ex_n[9], (unsigned)g_en_keys.size());
+
+    for (unsigned i = 0; i < DICT_N; ++i) {
+        const char *src = g_dict[i].src;
+        const char *dst = g_dict[i].dst[li];
+        if (src && dst) {
+            size_t sl = strlen(src), dl = strlen(dst);
+            StrView ksv(src, sl);
+            StrView vsv(dst, dl);
+            g_fwd[li].emplace(ksv, dst);
+            g_rev[li].emplace(vsv, src);
+            index_norm_and_prefix(src, sl, dst, dl, dict_norms[i]);
+        }
+        if (src && src[0]) g_lang_en_keys[li].insert(StrView(src));
+    }
+    flog("dict index built for lang=%d (%s): entries=%d arena=%u bytes enkeys=%u",
+         li, g_code[li], ex_n[li], (unsigned)arena.buf.size(),
+         (unsigned)g_lang_en_keys[li].size());
+}
+
+static void ensure_lang_loaded(int li)
+{
+    if (li < 0 || li >= 10 || g_lang_loaded[li]) return;
+    g_arena[li].buf.clear();
+    std::vector<RawEntry> raw;
+    load_language_file(li, raw);
+    if (li >= 1) load_msgcat_file(li, raw);
+    build_lang_index(li, raw);
+    g_lang_loaded[li] = 1;
+}
+
+static void unload_lang(int li)
+{
+    if (li < 0 || li >= 10 || !g_lang_loaded[li]) return;
+    std::unordered_map<StrView, const char*, StrViewHash>().swap(g_fwd[li]);
+    std::unordered_map<StrView, const char*, StrViewHash>().swap(g_rev[li]);
+    std::unordered_map<StrView, FwdNormRec, StrViewHash>().swap(g_fwd_norm[li]);
+    std::unordered_map<StrView, RevNormRec, StrViewHash>().swap(g_rev_norm[li][0]);
+    std::unordered_map<StrView, RevNormRec, StrViewHash>().swap(g_rev_norm[li][1]);
+    std::vector<PrefixRec>().swap(g_rev_prefix[li]);
+    std::unordered_set<StrView, StrViewHash>().swap(g_lang_en_keys[li]);
+    std::vector<const char *>().swap(ex_src[li]);
+    std::vector<const char *>().swap(ex_dst[li]);
+    std::vector<char>().swap(g_arena[li].buf);
+    ex_n[li] = 0;
+    g_lang_loaded[li] = 0;
+    flog("unloaded dict for lang=%d (%s)", li, g_code[li]);
 }
 
 /* English revert that first tries the language we just switched away from, then
-   the remaining languages. Exact hits are O(1); the linear pattern/norm
-   fallback is only reached on an exact miss. */
+   any other currently loaded language. Exact hits are O(1); the linear
+   pattern/norm fallback is only reached on an exact miss. */
 extern "C" const char *dict_reverse_to_en_smart(const char *native)
 {
     if (!native || !*native) return NULL;
-    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10) {
+    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10 && g_lang_loaded[g_switch_from_lang]) {
         const char *e = dict_reverse_to_en(native, g_switch_from_lang);
         if (e) return e;
     }
     for (int li = 1; li < 10; ++li) {
-        if (li == g_switch_from_lang) continue;
+        if (li == g_switch_from_lang || !g_lang_loaded[li]) continue;
         const char *e = dict_reverse_to_en(native, li);
         if (e) return e;
     }
@@ -1211,12 +1443,13 @@ extern "C" const char *dict_reverse_verified(const char *native)
     const char *en = dict_reverse_to_en_smart(native);
     if (!en || !*en) return NULL;
     int order[10], k = 0;
-    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10) order[k++] = g_switch_from_lang;
+    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10 && g_lang_loaded[g_switch_from_lang])
+        order[k++] = g_switch_from_lang;
     for (int li = 1; li < 10; ++li)
-        if (li != g_switch_from_lang) order[k++] = li;
-    std::string enKey(en);
+        if (li != g_switch_from_lang && g_lang_loaded[li]) order[k++] = li;
+    StrView enKey(en);
     for (int j = 0; j < k; ++j) {
-        std::unordered_map<std::string, const char*>::const_iterator fit =
+        std::unordered_map<StrView, const char*, StrViewHash>::const_iterator fit =
             g_fwd[order[j]].find(enKey);
         if (fit != g_fwd[order[j]].end() && fit->second &&
             strcmp(fit->second, native) == 0)
@@ -1232,25 +1465,26 @@ extern "C" const char *dict_reverse_verified(const char *native)
 static const char *dict_reverse_prefix_lang(const char *native, int from_lang)
 {
     static std::string s_hold;
-    if (!native || from_lang < 1 || from_lang >= 10) return NULL;
+    if (!native || from_lang < 1 || from_lang >= 10 || !g_lang_loaded[from_lang]) return NULL;
     const std::vector<PrefixRec> &vec = g_rev_prefix[from_lang];
     if (vec.empty()) return NULL;
-    std::string s(native);
+    size_t slen = strlen(native);
     int bestLen = -1;
-    std::string bestSrc;
+    StrView bestSrc;
     int ambiguous = 0;
     for (size_t i = 0; i < vec.size(); ++i) {
-        const std::string &d = vec[i].dst;
-        if (s.size() < d.size()) continue;
-        if (s.compare(0, d.size(), d) != 0) continue;
-        if ((int)d.size() > bestLen) {
-            bestLen = (int)d.size(); bestSrc = vec[i].esrc; ambiguous = 0;
-        } else if ((int)d.size() == bestLen && bestSrc != vec[i].esrc) {
+        const StrView &d = vec[i].dst;
+        if (slen < d.len) continue;
+        if (memcmp(native, d.ptr, d.len) != 0) continue;
+        if ((int)d.len > bestLen) {
+            bestLen = (int)d.len; bestSrc = vec[i].esrc; ambiguous = 0;
+        } else if ((int)d.len == bestLen && !(bestSrc == vec[i].esrc)) {
             ambiguous = 1;
         }
     }
     if (bestLen < 0 || ambiguous) return NULL;
-    s_hold = bestSrc + s.substr(bestLen);
+    s_hold.assign(bestSrc.ptr, bestSrc.len);
+    s_hold.append(native + bestLen, slen - (size_t)bestLen);
     return s_hold.c_str();
 }
 
@@ -1258,7 +1492,12 @@ static const char *dict_reverse_prefix_lang(const char *native, int from_lang)
 extern "C" const char *dict_reverse_prefix(const char *native)
 {
     if (!native) return NULL;
+    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10 && g_lang_loaded[g_switch_from_lang]) {
+        const char *en = dict_reverse_prefix_lang(native, g_switch_from_lang);
+        if (en) return en;
+    }
     for (int li = 1; li < 10; ++li) {
+        if (!g_lang_loaded[li] || li == g_switch_from_lang) continue;
         const char *en = dict_reverse_prefix_lang(native, li);
         if (en) return en;
     }

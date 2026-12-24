@@ -213,7 +213,16 @@ extern "C" void termhook_install(void)
     HMODULE mods[512];
     DWORD need = 0;
     HANDLE proc = GetCurrentProcess();
-    if (!EnumProcessModulesEx(proc, mods, sizeof(mods), &need, LIST_MODULES_ALL)) {
+    typedef BOOL (WINAPI *fnEnumModsEx)(HANDLE, HMODULE *, DWORD, LPDWORD, DWORD);
+    fnEnumModsEx pEnum = NULL;
+    HMODULE hk32 = GetModuleHandleW(L"kernel32.dll");
+    if (hk32) pEnum = (fnEnumModsEx)GetProcAddress(hk32, "K32EnumProcessModulesEx");
+    if (!pEnum) {
+        HMODULE hps = GetModuleHandleW(L"psapi.dll");
+        if (!hps) hps = LoadLibraryW(L"psapi.dll");
+        if (hps) pEnum = (fnEnumModsEx)GetProcAddress(hps, "EnumProcessModulesEx");
+    }
+    if (!pEnum || !pEnum(proc, mods, sizeof(mods), &need, LIST_MODULES_ALL)) {
         flog_err("TERMTRAP EnumProcessModules failed %lu", GetLastError());
         return;
     }
