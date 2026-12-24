@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -76,10 +77,10 @@ static void retranslate_menu(void *self)
 extern void *g_language_menu;
 extern void *g_help_menu;
 
-typedef void (*fn_popup)(void *self, const int *point, void *action);
+typedef void (QT_THISCALL *fn_popup)(void *self, const int *point, void *action);
 static fn_popup g_orig_popup = NULL;
 
-static void __cdecl our_popup(void *self, const int *point, void *action)
+static void QT_THISCALL our_popup(void *self, const int *point, void *action)
 {
     int x = point[0];
     if (self == g_language_menu && g_help_menu) {
@@ -95,32 +96,27 @@ static void __cdecl our_popup(void *self, const int *point, void *action)
     g_orig_popup(self, point, action);
 }
 
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR t = (ULONG_PTR)want;
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                    (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { t - d, t + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
-}
-
 void popuphook_init(void)
 {
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
     if (!gui) return;
+#if DETOUR_IS_X86
+    unsigned char *real = (unsigned char *)GetProcAddress(gui,
+        "?popup@QMenu@@QAEXABVQPoint@@PAVQAction@@@Z");
+    if (!real) { flog("popuphook: export missing"); return; }
+    /* MSVC 2008 x86 QMenu::popup frame prologue:
+       55 (push ebp) / 8B EC (mov ebp,esp) / 83 EC xx (sub esp,imm8) -> 6 bytes
+       or EH prologue: 6A FF / 68 xx xx xx xx -> 7 bytes */
+    static const unsigned char sig_fp[6]  = { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0 };
+    static const unsigned char mask_fp[6] = { 1,    1,    1,    1,    1,    0 };
+    static const unsigned char sig_eh[7]  = { 0x6A, 0xFF, 0x68, 0, 0, 0, 0 };
+    static const unsigned char mask_eh[7] = { 1,    1,    1,    0, 0, 0, 0 };
+    void *tr = NULL;
+    int ok = detour_install(real, 6, (void *)our_popup, &tr, sig_fp, mask_fp, 6);
+    if (!ok) ok = detour_install(real, 7, (void *)our_popup, &tr, sig_eh, mask_eh, 7);
+    if (!ok) { flog("popuphook x86 signature mismatch"); return; }
+    g_orig_popup = (fn_popup)tr;
+#else
     unsigned char *real = (unsigned char *)GetProcAddress(gui,
         "?popup@QMenu@@QEAAXAEBVQPoint@@PEAVQAction@@@Z");
     if (!real) { flog("popuphook: export missing"); return; }
@@ -129,26 +125,12 @@ void popuphook_init(void)
         0x48,0x89,0x5C,0x24,0x18,
         0x48,0x89,0x54,0x24,0x10,
         0x55,0x56,0x57,0x41,0x54 };
-    for (int i = 0; i < 15; ++i)
-        if (real[i] != sig[i]) { flog("popuphook signature mismatch"); return; }
-
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("popuphook alloc failed"); return; }
-    int o = 0;
-    memcpy(tr, real, 15); o += 15;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = real + 15; o += 8;
+    void *tr = NULL;
+    if (!detour_install(real, 15, (void *)our_popup, &tr, sig, NULL, 15)) {
+        flog("popuphook signature mismatch or install failed");
+        return;
+    }
     g_orig_popup = (fn_popup)tr;
-
-    DWORD oldp;
-    VirtualProtect(real, 15, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_popup; p += 8;
-    while (p < 15) real[p++] = 0x90;
-    VirtualProtect(real, 15, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 15);
+#endif
     flog("popuphook installed at %p", real);
 }

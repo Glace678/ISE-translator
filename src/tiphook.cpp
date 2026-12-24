@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -25,7 +26,7 @@ extern "C" const char *iseln_lang_code(int idx);
      41 54                push r12           (2)
      48 81 EC 90 00 00 00 sub rsp,0x90       (7)                       */
 
-typedef void (*fn_setSource)(const void *self, const void *url);
+typedef void (QT_THISCALL *fn_setSource)(const void *self, const void *url);
 static fn_setSource orig_setSource = NULL;
 
 /* Remember the last Tip-of-the-Day browser and its canonical English tip
@@ -164,7 +165,7 @@ static VOID CALLBACK tip_geom_timer(HWND h, UINT m, UINT_PTR id, DWORD t)
     tip_ensure_small_window();
 }
 
-static void __cdecl our_setSource(const void *self, const void *url)
+static void QT_THISCALL our_setSource(const void *self, const void *url)
 {
     int lang = iseln_lang_idx();
     qt4_symbols_load();
@@ -220,32 +221,25 @@ extern "C" void tiphook_rerender(void)
     flog("tiphook_rerender lang=%d tip=%s", lang, target);
 }
 
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                     (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { (ULONG_PTR)want - d, (ULONG_PTR)want + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
-}
-
 void tiphook_init(void)
 {
     if (orig_setSource) return;
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
     if (!gui) return;
+#if DETOUR_IS_X86
+    unsigned char *real = (unsigned char *)GetProcAddress(
+        gui, "?setSource@QTextBrowser@@UAEXABVQUrl@@@Z");
+    if (!real) { flog("tiphook: export missing"); return; }
+    static const unsigned char sig_eh[7]  = { 0x6A, 0xFF, 0x68, 0, 0, 0, 0 };
+    static const unsigned char mask_eh[7] = { 1,    1,    1,    0, 0, 0, 0 };
+    static const unsigned char sig_fp[6]  = { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0 };
+    static const unsigned char mask_fp[6] = { 1,    1,    1,    1,    1,    0 };
+    void *tr = NULL;
+    int ok = detour_install(real, 7, (void *)our_setSource, &tr, sig_eh, mask_eh, 7);
+    if (!ok) ok = detour_install(real, 6, (void *)our_setSource, &tr, sig_fp, mask_fp, 6);
+    if (!ok) { flog("tiphook x86 signature mismatch"); return; }
+    orig_setSource = (fn_setSource)tr;
+#else
     unsigned char *real = (unsigned char *)GetProcAddress(
         gui, "?setSource@QTextBrowser@@UEAAXAEBVQUrl@@@Z");
     if (!real) { flog("tiphook: export missing"); return; }
@@ -253,25 +247,12 @@ void tiphook_init(void)
     static const unsigned char sig[14] = {
         0x48,0x8B,0xC4, 0x56, 0x57, 0x41,0x54,
         0x48,0x81,0xEC,0x90,0x00,0x00,0x00 };
-    for (int i = 0; i < 14; ++i)
-        if (real[i] != sig[i]) { flog("tiphook signature mismatch"); return; }
-
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("tiphook alloc failed"); return; }
-    int o = 0;
-    memcpy(tr, real, 14); o += 14;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = real + 14; o += 8;
+    void *tr = NULL;
+    if (!detour_install(real, 14, (void *)our_setSource, &tr, sig, NULL, 14)) {
+        flog("tiphook signature mismatch or install failed");
+        return;
+    }
     orig_setSource = (fn_setSource)tr;
-
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_setSource; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+#endif
     flog("tiphook installed at %p", real);
 }

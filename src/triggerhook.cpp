@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 
 void set_current_language(int idx);
@@ -25,7 +26,7 @@ extern void *g_language_action[10];
 
 enum { AE_TRIGGER = 0, AE_HOVER = 1 };
 
-typedef void (*fn_orig_activate)(void *self, int event);
+typedef void (QT_THISCALL *fn_orig_activate)(void *self, int event);
 static fn_orig_activate g_orig_activate = NULL;
 static unsigned char *g_target = NULL;
 static bool g_done_hook = false;
@@ -38,8 +39,8 @@ static void sync_checks(int chosen)
     }
 }
 
-/* Detour entry: keeps the MS-x64 signature (rcx=self, edx=event). */
-static void our_activate(void *self, int event)
+/* Detour entry: keeps the MS-x64 / x86 thiscall signature (rcx/ecx=self, event). */
+static void QT_THISCALL our_activate(void *self, int event)
 {
     int idx = -1;
     if (event == AE_TRIGGER) {
@@ -56,28 +57,6 @@ static void our_activate(void *self, int event)
         sync_checks(idx);           /* enforce single-selection checks */
         retranslate_all();          /* runtime hot-switch, all surfaces */
     }
-}
-
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR t = (ULONG_PTR)want;
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                    (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { t - d, t + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
 }
 
 /* Follow an export thunk of the form  33 D2 E9 <rel32>  (trigger:
@@ -102,21 +81,25 @@ static bool do_hook(void)
 
     unsigned char *real = NULL;
 
-    /* Primary: the activate export points directly at the real function.
-     * x64 名含 QEAA; x86 thiscall 对应 QAE —— 运行时多候选回退。 */
+    /* Primary: the activate export points directly at the real function. */
+#if DETOUR_IS_X86
+    void *act = (void *)GetProcAddress(gui,
+        "?activate@QAction@@QAEXW4ActionEvent@1@@Z");
+#else
     void *act = (void *)GetProcAddress(gui,
         "?activate@QAction@@QEAAXW4ActionEvent@1@@Z");
-    if (!act) act = (void *)GetProcAddress(gui,
-        "?activate@QAction@@QAE@W4ActionEvent@1@@Z");
-    if (!act) act = (void *)GetProcAddress(gui,
-        "?activate@QAction@@QAEAAXW4ActionEvent@1@@Z");
+#endif
     if (act) {
         real = follow_thunk((unsigned char *)act);
         flog("activate export=%p -> %p (RVA 0x%Ix)",
              act, real, (char *)real - (char *)gui);
     }
     /* Cross-check: trigger() is a `xor edx,edx; jmp activate` thunk. */
+#if DETOUR_IS_X86
+    void *trig = (void *)GetProcAddress(gui, "?trigger@QAction@@QAEXXZ");
+#else
     void *trig = (void *)GetProcAddress(gui, "?trigger@QAction@@QEAAXXZ");
+#endif
     if (trig) {
         unsigned char *via = follow_thunk((unsigned char *)trig);
         flog("trigger export=%p -> %p (RVA 0x%Ix)",
@@ -131,35 +114,29 @@ static bool do_hook(void)
     /* sanity: must live at or above the module base */
     if ((char *)real < (char *)gui) { flog("hook: target below module"); return false; }
 
-    if (real[0] != 0x48 || real[5] != 0x57) {
+    void *tr = NULL;
+#if DETOUR_IS_X86
+    static const unsigned char sig_fp[6]  = { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0 };
+    static const unsigned char mask_fp[6] = { 1,    1,    1,    1,    1,    0 };
+    static const unsigned char sig_eh[7]  = { 0x6A, 0xFF, 0x68, 0, 0, 0, 0 };
+    static const unsigned char mask_eh[7] = { 1,    1,    1,    0, 0, 0, 0 };
+    int ok = detour_install(real, 6, (void *)our_activate, &tr, sig_fp, mask_fp, 6);
+    if (!ok) ok = detour_install(real, 7, (void *)our_activate, &tr, sig_eh, mask_eh, 7);
+    if (!ok) {
+        flog("unexpected x86 prologue: %02x %02x %02x %02x %02x %02x",
+             real[0], real[1], real[2], real[3], real[4], real[5]);
+        return false;
+    }
+#else
+    static const unsigned char sig[6]  = { 0x48, 0, 0, 0, 0, 0x57 };
+    static const unsigned char mask[6] = { 1,    0, 0, 0, 0, 1    };
+    if (!detour_install(real, 14, (void *)our_activate, &tr, sig, mask, 6)) {
         flog("unexpected prologue: %02x %02x %02x %02x %02x %02x",
              real[0], real[1], real[2], real[3], real[4], real[5]);
         return false;
     }
-    int n = 14;
-
-    void *tr = alloc_near(real);
-    if (!tr) { flog_err("hook: trampoline alloc failed"); return false; }
-    unsigned char *t = (unsigned char *)tr;
-    int o = 0;
-    memcpy(t, real, n); o += n;
-    t[o++] = 0xFF; t[o++] = 0x25;
-    *(unsigned long *)(t + o) = 0; o += 4;
-    *(void **)(t + o) = real + n; o += 8;
+#endif
     g_orig_activate = (fn_orig_activate)tr;
-
-    DWORD oldp;
-    if (!VirtualProtect(real, n, PAGE_EXECUTE_READWRITE, &oldp)) {
-        flog_err("hook: VirtualProtect failed %lu", GetLastError());
-        return false;
-    }
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_activate; p += 8;
-    while (p < n) real[p++] = 0x90;
-    VirtualProtect(real, n, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, n);
     return true;
 }
 
@@ -173,11 +150,16 @@ static void CALLBACK selftest_timer(HWND hwnd, UINT msg, UINT_PTR id, DWORD t)
     int idx = atoi(buf);
     if (idx < 0 || idx >= 10 || !g_language_action[idx]) return;
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
+#if DETOUR_IS_X86
+    void *actv = (void *)GetProcAddress(gui,
+        "?activate@QAction@@QAEXW4ActionEvent@1@@Z");
+#else
     void *actv = (void *)GetProcAddress(gui,
         "?activate@QAction@@QEAAXW4ActionEvent@1@@Z");
+#endif
     if (!actv) { flog("selftest: no activate export"); return; }
     flog("selftest: calling activate(action[%d],0) at %p", idx, actv);
-    ((void (*)(void *, int))actv)(g_language_action[idx], 0);
+    ((void (QT_THISCALL *)(void *, int))actv)(g_language_action[idx], 0);
     flog("selftest: activate returned");
 }
 

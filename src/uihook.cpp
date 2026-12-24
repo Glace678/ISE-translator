@@ -7,6 +7,7 @@
 #include <setjmp.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour.h"
 #include "flog.h"
 #include "objreg.h"
 #include "datetime.h"
@@ -53,53 +54,110 @@ extern "C" void livetrans_learn_indexed(void *obj, int idx, const char *u);
    position-independent instructions and L >= 14 (the size of the detour).
    The trampoline relocates those L bytes, then jumps back to real+L. */
 
-static void *alloc_near(unsigned char *want)
+#if DETOUR_IS_X86
+/* Convert an x64 MSVC mangled Qt/SciEdit symbol name into its 32-bit x86
+   MSVC mangled equivalent:
+     - member function qualifiers: QEAA/UEAA/MEAA/IEAA/AEAA -> QAE/UAE/MAE/IAE/AAE
+     - 64-bit pointer/reference modifiers: PEAV/PEBD/PEBX/PEBV/AEBV/AEAV -> PAV/PBD/PBX/PBV/ABV/AAV */
+static void msvc64_to_32(const char *in, char *out, size_t cap)
 {
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                     (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { (ULONG_PTR)want - d, (ULONG_PTR)want + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
+    size_t i = 0, o = 0;
+    while (in[i] && o + 4 < cap) {
+        if (i >= 2 && in[i - 1] == '@' && in[i - 2] == '@' &&
+            (in[i] == 'Q' || in[i] == 'U' || in[i] == 'M' || in[i] == 'I' || in[i] == 'A') &&
+            in[i + 1] == 'E' && in[i + 2] == 'A' && in[i + 3] == 'A') {
+            out[o++] = in[i];
+            out[o++] = 'A';
+            out[o++] = 'E';
+            i += 4;
+            continue;
         }
+        if ((in[i] == 'P' || in[i] == 'A') && in[i + 1] == 'E' &&
+            (in[i + 2] == 'A' || in[i + 2] == 'B' || in[i + 2] == 'C' || in[i + 2] == 'D')) {
+            out[o++] = in[i];
+            out[o++] = in[i + 2];
+            i += 3;
+            continue;
+        }
+        out[o++] = in[i++];
     }
-    return NULL;
+    out[o] = '\0';
 }
+
+/* Compute an instruction-aligned position-independent prologue length >= need
+   for common MSVC x86 prologues. Returns 0 if an unsafe/unknown opcode is seen. */
+static int x86_prologue_len(const unsigned char *p, int need)
+{
+    int o = 0;
+    while (o < need && o < 24) {
+        unsigned char b = p[o];
+        if (b == 0x55 || (b >= 0x50 && b <= 0x57) || b == 0x90) {
+            o += 1; continue;                       /* push reg / nop */
+        }
+        if (b == 0x6A) { o += 2; continue; }        /* push imm8 */
+        if (b == 0x68) { o += 5; continue; }        /* push imm32 */
+        if (b == 0x8B && (p[o + 1] == 0xEC || p[o + 1] == 0xFF ||
+                          p[o + 1] == 0xF1 || p[o + 1] == 0xD9 ||
+                          p[o + 1] == 0xF9 || p[o + 1] == 0xC1)) {
+            o += 2; continue;                       /* mov reg, reg */
+        }
+        if (b == 0x8B && (p[o + 1] == 0x41 || p[o + 1] == 0x45 ||
+                          p[o + 1] == 0x4D || p[o + 1] == 0x51 ||
+                          p[o + 1] == 0x55 || p[o + 1] == 0x71)) {
+            o += 3; continue;                       /* mov reg, [reg+disp8] */
+        }
+        if (b == 0x8B && (p[o + 1] == 0x44 || p[o + 1] == 0x4C || p[o + 1] == 0x54) &&
+            p[o + 2] == 0x24) {
+            o += 4; continue;                       /* mov reg, [esp+disp8] */
+        }
+        if (b == 0x83 && (p[o + 1] == 0xEC || p[o + 1] == 0xE4)) {
+            o += 3; continue;                       /* sub/and esp, imm8 */
+        }
+        if (b == 0x81 && p[o + 1] == 0xEC) {
+            o += 6; continue;                       /* sub esp, imm32 */
+        }
+        if (b == 0x64 && p[o + 1] == 0xA1) {
+            o += 6; continue;                       /* mov eax, fs:[imm32] */
+        }
+        if (b == 0x33 && (p[o + 1] == 0xC0 || p[o + 1] == 0xC9 || p[o + 1] == 0xD2)) {
+            o += 2; continue;                       /* xor reg, reg */
+        }
+        return 0;                                   /* unrecognized or relative branch */
+    }
+    return (o >= need) ? o : 0;
+}
+#endif
 
 static void install_in(HMODULE gui, const char *name, int L,
                        void *handler, void **orig)
 {
     if (!gui) return;
+#if DETOUR_IS_X86
+    char sym32[256];
+    msvc64_to_32(name, sym32, sizeof(sym32));
+    unsigned char *real = (unsigned char *)GetProcAddress(gui, sym32);
+    if (!real) { flog("uihook: missing x86 export %s (from %s)", sym32, name); return; }
+    int L32 = x86_prologue_len(real, DETOUR_PATCH_SIZE);
+    if (L32 < DETOUR_PATCH_SIZE) {
+        flog("uihook: unsupported x86 prologue for %s (%02X %02X %02X %02X %02X)",
+             sym32, real[0], real[1], real[2], real[3], real[4]);
+        return;
+    }
+    if (!detour_install(real, L32, handler, orig, NULL, NULL, 0)) {
+        flog_err("uihook: detour_install failed %s", sym32);
+        return;
+    }
+    flog("uihook installed %s L=%d tr=%p", sym32, L32, *orig);
+#else
     unsigned char *real = (unsigned char *)GetProcAddress(gui, name);
     if (!real) { flog("uihook: missing export %s", name); return; }
-    if (L < 14) { flog("uihook: L<14 for %s", name); return; }
-
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("uihook: alloc failed %s", name); return; }
-    int o = 0;
-    memcpy(tr, real, L); o += L;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = real + L; o += 8;
-    *orig = tr;
-
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
-    flog("uihook installed %s L=%d tr=%p", name, L, tr);
+    if (L < DETOUR_PATCH_SIZE) { flog("uihook: L<%d for %s", DETOUR_PATCH_SIZE, name); return; }
+    if (!detour_install(real, L, handler, orig, NULL, NULL, 0)) {
+        flog_err("uihook: detour_install failed %s", name);
+        return;
+    }
+    flog("uihook installed %s L=%d tr=%p", name, L, *orig);
+#endif
 }
 
 static void install_one(const char *name, int L, void *handler, void **orig)
@@ -228,9 +286,9 @@ static const char *dbg_q2u(const QString *s)
 }
 
 #define H1(KEY, NAME, L, KIND)                                                 \
-typedef void (*fn1_##KEY)(void *, const QString *);                            \
+typedef void (QT_THISCALL *fn1_##KEY)(void *, const QString *);                \
 static fn1_##KEY o1_##KEY;                                                     \
-static void __cdecl h1_##KEY(void *self, const QString *s) {                   \
+static void QT_THISCALL h1_##KEY(void *self, const QString *s) {               \
     objreg_maybe_register(self, KIND, -1, s);                                  \
     QString r;                                                                 \
     if (xlate(s, &r)) o1_##KEY(self, &r); else o1_##KEY(self, s);              \
@@ -241,9 +299,9 @@ static void setup_##KEY(void) {                                                \
 
 /* Shape 2: (this, int column/index, const QString*) */
 #define H2(KEY, NAME, L, KIND)                                                 \
-typedef void (*fn2_##KEY)(void *, int, const QString *);                       \
+typedef void (QT_THISCALL *fn2_##KEY)(void *, int, const QString *);           \
 static fn2_##KEY o2_##KEY;                                                     \
-static void __cdecl h2_##KEY(void *self, int c, const QString *s) {            \
+static void QT_THISCALL h2_##KEY(void *self, int c, const QString *s) {        \
     objreg_maybe_register(self, KIND, c, s);                                   \
     QString r;                                                                 \
     if (xlate(s, &r)) o2_##KEY(self, c, &r); else o2_##KEY(self, c, s);        \
@@ -388,9 +446,9 @@ static bool wlab_known(void *lab)
 extern "C" bool uihook_wlab_known(void *lab) { return wlab_known(lab); }
 
 /* QLabel::setText: original hook + sweep ticker */
-typedef void (*fn_lbl_setText)(void *, const QString *);
+typedef void (QT_THISCALL *fn_lbl_setText)(void *, const QString *);
 static fn_lbl_setText orig_lbl_setText;
-static void __cdecl our_lbl_setText(void *self, const QString *s)
+static void QT_THISCALL our_lbl_setText(void *self, const QString *s)
 {
     objreg_maybe_register(self, OBJ_LABEL, -1, s);
     /* TRACE every QLabel::setText (diagnostic; flog is line-buffered). */
@@ -453,11 +511,11 @@ static void setup_LabelText(void)
 }
 
 /* paintEvent ticker. */
-typedef void (*fn_paintEvent)(void *, void *);
+typedef void (QT_THISCALL *fn_paintEvent)(void *, void *);
 static fn_paintEvent orig_paintEvent;
 static long g_poll_cnt = 0;
 static void uihook_welcome_catchup(void);
-static void __cdecl our_paintEvent(void *self, void *pe)
+static void QT_THISCALL our_paintEvent(void *self, void *pe)
 {
     orig_paintEvent(self, pe);
     cit_pump();
@@ -501,9 +559,9 @@ static void setup_PaintEvent(void)
 
 /* QDialog::exec: synchronous sweep before modal loop starts.
    ?exec@QDialog@@QEAAHXZ -- int exec() */
-typedef int (*fn_dialog_exec)(void *);
+typedef int (QT_THISCALL *fn_dialog_exec)(void *);
 static fn_dialog_exec orig_dialog_exec;
-static int __cdecl our_dialog_exec(void *self)
+static int QT_THISCALL our_dialog_exec(void *self)
 {
     /* children of the dialog are fully constructed before exec(); run the
        universal property sweep so the very first paint is localized */
@@ -532,9 +590,9 @@ static void setup_DialogExec(void)
                 (void *)our_dialog_exec, (void **)&orig_dialog_exec);
 }
 /* WindowTitle: translate title (sweep removed -- caused AV on startup) */
-typedef void (*fn_setWindowTitle)(void *, const QString *);
+typedef void (QT_THISCALL *fn_setWindowTitle)(void *, const QString *);
 static fn_setWindowTitle orig_setWindowTitle;
-static void __cdecl our_setWindowTitle(void *self, const QString *s)
+static void QT_THISCALL our_setWindowTitle(void *self, const QString *s)
 {
     objreg_maybe_register(self, OBJ_WINTITLE, -1, s);
     /* Runtime caption re-sets (e.g. Design Summary reload) can carry both the
@@ -567,9 +625,9 @@ H1(GroupBox,     "?setTitle@QGroupBox@@QEAAXAEBVQString@@@Z",        15, OBJ_GRO
 H2(TreeItem,     "?setText@QTreeWidgetItem@@QEAAXHAEBVQString@@@Z",  15, OBJ_TREEITEM)
 H1(TableItem,    "?setText@QTableWidgetItem@@QEAAXAEBVQString@@@Z",  18, OBJ_TABLEITEM)
 /* Button setText: original + sweep ticker */
-typedef void (*fn_btn_setText)(void *, const QString *);
+typedef void (QT_THISCALL *fn_btn_setText)(void *, const QString *);
 static fn_btn_setText orig_btn_setText;
-static void __cdecl our_btn_setText(void *self, const QString *s)
+static void QT_THISCALL our_btn_setText(void *self, const QString *s)
 {
     objreg_maybe_register(self, OBJ_BUTTON, -1, s);
     QString r;
@@ -583,9 +641,9 @@ static void setup_Button(void)
 }
 H2(TabText,      "?setTabText@QTabWidget@@QEAAXHAEBVQString@@@Z",    20, OBJ_TABTEXT)
 /* Action setText: original + sweep ticker */
-typedef void (*fn_act_setText)(void *, const QString *);
+typedef void (QT_THISCALL *fn_act_setText)(void *, const QString *);
 static fn_act_setText orig_act_setText;
-static void __cdecl our_act_setText(void *self, const QString *s)
+static void QT_THISCALL our_act_setText(void *self, const QString *s)
 {
     objreg_maybe_register(self, OBJ_ACTION, -1, s);
     if (lang_debug() && g_qt.toUtf8 && g_qt.ba_constData) {
@@ -630,9 +688,9 @@ static void setup_ActionText(void)
 }
 /* R-01: QMessageBox body text (Tcl dpm_DisplayMessageBox goes here, not QLabel::setText) */
 /* QMessageBox::setText / setInformativeText -- with diagnostic logging */
-typedef void (*fn_qmsg_setText)(void *, const QString *);
+typedef void (QT_THISCALL *fn_qmsg_setText)(void *, const QString *);
 static fn_qmsg_setText orig_qmsg_setText;
-static void __cdecl our_qmsg_setText(void *self, const QString *s)
+static void QT_THISCALL our_qmsg_setText(void *self, const QString *s)
 {
     if (g_qt.qstring_unicode) {
         const unsigned short *u = g_qt.qstring_unicode(s);
@@ -654,7 +712,7 @@ static void setup_MsgBoxText(void)
 }
 
 static fn_qmsg_setText orig_qmsg_info;
-static void __cdecl our_qmsg_info(void *self, const QString *s)
+static void QT_THISCALL our_qmsg_info(void *self, const QString *s)
 {
     if (g_qt.qstring_unicode) {
         const unsigned short *u = g_qt.qstring_unicode(s);
@@ -707,13 +765,13 @@ static void setup_MsgBoxCtor(void)
 
 /* QLabel::paintEvent: fix mojibake on first paint of qt_msgbox_label.
    ?paintEvent@QLabel@@MEAAXPEAVQPaintEvent@@@Z */
-typedef void (*fn_lbl_paint)(void *, void *);
+typedef void (QT_THISCALL *fn_lbl_paint)(void *, void *);
 static fn_lbl_paint orig_lbl_paint;
 #define MAX_LBL 256
 static void *g_attempted[MAX_LBL];
 static int g_nattempted = 0;
 
-static void __cdecl our_lbl_paint(void *self, void *pe)
+static void QT_THISCALL our_lbl_paint(void *self, void *pe)
 {
     int seen = 0;
     for (int i = 0; i < g_nattempted; ++i)
@@ -779,9 +837,9 @@ static void app_push(AppStore *a, const char *u)
     a->ch[a->n++] = _strdup(u ? u : "");
 }
 
-typedef void (*fn_append)(void *, const QString *);
+typedef void (QT_THISCALL *fn_append)(void *, const QString *);
 static fn_append orig_append;
-static void __cdecl our_append(void *self, const QString *s)
+static void QT_THISCALL our_append(void *self, const QString *s)
 {
     QByteArray ba;
     const char *u = NULL;
@@ -820,7 +878,7 @@ static void setup_TextAppend(void)
 
 /* Clear and re-append every remembered Getting-Started browser for the
    CURRENT language. Called on the GUI thread by a language switch. */
-typedef void (*fn_setHtml)(void *, const QString *);
+typedef void (QT_THISCALL *fn_setHtml)(void *, const QString *);
 static fn_setHtml orig_setHtml;
 extern "C" int tiphook_is_tip_browser(void *w);
 static int disc_obj_live(void *obj);   /* defined near disc_walk */
@@ -853,6 +911,9 @@ extern "C" void uihook_rerender_appends(void)
    then jumps to the absolute jmp target. Handler shape: (this, QString*). */
 static void install_jmp_thunk(const char *name, void *handler, void **orig)
 {
+#if DETOUR_IS_X86
+    install_one(name, DETOUR_PATCH_SIZE, handler, orig);
+#else
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
     if (!gui) return;
     unsigned char *real = (unsigned char *)GetProcAddress(gui, name);
@@ -863,29 +924,25 @@ static void install_jmp_thunk(const char *name, void *handler, void **orig)
     long rel = (long) *(int *)(real + e9 + 1);
     unsigned char *target = real + e9 + 5 + rel;
 
-    unsigned char *tr = (unsigned char *)alloc_near(real);
+    unsigned char *tr = (unsigned char *)os_mem_alloc_near(real, 64);
     if (!tr) { flog_err("thunk: alloc failed %s", name); return; }
     int o = 0;
     memcpy(tr, real, e9); o += e9;                 /* PI prefix */
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = target; o += 8;
+    detour_emit_jump(tr + o, target);
     *orig = tr;
 
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+    unsigned long oldp = 0;
+    if (!os_mem_protect_rwx(real, DETOUR_PATCH_SIZE, &oldp)) return;
+    detour_emit_jump(real, handler);
+    os_mem_protect_restore(real, DETOUR_PATCH_SIZE, oldp);
+    os_mem_flush_icache(real, DETOUR_PATCH_SIZE);
     flog("thunk installed %s prefix=%d", name, e9);
+#endif
 }
 
-typedef void (*fn_insPlain)(void *, const QString *);
+typedef void (QT_THISCALL *fn_insPlain)(void *, const QString *);
 static fn_insPlain orig_insPlain;
-static void __cdecl our_insPlain(void *self, const QString *s)
+static void QT_THISCALL our_insPlain(void *self, const QString *s)
 {
     if (iseln_lang_idx() != 0 && g_qt.toUtf8 && g_qt.ba_constData &&
         g_qt.fromUtf8) {
@@ -1304,7 +1361,7 @@ static void dump_html_proc(const char *u)
     CloseHandle(h);
 }
 
-static void __cdecl our_setHtml(void *self, const QString *s)
+static void QT_THISCALL our_setHtml(void *self, const QString *s)
 {
     /* Tip of the Day QTextBrowser is owned exclusively by tiphook (which
        loads localized tips_<code>/tipN.html via setSource). Never double-process
@@ -1406,9 +1463,9 @@ static void wset_store(void *te, const char *raw, int rendered_lang)
     free(w->raw); w->raw = _strdup(raw ? raw : "");
     if (rendered_lang >= 0) w->last_lang = rendered_lang;
 }
-typedef void (*fn_teSetText)(void *, const QString *);
+typedef void (QT_THISCALL *fn_teSetText)(void *, const QString *);
 static fn_teSetText orig_teSetText;
-static void __cdecl our_teSetText(void *self, const QString *s)
+static void QT_THISCALL our_teSetText(void *self, const QString *s)
 {
     QByteArray ba; const char *u = NULL;
     if (g_qt.toUtf8 && g_qt.ba_constData) {
@@ -1712,9 +1769,9 @@ extern "C" void uihook_rerender_wlab(void)
 
 /* QLabel(QString text, QWidget* parent, QFlags) ctor: catches labels whose
    text is supplied at construction (e.g. "No Processes Running"). */
-typedef void (*fn_lblCtor)(void *, const QString *, void *, int);
+typedef void (QT_THISCALL *fn_lblCtor)(void *, const QString *, void *, int);
 static fn_lblCtor orig_lblCtor;
-static void* __cdecl our_lblCtor(void *self, const QString *s, void *parent, int fl)
+static void* QT_THISCALL our_lblCtor(void *self, const QString *s, void *parent, int fl)
 {
     QString r;
     if (xlate(s, &r)) orig_lblCtor(self, &r, parent, fl);
@@ -1730,9 +1787,9 @@ static void setup_lblCtor(void)
 
 /* QLineEdit(QString text, QWidget* parent) ctor: read-only/no-frame line edits
    are used as display labels (e.g. "No Processes Running"). */
-typedef void (*fn_leCtor)(void *, const QString *, void *);
+typedef void (QT_THISCALL *fn_leCtor)(void *, const QString *, void *);
 static fn_leCtor orig_leCtor;
-static void* __cdecl our_leCtor(void *self, const QString *s, void *parent)
+static void* QT_THISCALL our_leCtor(void *self, const QString *s, void *parent)
 {
     QString r;
     if (xlate(s, &r)) orig_leCtor(self, &r, parent);
@@ -1802,7 +1859,7 @@ static void sci_push_ins(SciStore *q, const char *u, int pos)
 
 /* SciEdit4::length() -> int : used to re-anchor append-only console inserts
    to the real end-of-document after a hot-switch re-render. */
-typedef int (*fn_sciLen)(void *);
+typedef int (QT_THISCALL *fn_sciLen)(void *);
 static fn_sciLen orig_sciLen;
 static fn_sciLen sci_len_resolved(void)
 {
@@ -1816,9 +1873,9 @@ static fn_sciLen sci_len_resolved(void)
 /* SciEdit4::appendText: the Scintilla-based transcript/console appends each
    line through here (libGc_Console4). Translate known fixed lines.
    Shape (this, const QString& text, bool, const QString&) */
-typedef void (*fn_sciAppend)(void *, const QString *, int, const QString *);
+typedef void (QT_THISCALL *fn_sciAppend)(void *, const QString *, int, const QString *);
 static fn_sciAppend orig_sciAppend;
-static void __cdecl our_sciAppend(void *self, const QString *s, int flag,
+static void QT_THISCALL our_sciAppend(void *self, const QString *s, int flag,
                                   const QString *s2)
 {
     QByteArray ba, ba2;
@@ -1840,9 +1897,9 @@ static void __cdecl our_sciAppend(void *self, const QString *s, int flag,
 }
 /* SciEdit4::insertText(int pos, const QString&): another path used by the
    console to add a line. Translate the text argument. */
-typedef void (*fn_sciInsert)(void *, int, const QString *);
+typedef void (QT_THISCALL *fn_sciInsert)(void *, int, const QString *);
 static fn_sciInsert orig_sciInsert;
-static void __cdecl our_sciInsert(void *self, int pos, const QString *s)
+static void QT_THISCALL our_sciInsert(void *self, int pos, const QString *s)
 {
     QByteArray ba;
     const char *u = NULL;
@@ -1871,9 +1928,9 @@ static void __cdecl our_sciInsert(void *self, int pos, const QString *s)
 }
 
 /* Clear and re-emit every console transcript for the current language. */
-typedef void (*fn_sciClear)(void *);
+typedef void (QT_THISCALL *fn_sciClear)(void *);
 static fn_sciClear orig_sciClear;
-typedef void (*fn_sciSetText)(void *, const QString *);
+typedef void (QT_THISCALL *fn_sciSetText)(void *, const QString *);
 static fn_sciSetText orig_sciSetText;
 static fn_sciSetText sci_settext_resolved(void)
 {
@@ -1883,8 +1940,8 @@ static fn_sciSetText sci_settext_resolved(void)
                 m, "?setText@SciEdit4@@QEAAXAEBVQString@@@Z");
     return orig_sciSetText;
 }
-typedef int (*fn_sciIsRO)(void *);
-typedef void (*fn_sciSetRO)(void *, int);
+typedef int (QT_THISCALL *fn_sciIsRO)(void *);
+typedef void (QT_THISCALL *fn_sciSetRO)(void *, int);
 static fn_sciIsRO orig_sciIsRO;
 static fn_sciSetRO orig_sciSetRO;
 static void sci_ro_resolved(void)
@@ -1985,9 +2042,9 @@ extern "C" void uihook_rerender_sciconsole(void)
 /* QAction text ctor: QAction(const QString& text, QObject* parent). Some menu
    items (e.g. the Window menu) are created with text in the ctor, never calling
    setText. Translate the text argument. Shape (this, const QString&, QObject*). */
-typedef void (*fn_actCtor)(void *, const QString *, void *);
+typedef void (QT_THISCALL *fn_actCtor)(void *, const QString *, void *);
 static fn_actCtor orig_actCtor;
-static void* __cdecl our_actCtor(void *self, const QString *s, void *parent)
+static void* QT_THISCALL our_actCtor(void *self, const QString *s, void *parent)
 {
     QString r;
     if (xlate(s, &r)) orig_actCtor(self, &r, parent);
@@ -2004,9 +2061,9 @@ static void setup_actCtor(void)
 /* QLineEdit::setText: a jmp thunk (prefix 11). Needed because the status line
    "No Processes Running" is reset via setText after a process finishes (the
    ctor hook only covers the initial value). Shape H1 (this, const QString&). */
-typedef void (*fn_leSet)(void *, const QString *);
+typedef void (QT_THISCALL *fn_leSet)(void *, const QString *);
 static fn_leSet orig_leSet;
-static void __cdecl our_leSet(void *self, const QString *s)
+static void QT_THISCALL our_leSet(void *self, const QString *s)
 {
     QString r;
     if (xlate(s, &r)) orig_leSet(self, &r);
@@ -2138,10 +2195,10 @@ static void setup_QmbStatic(void)
 /* QMessageBox ctor detour: fix mojibake in title/text QString params.
    Ctor 1 (title-first): ??0QMessageBox@@QEAA@AEBVQString@@0W4Icon@0@HHH...
      rcx=this, rdx=&title, r8=&text, r9d=Icon */
-typedef void (*fn_qmb_ctor_t)(void *self, const QString *title, const QString *text,
-                                int icon, int btn1, int btn2, void *parent, void *flags);
+typedef void (QT_THISCALL *fn_qmb_ctor_t)(void *self, const QString *title, const QString *text,
+                                          int icon, int btn1, int btn2, void *parent, void *flags);
 static fn_qmb_ctor_t orig_qmb_ctor_t;
-static void* __cdecl our_qmb_ctor_t(void *self, const QString *t, const QString *x,
+static void* QT_THISCALL our_qmb_ctor_t(void *self, const QString *t, const QString *x,
                                    int icon, int b1, int b2, void *p, void *f) {
     flog("QDCTOR kind=title-first qlen=%d", t ? *(int*)((unsigned char*)t+4) : -1);
     fix_qstring_mojibake(t, "ctor-title");
@@ -2153,10 +2210,10 @@ static void* __cdecl our_qmb_ctor_t(void *self, const QString *t, const QString 
 
 /* Ctor 2 (icon-first): ??0QMessageBox@@QEAA@W4Icon@0@AEBVQString@@1...
      rcx=this, rdx=Icon(int), r8=&title, r9=&text */
-typedef void (*fn_qmb_ctor_i)(void *self, int icon, const QString *title, const QString *text,
-                                void *btnFlags, void *parent, void *winFlags);
+typedef void (QT_THISCALL *fn_qmb_ctor_i)(void *self, int icon, const QString *title, const QString *text,
+                                          void *btnFlags, void *parent, void *winFlags);
 static fn_qmb_ctor_i orig_qmb_ctor_i;
-static void* __cdecl our_qmb_ctor_i(void *self, int icon, const QString *t, const QString *x,
+static void* QT_THISCALL our_qmb_ctor_i(void *self, int icon, const QString *t, const QString *x,
                                    void *bf, void *p, void *wf) {
     flog("QDCTOR kind=icon-first qlen=%d", t ? *(int*)((unsigned char*)t+4) : -1);
     fix_qstring_mojibake(t, "ctor-title");
@@ -2232,9 +2289,9 @@ extern "C" void uihook_apply(int kind, void *obj, int col, const QString *q)
    shown (Recent Files / ToolBarListMenu / right-click context menus).
    ?popup@QMenu@@QEAAXAEBVQPoint@@PEAVQAction@@@Z
    void popup(const QPoint&, QAction*) */
-typedef void (*fn_menu_popup)(void *, const void *, void *);
+typedef void (QT_THISCALL *fn_menu_popup)(void *, const void *, void *);
 static fn_menu_popup orig_menu_popup;
-static void __cdecl our_menu_popup(void *self, const void *pos, void *at)
+static void QT_THISCALL our_menu_popup(void *self, const void *pos, void *at)
 {
     orig_menu_popup(self, pos, at);
     installer_sweep_one(self);
@@ -2253,9 +2310,9 @@ static void setup_MenuPopup(void)
    is fully constructed so Destroy filters / hot-switch replay cover them. */
 
 /* QPushButton(const QString&, QWidget*) */
-typedef void (*fn_ctor_s)(void *, const QString *, void *);
+typedef void (QT_THISCALL *fn_ctor_s)(void *, const QString *, void *);
 static fn_ctor_s orig_pb1Ctor;
-static void* __cdecl our_pb1Ctor(void *self, const QString *s, void *parent)
+static void* QT_THISCALL our_pb1Ctor(void *self, const QString *s, void *parent)
 {
     QString r;
     if (xlate(s, &r)) orig_pb1Ctor(self, &r, parent);
@@ -2264,9 +2321,9 @@ static void* __cdecl our_pb1Ctor(void *self, const QString *s, void *parent)
     return self;
 }
 /* QPushButton(const QIcon&, const QString&, QWidget*) */
-typedef void (*fn_ctor_is)(void *, const void *, const QString *, void *);
+typedef void (QT_THISCALL *fn_ctor_is)(void *, const void *, const QString *, void *);
 static fn_ctor_is orig_pb2Ctor;
-static void* __cdecl our_pb2Ctor(void *self, const void *ic, const QString *s, void *parent)
+static void* QT_THISCALL our_pb2Ctor(void *self, const void *ic, const QString *s, void *parent)
 {
     QString r;
     if (xlate(s, &r)) orig_pb2Ctor(self, ic, &r, parent);
@@ -2276,7 +2333,7 @@ static void* __cdecl our_pb2Ctor(void *self, const void *ic, const QString *s, v
 }
 /* QCheckBox / QRadioButton (const QString&, QWidget*) */
 static fn_ctor_s orig_cbCtor, orig_rbCtor;
-static void* __cdecl our_cbCtor(void *self, const QString *s, void *parent)
+static void* QT_THISCALL our_cbCtor(void *self, const QString *s, void *parent)
 {
     QString r;
     if (xlate(s, &r)) orig_cbCtor(self, &r, parent);
@@ -2284,7 +2341,7 @@ static void* __cdecl our_cbCtor(void *self, const QString *s, void *parent)
     objreg_maybe_register(self, OBJ_BUTTON, -1, s);
     return self;
 }
-static void* __cdecl our_rbCtor(void *self, const QString *s, void *parent)
+static void* QT_THISCALL our_rbCtor(void *self, const QString *s, void *parent)
 {
     QString r;
     if (xlate(s, &r)) orig_rbCtor(self, &r, parent);
@@ -2294,7 +2351,7 @@ static void* __cdecl our_rbCtor(void *self, const QString *s, void *parent)
 }
 /* QGroupBox(const QString&, QWidget*) */
 static fn_ctor_s orig_gbCtor;
-static void* __cdecl our_gbCtor(void *self, const QString *s, void *parent)
+static void* QT_THISCALL our_gbCtor(void *self, const QString *s, void *parent)
 {
     QString r;
     if (xlate(s, &r)) orig_gbCtor(self, &r, parent);
@@ -2320,9 +2377,9 @@ static void setup_v135_ctors(void)
 /* ---- QWidget::setVisible: after a window/page becomes visible, sweep.
    Covers non-modal dialogs and stacked widget page changes (which call
    QWidget::setVisible directly on the new page). */
-typedef void (*fn_setVisible)(void *, unsigned char);
+typedef void (QT_THISCALL *fn_setVisible)(void *, unsigned char);
 static fn_setVisible orig_setVisible;
-static void __cdecl our_setVisible(void *self, unsigned char vis)
+static void QT_THISCALL our_setVisible(void *self, unsigned char vis)
 {
     orig_setVisible(self, vis);
     if (vis && iseln_lang_idx() != 0) {
@@ -2341,17 +2398,17 @@ static void setup_v135_visible(void)
    switched internally (setCurrentIndex/setCurrentWidget) without a visible
    showEvent on the new page body, so a freshly shown page was missed by the
    cold-start sweep. Re-enqueue the owning window for a deferred full sweep. */
-typedef void (*fn_stackSetIndex)(void *, int);
+typedef void (QT_THISCALL *fn_stackSetIndex)(void *, int);
 static fn_stackSetIndex orig_stackSetIndex;
-static void __cdecl our_stackSetIndex(void *self, int idx)
+static void QT_THISCALL our_stackSetIndex(void *self, int idx)
 {
     orig_stackSetIndex(self, idx);
     flog("stack setCurrentIndex idx=%d self=%p", idx, self);
     if (self) livetrans_notify_page(self);
 }
-typedef void (*fn_stackSetWidget)(void *, void *);
+typedef void (QT_THISCALL *fn_stackSetWidget)(void *, void *);
 static fn_stackSetWidget orig_stackSetWidget;
-static void __cdecl our_stackSetWidget(void *self, void *w)
+static void QT_THISCALL our_stackSetWidget(void *self, void *w)
 {
     orig_stackSetWidget(self, w);
     flog("stack setCurrentWidget self=%p page=%p", self, w);
@@ -2371,9 +2428,9 @@ static void setup_stackpage(void)
    backed by an enumerated item (wizard product-category "All" sentinel).
    Record the authoritative English keyed (combo,-1) and translate forward.
    L=18 is the verified prologue boundary (sub/mov/mov/test). */
-typedef void (*fn_cbSetEdit)(void *, const QString *);
+typedef void (QT_THISCALL *fn_cbSetEdit)(void *, const QString *);
 static fn_cbSetEdit orig_cbSetEdit;
-static void __cdecl our_cbSetEdit(void *self, const QString *s)
+static void QT_THISCALL our_cbSetEdit(void *self, const QString *s)
 {
     if (self && s && iseln_lang_idx() != 0 && g_qt.toUtf8 && g_qt.ba_constData) {
         QByteArray ba0; g_qt.toUtf8(s, &ba0);
@@ -2404,9 +2461,9 @@ static void setup_cbSetEdit(void)
 /* ---- tip setters (toolTip / statusTip / whatsThis): translate, no
    registry (hot-switch re-reads them via the property sweep). */
 #define H1_NOREG(KEY, NAME, L)                                                 \
-typedef void (*fn1n_##KEY)(void *, const QString *);                            \
-static fn1n_##KEY o1n_##KEY;                                                    \
-static void __cdecl h1n_##KEY(void *self, const QString *s) {                   \
+typedef void (QT_THISCALL *fn1n_##KEY)(void *, const QString *);               \
+static fn1n_##KEY o1n_##KEY;                                                   \
+static void QT_THISCALL h1n_##KEY(void *self, const QString *s) {              \
     static int s_##KEY##_n = 0;                                                \
     if (!self || s_##KEY##_n < 200) {                                          \
         ++s_##KEY##_n;                                                         \
@@ -2425,10 +2482,14 @@ H1_NOREG(AToolTip,  "?setToolTip@QAction@@QEAAXAEBVQString@@@Z",  15)
 H1_NOREG(AStatus,   "?setStatusTip@QAction@@QEAAXAEBVQString@@@Z", 15)
 H1_NOREG(AWhats,    "?setWhatsThis@QAction@@QEAAXAEBVQString@@@Z", 15)
 
-/* QWidget::setStatusTip/setWhatsThis are 14-byte FF25 import thunks:
+/* QWidget::setStatusTip/setWhatsThis are 14-byte FF25 import thunks on x64:
    8-byte PI prefix, then FF 25 rip-relative indirect jump. */
 static void install_ff25(const char *name, int prefix, void *handler, void **orig)
 {
+#if DETOUR_IS_X86
+    (void)prefix;
+    install_one(name, DETOUR_PATCH_SIZE, handler, orig);
+#else
     unsigned char *real = (unsigned char *)GetProcAddress(
         GetModuleHandleW(L"libQt_Gui.dll"), name);
     if (!real) { flog("ff25: missing %s", name); return; }
@@ -2438,32 +2499,28 @@ static void install_ff25(const char *name, int prefix, void *handler, void **ori
     }
     long rel = *(long *)(real + prefix + 2);
     unsigned char *target = real + prefix + 6 + rel;
-    unsigned char *tr = (unsigned char *)alloc_near(real);
+    unsigned char *tr = (unsigned char *)os_mem_alloc_near(real, 64);
     if (!tr) { flog_err("ff25: alloc failed %s", name); return; }
     int o = 0;
     memcpy(tr, real, prefix); o += prefix;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = target; o += 8;
+    detour_emit_jump(tr + o, target);
     *orig = tr;
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = handler; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+    unsigned long oldp = 0;
+    if (!os_mem_protect_rwx(real, DETOUR_PATCH_SIZE, &oldp)) return;
+    detour_emit_jump(real, handler);
+    os_mem_protect_restore(real, DETOUR_PATCH_SIZE, oldp);
+    os_mem_flush_icache(real, DETOUR_PATCH_SIZE);
     flog("ff25 installed %s prefix=%d", name, prefix);
+#endif
 }
-typedef void (*fn_wtip)(void *, const QString *);
+typedef void (QT_THISCALL *fn_wtip)(void *, const QString *);
 static fn_wtip orig_WStatus, orig_WWhats;
-static void __cdecl our_WStatus(void *self, const QString *s)
+static void QT_THISCALL our_WStatus(void *self, const QString *s)
 {
     QString r;
     if (xlate(s, &r)) orig_WStatus(self, &r); else orig_WStatus(self, s);
 }
-static void __cdecl our_WWhats(void *self, const QString *s)
+static void QT_THISCALL our_WWhats(void *self, const QString *s)
 {
     QString r;
     if (xlate(s, &r)) orig_WWhats(self, &r); else orig_WWhats(self, s);

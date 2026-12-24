@@ -145,15 +145,24 @@ static int in_range(unsigned long long a, unsigned long long lo,
     return (a >= lo && a <= hi);
 }
 
+static uintptr_t get_current_stack_base(void)
+{
+#if defined(_M_IX86) || defined(__i386__)
+    return (uintptr_t)__readfsdword(0x04); /* 32-bit TEB.NtTib.StackBase */
+#else
+    return (uintptr_t)__readgsqword(0x08); /* 64-bit TEB.NtTib.StackBase */
+#endif
+}
+
 static int current_thread_stack_contains(unsigned long long a)
 {
-    unsigned long long base = (unsigned long long)__readgsqword(0x08); /* StackBase */
+    unsigned long long base = (unsigned long long)get_current_stack_base();
     if (!base) return 0;
     unsigned long long lo = base - 0x100000;   /* 1 MiB default reserve */
     MEMORY_BASIC_INFORMATION mbi;
-    if (VirtualQuery((void *)(base - 1), &mbi, sizeof(mbi)) &&
-        mbi.AllocationBase && (unsigned long long)mbi.AllocationBase < base)
-        lo = (unsigned long long)mbi.AllocationBase;
+    if (VirtualQuery((void *)(uintptr_t)(base - 1), &mbi, sizeof(mbi)) &&
+        mbi.AllocationBase && (unsigned long long)(uintptr_t)mbi.AllocationBase < base)
+        lo = (unsigned long long)(uintptr_t)mbi.AllocationBase;
     return in_range(a, lo, base);
 }
 
@@ -173,13 +182,13 @@ static void refresh_stack_ranges(void)
     if (g_stack_n && now - g_stack_cached_at < 1500) return;
     g_stack_cached_at = now;
     g_stack_n = 0;
-    unsigned long long cur = (unsigned long long)__readgsqword(0x08);
+    unsigned long long cur = (unsigned long long)get_current_stack_base();
     if (cur) {
         unsigned long long lo = cur - 0x100000;
         MEMORY_BASIC_INFORMATION mbi;
-        if (VirtualQuery((void *)(cur - 1), &mbi, sizeof(mbi)) &&
-            mbi.AllocationBase && (unsigned long long)mbi.AllocationBase < cur)
-            lo = (unsigned long long)mbi.AllocationBase;
+        if (VirtualQuery((void *)(uintptr_t)(cur - 1), &mbi, sizeof(mbi)) &&
+            mbi.AllocationBase && (unsigned long long)(uintptr_t)mbi.AllocationBase < cur)
+            lo = (unsigned long long)(uintptr_t)mbi.AllocationBase;
         g_stack_ranges[g_stack_n].lo = lo;
         g_stack_ranges[g_stack_n].hi = cur;
         ++g_stack_n;
@@ -201,18 +210,23 @@ static void refresh_stack_ranges(void)
                 struct ISE_THREAD_BASIC_INFO tbi; memset(&tbi, 0, sizeof(tbi));
                 if (pNtQIT(th, 0 /*ThreadBasicInformation*/, &tbi, sizeof(tbi), NULL) == 0
                     && tbi.TebBaseAddress) {
-                    unsigned long long sb = 0, sl = 0;
+                    uintptr_t sb_p = 0, sl_p = 0;
                     SIZE_T nr = 0;
+                    /* TEB.NtTib.StackBase is +0x04 (x86) / +0x08 (x64);
+                       StackLimit is +0x08 (x86) / +0x10 (x64). */
+                    const size_t sb_off = sizeof(void *);
+                    const size_t sl_off = 2 * sizeof(void *);
                     if (ReadProcessMemory(GetCurrentProcess(),
-                            (char *)tbi.TebBaseAddress + 0x08, &sb, 8, &nr) &&
+                            (char *)tbi.TebBaseAddress + sb_off, &sb_p, sizeof(void *), &nr) &&
                         ReadProcessMemory(GetCurrentProcess(),
-                            (char *)tbi.TebBaseAddress + 0x10, &sl, 8, &nr) && sb) {
+                            (char *)tbi.TebBaseAddress + sl_off, &sl_p, sizeof(void *), &nr) && sb_p) {
+                        unsigned long long sb = (unsigned long long)sb_p;
                         unsigned long long lo = sb - 0x100000;
                         MEMORY_BASIC_INFORMATION m2;
-                        if (VirtualQuery((void *)(sb - 1), &m2, sizeof(m2)) &&
+                        if (VirtualQuery((void *)(uintptr_t)(sb - 1), &m2, sizeof(m2)) &&
                             m2.AllocationBase &&
-                            (unsigned long long)m2.AllocationBase < sb)
-                            lo = (unsigned long long)m2.AllocationBase;
+                            (unsigned long long)(uintptr_t)m2.AllocationBase < sb)
+                            lo = (unsigned long long)(uintptr_t)m2.AllocationBase;
                         if (g_stack_n < 128) {
                             g_stack_ranges[g_stack_n].lo = lo;
                             g_stack_ranges[g_stack_n].hi = sb;
@@ -229,7 +243,7 @@ static void refresh_stack_ranges(void)
 
 static int is_stack_addr(const void *p)
 {
-    unsigned long long a = (unsigned long long)p;
+    unsigned long long a = (unsigned long long)(uintptr_t)p;
     if (current_thread_stack_contains(a)) return 1;
     refresh_stack_ranges();
     for (int i = 0; i < g_stack_n; ++i)
@@ -990,8 +1004,8 @@ static void process_tree(void *obj)
     /* A model-less view (mid-construction) faults in QTreeWidget accessors. */
     g_tw_stage = "tree_model";
     if (g_qt.view_model && g_qt.view_model(obj) == NULL) return;
-    int (*tree_cc)(const void *) = g_qt.tree_columnCount ? g_qt.tree_columnCount
-                                                         : g_qt.tw_columnCount;
+    int (QT_THISCALL *tree_cc)(const void *) = g_qt.tree_columnCount ? g_qt.tree_columnCount
+                                                                     : g_qt.tw_columnCount;
     if (tree_cc) {
         g_tw_stage = "tree_cc";
         int cc = tree_cc(obj);
@@ -1351,7 +1365,7 @@ static int console_dock_canonical(const char *title, char *out, int outn)
     return 1;
 }
 
-static void tab_read(void (*txt)(const void *, void *, int),
+static void tab_read(void (QT_THISCALL *txt)(const void *, void *, int),
                      void *obj, int i, char *buf, int cap)
 {
     buf[0] = 0;
@@ -1362,9 +1376,9 @@ static void tab_read(void (*txt)(const void *, void *, int),
 }
 
 static void process_tabs_impl(void *obj,
-    int (*cnt)(const void *),
-    void (*txt)(const void *, void *, int),
-    void (*setxt)(void *, int, const QString *),
+    int (QT_THISCALL *cnt)(const void *),
+    void (QT_THISCALL *txt)(const void *, void *, int),
+    void (QT_THISCALL *setxt)(void *, int, const QString *),
     const char *cls)
 {
     g_tw_stage = cls;

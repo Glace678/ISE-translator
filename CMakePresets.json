@@ -1,0 +1,87 @@
+{
+  "version": 4,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "nt64",
+      "displayName": "Windows x64 (nt64, MinGW-w64)",
+      "description": "64-bit Windows ISE 14.7 proxy DLL and launcher",
+      "binaryDir": "${sourceDir}/build/nt64",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw64.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ISELANG_TARGET_XP": "OFF",
+        "ISELANG_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "nt",
+      "displayName": "Windows x86 32-bit (nt, MinGW-w64 i686)",
+      "description": "32-bit Windows ISE 14.7 proxy DLL and launcher",
+      "binaryDir": "${sourceDir}/build/nt",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw32.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ISELANG_TARGET_XP": "ON",
+        "ISELANG_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "nt64_xp",
+      "displayName": "Windows XP x64 / Server 2003 (nt64_xp, MinGW-w64)",
+      "description": "64-bit Windows XP/2003 MSVCRT proxy DLL (subsystem 5.2)",
+      "binaryDir": "${sourceDir}/build/nt64_xp",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw64-xp.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ISELANG_TARGET_XP": "ON",
+        "ISELANG_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "lin64",
+      "displayName": "Linux x86-64 (lin64, GCC)",
+      "description": "64-bit Linux native ELF LD_PRELOAD backend and tests",
+      "binaryDir": "${sourceDir}/build/lin64",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-x86_64.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ISELANG_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "lin",
+      "displayName": "Linux i686 32-bit (lin, GCC -m32)",
+      "description": "32-bit Linux native ELF LD_PRELOAD backend and 32-bit ABI tests",
+      "binaryDir": "${sourceDir}/build/lin",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-i686.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ISELANG_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "nt64", "configurePreset": "nt64" },
+    { "name": "nt", "configurePreset": "nt" },
+    { "name": "nt64_xp", "configurePreset": "nt64_xp" },
+    { "name": "lin64", "configurePreset": "lin64" },
+    { "name": "lin", "configurePreset": "lin" }
+  ],
+  "testPresets": [
+    {
+      "name": "lin64",
+      "configurePreset": "lin64",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "lin",
+      "configurePreset": "lin",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

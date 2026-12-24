@@ -18,6 +18,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <setjmp.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include "qt4.h"
@@ -89,18 +90,19 @@ static void *g_filter_vt_orig_eventFilter = NULL;
 static long g_ev_seen[256];
 static long g_show_count = 0;
 static long g_ev_total = 0;
-static long __cdecl our_event_filter(void *self, void *watched, void *ev)
+/* Qt 4.5.3 QEvent layout:
+     offset 0x00                  vtable pointer (sizeof(void*))
+     offset sizeof(void*)         QEventPrivate *d (sizeof(void*))
+     offset 2 * sizeof(void*)     unsigned short t  (0x08 on 32-bit, 0x10 on 64-bit)
+     offset 2 * sizeof(void*) + 2 unsigned short flags (posted/spont) */
+static const size_t kQEventTypeOffset = 2 * sizeof(void *);
+
+static long QT_THISCALL our_event_filter(void *self, void *watched, void *ev)
 {
     ++g_ev_total;
-    /* Qt 4.5.3 MSVC x64 QEvent layout:
-         offset 0x00  vtable pointer (QEvent has a virtual destructor)
-         offset 0x08  8-byte reserved/zero field
-         offset 0x10  unsigned short Type   (the constructor stores `mov %dx,0x10`)
-         offset 0x12  unsigned short flags (posted/spont)
-       Reading the type at offset 0/8 (as earlier builds did) picked up the
-       vtable pointer / zero, so Destroy(16) and Show(17) were never seen. */
-    if (ev && mem_readable(ev) && mem_readable((void *)((char *)ev + 0x11))) {
-        int type = (int)*(unsigned short const *)((char *)ev + 0x10);
+    if (ev && mem_readable(ev) &&
+        mem_readable((void *)((char *)ev + kQEventTypeOffset + 1))) {
+        int type = (int)*(unsigned short const *)((char *)ev + kQEventTypeOffset);
         if (type >= 0 && type < 256) {
             if (g_ev_seen[type] == 0) {
                 flog("eventFilter FIRST type=%d", type);
@@ -120,7 +122,7 @@ static long __cdecl our_event_filter(void *self, void *watched, void *ev)
         }
     }
     if (g_filter_vt_orig_eventFilter)
-        return ((long (__cdecl *)(void *, void *, void *))
+        return ((long (QT_THISCALL *)(void *, void *, void *))
                 g_filter_vt_orig_eventFilter)(self, watched, ev);
     return 0;
 }
@@ -137,10 +139,19 @@ static void create_filter(void)
 
     /* Clone the QObject vtable and override the eventFilter slot. The slot
        index is discovered dynamically by matching the exported
-       QObject::eventFilter address (a hard-coded index was wrong for the
-       Qt 4.5.3 MSVC x64 layout, so the Destroy event was never delivered). */
+       QObject::eventFilter address. */
     void **vt = *(void ***)g_filter;
     HMODULE coreh = GetModuleHandleW(L"libQt_Core.dll");
+#if defined(_M_IX86) || defined(__i386__)
+    void *p_eventFilter = coreh ? (void *)GetProcAddress(coreh,
+        "?eventFilter@QObject@@UAE_NPAV1@PAVQEvent@@@Z") : NULL;
+    void *p_event = coreh ? (void *)GetProcAddress(coreh,
+        "?event@QObject@@UAE_NPAVQEvent@@@Z") : NULL;
+    void *p_meta = coreh ? (void *)GetProcAddress(coreh,
+        "?metaObject@QObject@@UBEPBUQMetaObject@@XZ") : NULL;
+    void *p_dtor = coreh ? (void *)GetProcAddress(coreh,
+        "??1QObject@@UAE@XZ") : NULL;
+#else
     void *p_eventFilter = coreh ? (void *)GetProcAddress(coreh,
         "?eventFilter@QObject@@UEAA_NPEAV1@PEAVQEvent@@@Z") : NULL;
     void *p_event = coreh ? (void *)GetProcAddress(coreh,
@@ -149,6 +160,7 @@ static void create_filter(void)
         "?metaObject@QObject@@UEBAPEBUQMetaObject@@XZ") : NULL;
     void *p_dtor = coreh ? (void *)GetProcAddress(coreh,
         "??1QObject@@UEAA@XZ") : NULL;
+#endif
     if (mem_readable(vt)) {
         flog("objreg filter: eventFilter=%p event=%p meta=%p dtor=%p",
              p_eventFilter, p_event, p_meta, p_dtor);

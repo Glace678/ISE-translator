@@ -1,5 +1,3 @@
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -159,26 +157,26 @@ static char *build_asctime_repl(int lang, int wd, int month, int day,
     char tmp[400];
     switch (lang) {
     case 0:  /* en: "Fri Oct 9 21:12:14 2026" */
-        _snprintf(tmp, sizeof(tmp), "%s %s %d %s %d",
+        snprintf(tmp, sizeof(tmp), "%s %s %d %s %d",
                   en_wd[wd], en_mo[month], day, time, year);
         break;
     case 1:  /* zh: 2026年10月9日 星期五 21:12:14 */
-        _snprintf(tmp, sizeof(tmp), "%d年%d月%d日 星期%c%c%c %s",
+        snprintf(tmp, sizeof(tmp), "%d年%d月%d日 星期%c%c%c %s",
                   year, month+1, day,
                   cn_wd_bytes[wd][0], cn_wd_bytes[wd][1], cn_wd_bytes[wd][2],
                   time);
         break;
     case 9:  /* ja */
-        _snprintf(tmp, sizeof(tmp), "%d年%d月%d日 %s曜日 %s",
+        snprintf(tmp, sizeof(tmp), "%d年%d月%d日 %s曜日 %s",
                   year, month+1, day, loc_wd[9][wd], time);
         break;
     default:
-        _snprintf(tmp, sizeof(tmp), "%s %d %s %d %s",
+        snprintf(tmp, sizeof(tmp), "%s %d %s %d %s",
                   loc_wd[lang][wd], day, loc_mo[lang][month], year, time);
         break;
     }
     localize_digits(lang, tmp, sizeof(tmp));
-    return _strdup(tmp);
+    return strdup(tmp);
 }
 
 static int rewrite_asctime(char **buf, int *len)
@@ -259,9 +257,9 @@ static int rewrite_footer(char **buf, int *len, int lang)
             char time[9]; memcpy(time, b+pos+13, 8); time[8]=0;
             char repl[256]; repl[0]=0;
             if (lang==1||lang==9)
-                _snprintf(repl,sizeof(repl),"%d年%d月%d日 %s",yyyy,mm,dd,time);
+                snprintf(repl,sizeof(repl),"%d年%d月%d日 %s",yyyy,mm,dd,time);
             else
-                _snprintf(repl,sizeof(repl),"%d/%d/%d, %s",dd,mm,yyyy,time);
+                snprintf(repl,sizeof(repl),"%d/%d/%d, %s",dd,mm,yyyy,time);
             localize_digits(lang, repl, sizeof(repl));
             int oldLen=21, newLen=(int)strlen(repl);
             int newTotal=*len-oldLen+newLen;
@@ -378,7 +376,7 @@ static void count_rewrite_one(char **buf, int *len, const char *word,
         int oldEnd = q + 1;
 
         char repl[256];
-        _snprintf(repl, sizeof(repl), tmpl[lang], N, M);
+        snprintf(repl, sizeof(repl), tmpl[lang], N, M);
         localize_digits(lang, repl, sizeof(repl));
         int oldLen = oldEnd - nStart;
         int newLen = (int)strlen(repl);
@@ -501,7 +499,7 @@ void emptypanel_rewrite(char **buf, int *len)
     /* already localized? (no English skeleton left) -> skip (idempotent) */
     /* build localized body */
     char repl[1024];
-    _snprintf(repl, sizeof(repl), ep_body[lang], name);
+    snprintf(repl, sizeof(repl), ep_body[lang], name);
     localize_digits(lang, repl, sizeof(repl));
 
     ep_replace(buf, len, (int)(thep - *buf), (int)(endp - *buf), repl);
@@ -515,7 +513,7 @@ void emptypanel_rewrite(char **buf, int *len)
         char *ne = strchr(ns, '<');
         if (ne && ne > ns) {
             char trepl[256];
-            _snprintf(trepl, sizeof(trepl), ep_title[lang], name);
+            snprintf(trepl, sizeof(trepl), ep_title[lang], name);
             localize_digits(lang, trepl, sizeof(trepl));
             /* keep the leading '>' (te[0]); replace "Empty {NAME}" [te+1, ne) */
             ep_replace(buf, len, (int)(te + 1 - *buf), (int)(ne - *buf), trepl);

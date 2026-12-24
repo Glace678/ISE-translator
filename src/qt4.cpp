@@ -21,9 +21,18 @@ const char *QByteArray::constData() const
 int QByteArray::size() const
 { return g_qt.ba_size(this); }
 
+#include <stddef.h>
+
 struct QListDataHeader {
     int ref; int alloc; int begin; int end;
+    unsigned int flags;
+    void *array[1];
 };
+
+/* Qt 4.5.3 QListData::Data::array offset:
+   32-bit (sizeof(void*)==4): 5 * 4 = 20 bytes
+   64-bit (sizeof(void*)==8): 5 * 4 + 4 pad = 24 bytes */
+static const size_t kQListDataArrayOffset = offsetof(QListDataHeader, array);
 
 template <typename T>
 int QList<T>::size() const
@@ -35,7 +44,7 @@ template <typename T>
 T QList<T>::at(int i) const
 {
     QListDataHeader *h = (QListDataHeader *)d;
-    void **arr = (void **)((char *)d + 24);
+    void **arr = (void **)((char *)d + kQListDataArrayOffset);
     return (T)arr[h->begin + i];
 }
 

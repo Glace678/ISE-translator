@@ -15,26 +15,43 @@
     .global cit_thunk
 
 #ifdef __i386__
-    .global _cit_thunk
-_cit_thunk:
+#if defined(_WIN32) || defined(__MINGW32__) || defined(__CYGWIN__)
+#define CSYM(name) _##name
+#else
+#define CSYM(name) name
+#endif
+    .global CSYM(cit_thunk)
+CSYM(cit_thunk):
     push %ebp
     push %edi
     push %esi
     push %ebx
-    mov  0x14(%esp), %edi        /* title  (this=ecx already) */
-    mov  0x18(%esp), %esi        /* text */
-    push %esi                    /* arg1 = text */
-    push %edi                    /* arg0 = title */
-    call _cit_observer           /* cdecl */
+    push %ecx                    /* save __thiscall `this` pointer across cdecl calls */
+    /* Stack layout at this point:
+       [esp+0x00] = saved ecx (this)
+       [esp+0x04] = saved ebx
+       [esp+0x08] = saved esi
+       [esp+0x0c] = saved edi
+       [esp+0x10] = saved ebp
+       [esp+0x14] = return address
+       [esp+0x18] = arg0 (title)
+       [esp+0x1c] = arg1 (text) */
+    mov  0x18(%esp), %edi        /* title */
+    mov  0x1c(%esp), %esi        /* text */
+    push %esi                    /* cdecl arg1 = text */
+    push %edi                    /* cdecl arg0 = title */
+    call CSYM(cit_observer)      /* may clobber eax/ecx/edx */
     add  $0x8, %esp
-    push %ecx                    /* arg0 = this for lookup */
-    call _cit_lookup_orig
+    mov  (%esp), %ecx            /* reload saved `this` */
+    push %ecx                    /* cdecl arg0 = this for lookup */
+    call CSYM(cit_lookup_orig)   /* returns original slot fn in %eax */
     add  $0x4, %esp
+    pop  %ecx                    /* restore intact `this` in %ecx for __thiscall */
     pop  %ebx
     pop  %esi
     pop  %edi
     pop  %ebp
-    jmp  *%eax                   /* tail-jmp original (it cleans stack) */
+    jmp  *%eax                   /* tail-jmp original (callee cleans stack) */
 #else
 cit_thunk:
     push %rbx              /* save caller callee-saved */
@@ -58,4 +75,8 @@ cit_thunk:
     pop  %r9              /* type  -> r9  */
     pop  %rbx             /* restore caller rbx */
     jmp  *%rax            /* tail-jmp to original MessageBox */
+#endif
+
+#if defined(__ELF__)
+    .section .note.GNU-stack,"",@progbits
 #endif

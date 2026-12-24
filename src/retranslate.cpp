@@ -52,10 +52,10 @@ extern "C" void retranslate_pump_livetrans(void)
     livetrans_retranslate();
 }
 
-/* QEvent ctor: QEvent(QEvent::Type). this=RCX, type=EDX. */
-typedef void (*fn_qevent_ctor)(void *self, int type);
-/* static bool QCoreApplication::sendEvent(QObject*, QEvent*): RCX=recv, RDX=ev */
-typedef bool (*fn_sendEvent)(void *receiver, void *event);
+/* QEvent ctor: QEvent(QEvent::Type). */
+typedef void (QT_THISCALL *fn_qevent_ctor)(void *self, int type);
+/* static bool QCoreApplication::sendEvent(QObject*, QEvent*) */
+typedef bool (QT_CDECL *fn_sendEvent)(void *receiver, void *event);
 
 #define QEVENT_LANGUAGECHANGE 89
 
@@ -69,10 +69,17 @@ static void resolve_symbols(void)
     p_symbols_tried = 1;
     HMODULE core = GetModuleHandleW(L"libQt_Core.dll");
     if (!core) return;
+#if defined(_M_IX86) || defined(__i386__)
+    p_ev_ctor = (fn_qevent_ctor)GetProcAddress(core,
+        "??0QEvent@@QAE@W4Type@0@@Z");
+    p_send_event = (fn_sendEvent)GetProcAddress(core,
+        "?sendEvent@QCoreApplication@@SA_NPAVQObject@@PAVQEvent@@@Z");
+#else
     p_ev_ctor = (fn_qevent_ctor)GetProcAddress(core,
         "??0QEvent@@QEAA@W4Type@0@@Z");
     p_send_event = (fn_sendEvent)GetProcAddress(core,
         "?sendEvent@QCoreApplication@@SA_NPEAVQObject@@PEAVQEvent@@@Z");
+#endif
     flog("retranslate symbols: ev_ctor=%p sendEvent=%p", p_ev_ctor, p_send_event);
 }
 

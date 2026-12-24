@@ -80,7 +80,8 @@ static DWORD_PTR limited_mask(DWORD_PTR full, int n)
 {
     DWORD_PTR m = 0; int got = 0;
     int i;
-    for (i = 0; i < 64 && got < n; i++) {
+    int bits = (int)(sizeof(DWORD_PTR) * 8);
+    for (i = 0; i < bits && got < n; i++) {
         if (full & (((DWORD_PTR)1) << i)) { m |= ((DWORD_PTR)1) << i; got++; }
     }
     return m ? m : full;

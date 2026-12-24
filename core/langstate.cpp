@@ -1,12 +1,11 @@
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include "os_platform.h"
 
-/* Self-contained language state, usable from BOTH the Qt GUI (_pn.exe) and
+/* Self-contained language state, usable from BOTH the Qt GUI (_pn) and
    the non-Qt engine processes (xst/map/par ...). It locates the preference
-   file next to the proxy DLL:
-       <ISE>\bin\nt64\ISELang.ini          (contains a single index 0..9)
+   file next to the plugin binary:
+       <ISE>/bin/<arch>/ISELang.ini        (contains a single index 0..9)
    and maps the index to the locale folder token returned by GetLang(). */
 
 extern "C" const char *iseln_getlang(void);
@@ -22,23 +21,16 @@ static int g_cached = -1;
 
 static int read_ini_idx(void)
 {
-    HMODULE self = GetModuleHandleW(L"libPortability.dll");
-    wchar_t buf[MAX_PATH];
-    DWORD n = GetModuleFileNameW(self, buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return 0;
-    wchar_t *p = wcsrchr(buf, L'\\');
-    if (p) p[1] = 0; else buf[0] = 0;
-    wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%sISELang.ini", buf);
+    char dir[1024];
+    if (!os_self_dir(dir, sizeof(dir))) return 0;
+    char path[1152];
+    snprintf(path, sizeof(path), "%sISELang.ini", dir);
 
-    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) return 0;
-    char b[16] = {0};
-    DWORD rd = 0;
-    ReadFile(h, b, sizeof(b) - 1, &rd, NULL);
-    CloseHandle(h);
+    size_t rd = 0;
+    char *b = os_read_file(path, 256, &rd);
+    if (!b) return 0;
     int v = atoi(b);
+    free(b);
     if (v < 0 || v >= 10) v = 0;
     return v;
 }
