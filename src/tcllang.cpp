@@ -15,21 +15,26 @@
  * name) resolve correctly; variable values are captured and recursively
  * translated, then re-spliced into the translated template.
  */
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#endif
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <algorithm>
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
 
+#ifdef _WIN32
 static const char *g_code[10] = {
     "en","zh","es","ar","fr","hi","bn","ru","pt","ja"
 };
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Tcl quoted-string escape decoding (source = content inside quotes)  */
@@ -201,37 +206,17 @@ static void clear_data(void)
     g_loaded_lang = -1;
 }
 
-extern "C" void tcllang_set_lang(int li)
+extern "C" void tcllang_load_from_buffer(const char *data, int rd, int li)
 {
-    if (li == g_loaded_lang) return;
     clear_data();
     if (li <= 0 || li >= 10) { g_loaded_lang = 0; return; }
-
-    HMODULE self = GetModuleHandleW(L"libPortability.dll");
-    wchar_t root[MAX_PATH];
-    DWORD n = GetModuleFileNameW(self, root, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) { g_loaded_lang = 0; return; }
-    wchar_t *sl = wcsrchr(root, L'\\');
-    if (sl) sl[1] = 0; else root[0] = 0;
-    wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%stcllang\\tcllang_%hs.txt", root, g_code[li]);
-
-    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) { g_loaded_lang = li; return; }
-    DWORD size = GetFileSize(h, NULL);
-    if (size == INVALID_FILE_SIZE || size > 8 * 1024 * 1024) { CloseHandle(h); g_loaded_lang = li; return; }
-    char *data = (char *)malloc(size + 1);
-    DWORD rd = 0;
-    ReadFile(h, data, size, &rd, NULL);
-    CloseHandle(h);
-    data[rd] = 0;
+    if (!data || rd <= 0) { g_loaded_lang = li; return; }
 
     int ne = 0, nd = 0;
     int i = 0;
-    while (i < (int)rd) {
+    while (i < rd) {
         int j = i;
-        while (j < (int)rd && data[j] != '\n' && data[j] != '\r') j++;
+        while (j < rd && data[j] != '\n' && data[j] != '\r') j++;
         int len = j - i;
         if (len > 0 && data[i] != '#' && data[i] != ';') {
             int eq = -1;
@@ -268,10 +253,9 @@ extern "C" void tcllang_set_lang(int li)
             }
         }
         i = j;
-        if (i < (int)rd && data[i] == '\r') i++;
-        if (i < (int)rd && data[i] == '\n') i++;
+        if (i < rd && data[i] == '\r') i++;
+        if (i < rd && data[i] == '\n') i++;
     }
-    free(data);
 
     /* Build this language's reverse exact map (unique targets only).
        A native target that several English sources map to is
@@ -312,6 +296,38 @@ extern "C" void tcllang_set_lang(int li)
     g_loaded_lang = li;
     flog("tcllang loaded lang=%d exact=%d dynamic=%d", li, ne, nd);
 }
+
+#ifdef _WIN32
+extern "C" void tcllang_set_lang(int li)
+{
+    if (li == g_loaded_lang) return;
+    clear_data();
+    if (li <= 0 || li >= 10) { g_loaded_lang = 0; return; }
+
+    HMODULE self = GetModuleHandleW(L"libPortability.dll");
+    wchar_t root[MAX_PATH];
+    DWORD n = GetModuleFileNameW(self, root, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) { g_loaded_lang = 0; return; }
+    wchar_t *sl = wcsrchr(root, L'\\');
+    if (sl) sl[1] = 0; else root[0] = 0;
+    wchar_t path[MAX_PATH];
+    _snwprintf(path, MAX_PATH, L"%stcllang\\tcllang_%hs.txt", root, g_code[li]);
+
+    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) { g_loaded_lang = li; return; }
+    DWORD size = GetFileSize(h, NULL);
+    if (size == INVALID_FILE_SIZE || size > 8 * 1024 * 1024) { CloseHandle(h); g_loaded_lang = li; return; }
+    char *data = (char *)malloc(size + 1);
+    DWORD rd = 0;
+    ReadFile(h, data, size, &rd, NULL);
+    CloseHandle(h);
+    data[rd] = 0;
+
+    tcllang_load_from_buffer(data, (int)rd, li);
+    free(data);
+}
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Matching with backtracking over anchor positions                    */

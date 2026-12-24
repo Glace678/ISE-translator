@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Read-only quality verifier for ALL 1,406 Xilinx ISE 14.7 localization files.
+Read-only quality verifier for ALL Xilinx ISE 14.7 localization files.
 STRICTLY READ-ONLY: never edits, writes, or translates any file.
 
 Usage:
@@ -69,8 +69,10 @@ def check_lang_purity(lang: str, txt: str, label: str, fatals: list, warns: list
     elif lang == "zh":
         if ZH_BAD_FLAG_RE.search(txt):
             warns.append(f"{label}: possible translated CLI switch '-<汉>' in zh")
-    if check_semi_en and lang != "en" and SEMI_EN_RE.search(txt) and not MANUAL_ALLOW_RE.search(txt):
-        warns.append(f"{label}: possible untranslated English phrase -> {txt[:85]}")
+    if check_semi_en and lang != "en":
+        plain = XML_TAG_RE.sub(" ", txt)
+        if SEMI_EN_RE.search(plain) and not MANUAL_ALLOW_RE.search(plain):
+            warns.append(f"{label}: possible untranslated English phrase -> {plain.strip()[:85]}")
 
 
 def verify_msg(root: Path, entry: dict, mod_spec: dict, show_warnings: bool):
@@ -214,11 +216,11 @@ def verify_other(root: Path, entry: dict, show_warnings: bool):
             if allow_tab and "\t" in l:
                 k, v = l.split("\t", 1)
                 keys.append("T:" + k)
-                check_lang_purity(lang, v, f"Line {idx}", fatals, warns, False)
+                check_lang_purity(lang, v, f"Line {idx}", fatals, warns, True)
             elif "=" in l:
                 k, v = l.split("=", 1)
                 keys.append("E:" + k)
-                check_lang_purity(lang, v, f"Line {idx}", fatals, warns, False)
+                check_lang_purity(lang, v, f"Line {idx}", fatals, warns, True)
             else:
                 fatals.append(f"Line {idx}: missing '=' or TAB delimiter")
                 continue
@@ -235,7 +237,7 @@ def verify_other(root: Path, entry: dict, show_warnings: bool):
             m = re.match(r'^mcset\s+\S+\s+("(?:[^"\\]|\\.)*"|\{[^}]*\})\s+(.*)$', l)
             if m:
                 keys.append(m.group(1))
-                check_lang_purity(lang, m.group(2), f"Line {idx}", fatals, warns, False)
+                check_lang_purity(lang, m.group(2), f"Line {idx}", fatals, warns, True)
         ksha = hashlib.sha256("\n".join(keys).encode("utf-8")).hexdigest()[:16]
         if len(keys) != entry["key_count"] or ksha != entry["key_sha256"]:
             fatals.append(
@@ -248,12 +250,12 @@ def verify_other(root: Path, entry: dict, show_warnings: bool):
             ET.fromstring(raw)
         except ET.ParseError as e:
             fatals.append(f"Invalid XML/XSL syntax: {e}")
-        check_lang_purity(lang, text, rel, fatals, warns, False)
+        check_lang_purity(lang, text, rel, fatals, warns, True)
 
     elif kind == "tips":
         if "<html" not in text.lower() or "</html>" not in text.lower():
             fatals.append("Missing <html> or </html> tag in tip HTML")
-        check_lang_purity(lang, text, rel, fatals, warns, False)
+        check_lang_purity(lang, text, rel, fatals, warns, True)
 
     return fatals, (warns if show_warnings else [])
 
@@ -261,10 +263,10 @@ def verify_other(root: Path, entry: dict, show_warnings: bool):
 def main():
     script_dir = Path(__file__).resolve().parent
     default_root = script_dir.parents[1] if (script_dir.parents[1] / "msg").exists() else Path(".")
-    ap = argparse.ArgumentParser(description="Read-only validator for ALL 1,406 ISE 14.7 localization files")
+    ap = argparse.ArgumentParser(description="Read-only validator for ALL ISE 14.7 localization files")
     ap.add_argument("--root", default=str(default_root), help="Repository root containing msg/, langs/, etc.")
     ap.add_argument("--meta-dir", default=str(script_dir), help="Directory containing MANIFEST.json and baseline_specs.json")
-    ap.add_argument("--all", action="store_true", help="Verify all 1,406 files")
+    ap.add_argument("--all", action="store_true", help="Verify all manifest files and scan for untracked localization files")
     ap.add_argument("--agent", help="Verify files owned by an agent (e.g. Agent-01)")
     ap.add_argument("--reviewer", help="Verify files assigned to a cross-reviewer (e.g. Agent-01)")
     ap.add_argument("--file", help="Verify a single relative path")
@@ -316,7 +318,33 @@ def main():
             print(f"[PASS] {e['path']}")
 
     print("-" * 64)
-    print(f"Checked {len(targets)} files: {len(targets) - fail_cnt} passed FATAL ({warn_cnt} with WARN), {fail_cnt} FAILED.")
+    untracked = []
+    if args.all:
+        manifest_paths = {e["path"].replace("\\", "/") for e in manifest["files"]}
+        loc_dirs = ["msg", "langs", "frags", "tcllang", "tcl_mc"] + sorted(
+            p.name
+            for p in root.iterdir()
+            if p.is_dir() and (p.name.startswith("tips_") or p.name.startswith("reports_"))
+        )
+        for d in loc_dirs:
+            dp = root / d
+            if not dp.exists():
+                continue
+            for fp in sorted(dp.rglob("*")):
+                if fp.is_file():
+                    rel = fp.relative_to(root).as_posix()
+                    if rel not in manifest_paths:
+                        untracked.append(rel)
+        if untracked:
+            for rel in untracked[: args.max_issues]:
+                print(f"[FAIL] UNTRACKED FILE (not in MANIFEST.json): {rel}")
+            if len(untracked) > args.max_issues:
+                print(f"   ... and {len(untracked) - args.max_issues} more untracked file(s).")
+            fail_cnt += len(untracked)
+    print(
+        f"Checked {len(targets)} files: {len(targets) - (fail_cnt - len(untracked))} passed FATAL "
+        f"({warn_cnt} with WARN), {fail_cnt - len(untracked)} FAILED, {len(untracked)} UNTRACKED."
+    )
     sys.exit(1 if fail_cnt > 0 else 0)
 
 

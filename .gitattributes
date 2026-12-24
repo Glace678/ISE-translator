@@ -10,7 +10,6 @@ langs/*.txt text eol=lf
 frags/*.txt text eol=lf
 tcllang/*.txt text eol=lf
 tcl_mc/**/* text eol=lf
-reports_*/**/* text eol=lf
 tips_*/**/* text eol=lf
 *.c text eol=lf
 *.cpp text eol=lf

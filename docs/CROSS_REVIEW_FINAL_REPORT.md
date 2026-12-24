@@ -3,9 +3,9 @@
 - **项目名称**：Xilinx ISE Design Suite 14.7 多语种本地化语言包出版级重构与零缺陷审计工程
 - **覆盖目标语种（9 语种）**：简体中文 (`zh`)、日语 (`ja`)、西班牙语 (`es`)、法语 (`fr`)、葡萄牙语 (`pt`)、俄语 (`ru`)、阿拉伯语 (`ar`)、印地语 (`hi`)、孟加拉语 (`bn`)（保留英文基准 `en` 只读）
 - **交付压缩包**：`ISE14.7_all_translations_final.zip`（`ZIP_DEFLATED, compresslevel=9`）
-- **文件总规模**：**1,406 个文件**（**132 个只读基准/空文件** + **1,274 个可编辑本地化文件**，涵盖 **219,060 条有效可编辑记录/词条**、**1,293,102 行源码级本地化文本**，解压总字节数 `81,629,926 bytes` / `77.85 MiB`，压缩包精确字节数 `11,692,142 bytes` / `11.15 MiB` / `11.69 MB`）
+- **文件总规模**：**1,406 个文件**（**132 个只读基准/空文件** + **1,274 个可编辑本地化文件**，涵盖 **283,145 条全模块可编辑词条/条目**（其中 `msg/` 消息库有效记录 **219,060 条**，其余 6 个模块可编辑词条/文件 **64,085 条**：`langs/` 31,905 + `frags/` 8,379 + `tcllang/` 22,788 + `tcl_mc/msgs/` 459 + `reports_*` 32 + `tips_*` 522）、**1,293,102 行源码级本地化文本**，解压总字节数 `81,629,926 bytes` / `77.85 MiB`，压缩包精确字节数 `11,692,142 bytes` / `11.15 MiB` / `11.69 MB`）
 - **压缩包 SHA-256**：`47c4e0748b33cc2e20b5f405eada4c66b9a4c4d6909c0d1c4e1e56bad546ecc8`
-- **终局验收结论**：**1,406 / 1,406 文件 100% 通过 `verify_all.py --all`（`0 FATAL, 0 WARN, 0 FAILED`）；1,274 / 1,274 可编辑文件 100% 通过 `deep_audit.py --all`（`0 files flagged, 0 total items`）；132 / 132 只读文件 SHA-256 哈希 100% 字节级零变动；10 / 10 独立交叉审核代理全员签署《零缺陷通过确认书》。**
+- **终局验收结论**：**归档包 1,406 / 1,406 文件 100% 通过 `tools/verify_l10n/verify_all.py --all`（`0 FATAL, 0 WARN, 0 FAILED`）；归档阶段 1,274 / 1,274 可编辑文件通过外部归档审计脚本 `deep_audit.py --all`（未随仓库分发，`0 files flagged, 0 total items`）；132 / 132 只读文件 SHA-256 哈希 100% 字节级零变动；仓库内持续集成校验入口为 `tools/verify_l10n/verify_all.py --all` 与 `tools/qa_verify.py --require-pe`；10 / 10 独立交叉审核代理全员签署《零缺陷通过确认书》。**
 
 ---
 
@@ -36,8 +36,8 @@
 
 | 缺陷维度 | 原始基线包问题实况 | 终局交付包实测结果 |
 | :--- | :--- | :--- |
-| **`verify_all.py --all` 全局校验** | `31 FAILED`（致命错误）+ `196~215 files with WARN` | **`1,406 / 1,406 PASS`（`0 FATAL, 0 WARN, 0 FAILED`）** |
-| **`deep_audit.py --all` 深度审计** | 数万条英汉/英日/英西/英法/英俄/英阿/英印/英孟残词拼凑、本土数字混杂 | **`1,274 / 1,274 可编辑文件 0 flagged, 0 total items`** |
+| **`tools/verify_l10n/verify_all.py --all` 全局校验** | `31 FAILED`（致命错误）+ `196~215 files with WARN` | **`1,406 / 1,406 PASS`（`0 FATAL, 0 WARN, 0 FAILED`）；仓库 CI 同步运行 `tools/qa_verify.py --require-pe`** |
+| **外部归档脚本 `deep_audit.py --all` 深度审计**（未随仓库分发） | 数万条英汉/英日/英西/英法/英俄/英阿/英印/英孟残词拼凑、本土数字混杂 | **`1,274 / 1,274 可编辑文件 0 flagged, 0 total items`（归档快照记录；仓库内由 `tools/verify_l10n/verify_all.py --all` 与 `tools/qa_verify.py` 持续校验）** |
 | **印地语/孟加拉语“钟表”灾难与文字互串** | `hi` 大量误用日常钟表 `घड़ी`，`bn` 数百处误用 `ঘড়ি` 并夹杂天城文 `U+094D`/零宽符污染 | **全量清零（`0` 处 `घड़ी`/`ঘড়ি`，`0` 处跨语种文字污染，全部统一为硬件时钟 `क्लॉक`/`ক্লক`）** |
 | **专有工具名与 CLI 开关误译崩溃** | `langs/lang_fr.txt` 等将 `Map` 译为 `Carte`，`es/pt` 译为 `Mapa`；`msg/zh/TclTasksC.msg` ID 2306 将 `-instance` 译为 `-实例`；`tcllang` L789 URL `=24985` 被截断 | **全 9 语种 100% 保护 `Map`/`Par`/`XST`/`CORE Generator`/`PlanAhead`/`ChipScope`/`ISim`/`iMPACT` 及 CLI 开关与完整 URL `=24985`** |
 | **`NgdBuild.msg` `XML=` 交叉高亮损坏** | 82 条带 `XML=` 记录中 `<type>` 标签值被污染为 `网络/信号/red/señal` 等本地语言，导致 GUI 点击跳转失效 | **全 9 语种 `82 × 9 = 738` 条 `XML=` 100% 通过 XML 解析，`<type>` 严格锁定为英文枚举 `{net, signal, inst, pin}`** |
@@ -65,7 +65,7 @@
 | **`Agent-09`** | **77** | 22,689 | 112,167 | 主攻 5 个仿真/库编译/CPLD 模块：`sim.msg`, `Simulator.msg`, `LIT.msg`, `Cpld.msg`, `Compxlib.msg` (×9 = 45 文件) + `reports_{ar,bn,es,fr,hi,ja,pt,ru}/**` (32 个 XML/XSL 模板) |
 | **`Agent-10`** | **585** | 25,785 | 128,898 | 主攻 7 个工程/编辑器/布线模块：`TclTasksC.msg`, `FPGAEditor.msg`, `XdmHelpers.msg`, `ProjectMgmt.msg`, `ParHelpers.msg`, `Par.msg`, `DesignEntry.msg` (×9 = 63 文件) + `tips_{ar,bn,es,fr,hi,ja,pt,ru,zh}/*.html` (522 个 HTML 文件) |
 | **`READONLY`** | **132** | — | — | `langs/lang_en.txt` (1) + `tcl_mc/msgs/en.msg` (1) + `tips_en/*.html` (58) + 8 个空 `.msg` 模块 × 9 语种 (72)，全程 `0444` 锁定 |
-| **全包总计** | **1,406** | **219,060** | **1,293,102** | **1,274 个可编辑文件 + 132 个只读基准文件** |
+| **全包总计** | **1,406** | **219,060（`msg/` 记录） / 283,145（全模块可编辑总条目）** | **1,293,102** | **1,274 个可编辑文件 + 132 个只读基准文件**（上表按代理分列数字为 `msg/` 有效记录数；含 `langs/` 31,905、`frags/` 8,379、`tcllang/` 22,788、`tcl_mc/msgs/` 459、`reports_*` 32、`tips_*` 522 共计 283,145 条） |
 
 ---
 
@@ -114,10 +114,12 @@ Checked 1406 files: 1406 passed FATAL (0 with WARN), 0 FAILED.
 Exit Code: 0
 ```
 
-### 5.2 全模块深度结构、XML/HTML 解析与术语纯净度审计（`deep_audit.py --all`）终局输出
+### 5.2 外部归档深度审计脚本（`deep_audit.py --all`，仅归档阶段使用、未随仓库分发）终局输出
+
+> **注**：`deep_audit.py` 为阶段三打包归档期间在离线工作环境中运行的一次性深度审计脚本，并未提交至本 Git 仓库。仓库内可复现的自动化校验命令为 `python3 tools/verify_l10n/verify_all.py --all` 与 `python3 tools/qa_verify.py`（CI 中启用 `--require-pe`）。
 
 ```text
-$ python3 -B deep_audit.py --all
+$ python3 -B deep_audit.py --all  # 外部归档阶段一次性脚本输出记录
 Deep audit summary (ALL): checked 1274 editable files, 0 files flagged, 0 total items.
 Remaining non-ASCII digits across all bn/hi/ar files: 0 []
 Verified 132 read-only files (60 explicit READONLY + 72 empty .msg) 100% SHA-256 identical to original source ZIP!
