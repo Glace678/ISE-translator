@@ -1,6 +1,7 @@
 #include "qt4sym.h"
 #include "flog.h"
 #include <stdlib.h>
+#include <unordered_set>
 
 QtSym g_qt;
 
@@ -297,15 +298,65 @@ static int qt_ptr_readable(const void *p, size_t n)
     return ((const char *)p + n) <= (const char *)mbi.BaseAddress + mbi.RegionSize;
 }
 
+/* Per-pump live-widget snapshot: while g_live_snap_depth > 0, the first
+   qt_is_live_widget() call captures QApplication::allWidgets() once into an
+   O(1) hash set; subsequent queries in the same pump cycle reuse it without
+   re-allocating QApplication::allWidgets(). */
+static int g_live_snap_depth = 0;
+static int g_live_snap_valid = 0;
+static std::unordered_set<void *> g_live_snap_set;
+
+void qt_live_widgets_begin(void)
+{
+    if (g_live_snap_depth == 0) {
+        g_live_snap_valid = 0;
+        g_live_snap_set.clear();
+    }
+    ++g_live_snap_depth;
+}
+
+void qt_live_widgets_end(void)
+{
+    if (g_live_snap_depth > 0) {
+        --g_live_snap_depth;
+        if (g_live_snap_depth == 0) {
+            g_live_snap_valid = 0;
+            g_live_snap_set.clear();
+        }
+    }
+}
+
+void qt_live_widgets_invalidate(void)
+{
+    g_live_snap_valid = 0;
+    g_live_snap_set.clear();
+}
+
 int qt_is_live_widget(void *w)
 {
     if (!w || !g_qt.allWidgets) return 0;
-    QList<void *> all;
-    g_qt.allWidgets(&all);
-    int n = all.size();
     int found = 0;
-    for (int i = 0; i < n; ++i) {
-        if (all.at(i) == w) { found = 1; break; }
+    if (g_live_snap_depth > 0) {
+        if (!g_live_snap_valid) {
+            QList<void *> all;
+            g_qt.allWidgets(&all);
+            int n = all.size();
+            g_live_snap_set.clear();
+            if (n > 0) g_live_snap_set.reserve((size_t)n * 2);
+            for (int i = 0; i < n; ++i) {
+                void *p = all.at(i);
+                if (p) g_live_snap_set.insert(p);
+            }
+            g_live_snap_valid = 1;
+        }
+        found = (g_live_snap_set.find(w) != g_live_snap_set.end()) ? 1 : 0;
+    } else {
+        QList<void *> all;
+        g_qt.allWidgets(&all);
+        int n = all.size();
+        for (int i = 0; i < n; ++i) {
+            if (all.at(i) == w) { found = 1; break; }
+        }
     }
     if (!found) return 0;
     /* Verify readable QObject header and non-NULL QObject::d_ptr. */

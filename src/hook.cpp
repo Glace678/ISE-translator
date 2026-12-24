@@ -8,6 +8,7 @@
 #include "objreg.h"
 
 void set_current_language(int idx);
+int  prefs_language(void);
 extern "C" void retranslate_request_switch(int n);
 extern "C" void retranslate_watchdog_tick(void);
 
@@ -18,6 +19,7 @@ extern "C" void installer_sweep_all_menus(void);
 extern "C" void installer_drain_sweep(void);
 extern "C" int iseln_lang_idx(void);
 extern "C" void livetrans_pump(void);
+extern "C" int livetrans_has_pending(void);
 extern "C" void cit_register_notify(void);
 extern "C" int cit_find_guistub_fresh(void **outBase, DWORD *outCnt);
 extern "C" void cit_scan_core(unsigned char *base);
@@ -47,6 +49,7 @@ static volatile LONG g_hb_subclassed = 0;
 static volatile LONG g_hb_pumping = 0;
 static bool s_ensured = false;
 static DWORD s_last_sweep = 0;
+static DWORD s_last_menu_sweep = 0;
 static long s_msg_cnt = 0;
 static bool s_cit_reg = false;
 static bool s_cit_logged = false;
@@ -92,6 +95,9 @@ extern "C" void hook_mark_startup_done(void) { s_startup_rt = true; }
 #define ISELANG_HB_MSG   (WM_APP + 0x494)
 #define ISELANG_HB_MS    250
 #define ISELANG_HB_PUMP  64
+#define ISELANG_MAIN_AREA_MIN     20000
+#define ISELANG_MAIN_AREA_STARTUP 60000
+static UINT           g_switch_msg = 0;
 static volatile HWND  g_main_hwnd  = NULL;
 static volatile DWORD g_main_tid   = 0;
 static volatile LONG  g_hb_started = 0;
@@ -242,6 +248,16 @@ static void hb_gui_pump(int force)
 
 static LRESULT CALLBACK hb_wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (g_switch_msg && msg == g_switch_msg) {
+        int n = (int)wp;
+        if (n >= 0 && n < 10) {
+            g_switch_pend_n = n;
+            InterlockedExchange(&g_switch_pend_flag, 1);
+            flog("IPC WM switch n=%d", n);
+            hb_gui_pump(1);
+        }
+        return 1;
+    }
     if (msg == ISELANG_HB_MSG) {
         /* If a previous pump never returned (nested modal loop), force-clear
            the guard so the next heartbeat can re-enter. */
@@ -321,81 +337,228 @@ static void install_hb_subclass(void)
     }
 }
 
+struct DirWatch {
+    HANDLE hDir;
+    OVERLAPPED ov;
+    DWORD buf[1024]; /* 4 KB DWORD-aligned FILE_NOTIFY_INFORMATION buffer */
+    int armed;
+};
+
+static int dirwatch_arm(DirWatch *w)
+{
+    if (!w || w->hDir == INVALID_HANDLE_VALUE || !w->ov.hEvent) return 0;
+    ResetEvent(w->ov.hEvent);
+    DWORD dummy = 0;
+    BOOL ok = ReadDirectoryChangesW(
+        w->hDir, w->buf, sizeof(w->buf), FALSE,
+        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE,
+        &dummy, &w->ov, NULL);
+    w->armed = ok ? 1 : 0;
+    return w->armed;
+}
+
+static int dirwatch_init(DirWatch *w, const wchar_t *dir)
+{
+    memset(w, 0, sizeof(*w));
+    w->hDir = INVALID_HANDLE_VALUE;
+    if (!dir || !dir[0]) return 0;
+    HANDLE h = CreateFileW(dir, FILE_LIST_DIRECTORY,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           NULL, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    HANDLE ev = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!ev) { CloseHandle(h); return 0; }
+    w->hDir = h;
+    w->ov.hEvent = ev;
+    if (!dirwatch_arm(w)) {
+        CloseHandle(ev);
+        CloseHandle(h);
+        w->hDir = INVALID_HANDLE_VALUE;
+        w->ov.hEvent = NULL;
+        return 0;
+    }
+    return 1;
+}
+
+static int fni_matches_switch_file(const void *buf, DWORD bytes,
+                                   const wchar_t *pidName, size_t pidLen)
+{
+    if (bytes == 0) return 1; /* buffer overflow: check switch files defensively */
+    static const wchar_t kShared[] = L"ISELang_switch.txt";
+    const size_t kSharedLen = (sizeof(kShared) / sizeof(kShared[0])) - 1;
+    const unsigned char *p = (const unsigned char *)buf;
+    DWORD off = 0;
+    while (off + sizeof(FILE_NOTIFY_INFORMATION) <= bytes) {
+        const FILE_NOTIFY_INFORMATION *fni =
+            (const FILE_NOTIFY_INFORMATION *)(p + off);
+        size_t wlen = fni->FileNameLength / sizeof(wchar_t);
+        if ((wlen == kSharedLen && _wcsnicmp(fni->FileName, kShared, wlen) == 0) ||
+            (wlen == pidLen && _wcsnicmp(fni->FileName, pidName, wlen) == 0))
+            return 1;
+        if (fni->NextEntryOffset == 0) break;
+        if (fni->NextEntryOffset > bytes - off) break;
+        off += fni->NextEntryOffset;
+    }
+    return 0;
+}
+
 static DWORD WINAPI heartbeat_thread(LPVOID)
 {
     DWORD last_log = 0;
     DWORD last_reeval = 0;
+    int main_settled = 0;
+
+    /* Event-driven IPC:
+       1) Named Win32 Events (per-PID and global) for external IPC tools
+       2) Overlapped ReadDirectoryChangesW on self_dir and sibling_dir for
+          legacy ISELang_switch*.txt compatibility (zero 4 Hz polling). */
+    wchar_t pidSwitchName[64];
+    _snwprintf(pidSwitchName, 64, L"ISELang_switch_%lu.txt",
+               (unsigned long)GetCurrentProcessId());
+    pidSwitchName[63] = 0;
+    size_t pidSwitchLen = wcslen(pidSwitchName);
+
+    wchar_t evPidName[64];
+    _snwprintf(evPidName, 64, L"Local\\ISELang_Switch_%lu",
+               (unsigned long)GetCurrentProcessId());
+    evPidName[63] = 0;
+    HANDLE hEvPid    = CreateEventW(NULL, FALSE, FALSE, evPidName);
+    HANDLE hEvGlobal = CreateEventW(NULL, FALSE, FALSE, L"Local\\ISELang_Switch");
+
+    DirWatch watches[2];
+    int nWatches = 0;
+    wchar_t dir[MAX_PATH], sib[MAX_PATH];
+    self_dir(dir, MAX_PATH);
+    if (dir[0] && dirwatch_init(&watches[nWatches], dir))
+        ++nWatches;
+    if (dir[0] && sibling_dir(dir, sib, MAX_PATH) && _wcsicmp(dir, sib) != 0) {
+        if (dirwatch_init(&watches[nWatches], sib))
+            ++nWatches;
+    }
+
+    /* One-time startup check for any switch file written before watch armed. */
+    heartbeat_check_switch();
+
+    HANDLE waitHandles[4];
+    int handleKind[4]; /* 0..1 = DirWatch index, 2 = hEvPid, 3 = hEvGlobal */
+    DWORD nHandles = 0;
+    for (int i = 0; i < nWatches; ++i) {
+        waitHandles[nHandles] = watches[i].ov.hEvent;
+        handleKind[nHandles] = i;
+        ++nHandles;
+    }
+    if (hEvPid)    { waitHandles[nHandles] = hEvPid;    handleKind[nHandles] = 2; ++nHandles; }
+    if (hEvGlobal) { waitHandles[nHandles] = hEvGlobal; handleKind[nHandles] = 3; ++nHandles; }
+
+    flog("heartbeat IPC ready: watches=%d events=%lu msg=%u",
+         nWatches, (unsigned long)nHandles, (unsigned)g_switch_msg);
+
     for (;;) {
-        Sleep(ISELANG_HB_MS);
-        heartbeat_check_switch();
-        /* Periodically re-evaluate the main window. At cold start the real
-           ISim/PN main window may not exist yet, so find_gui_thread() locks
-           onto a tiny placeholder frame (area 0) whose thread is then torn
-           down; the switch file and heartbeat then target a dead window and
-           hot-switch silently no-ops. Re-pick whenever the current window is
-           gone/hidden, or when a clearly larger visible top-level appears. */
+        HWND cur = g_main_hwnd;
+        int cur_ok = 0;
+        long cur_area = 0;
+        if (cur && IsWindow(cur) && IsWindowVisible(cur)) {
+            if (IsIconic(cur)) {
+                cur_ok = 1;
+            } else {
+                RECT r;
+                if (GetWindowRect(cur, &r)) {
+                    cur_area = (r.right - r.left) * (r.bottom - r.top);
+                    if (cur_area >= ISELANG_MAIN_AREA_STARTUP) main_settled = 1;
+                    long thresh = main_settled ? ISELANG_MAIN_AREA_MIN
+                                               : ISELANG_MAIN_AREA_STARTUP;
+                    if (cur_area > thresh) cur_ok = 1;
+                }
+            }
+        }
+
+        int active = (g_switch_pend_flag != 0 ||
+                      retranslate_needs_heartbeat() ||
+                      livetrans_has_pending() ||
+                      !g_hb_subclassed ||
+                      !installer_is_done() ||
+                      (s_done_tick != 0 && !s_startup_rt && iseln_lang_idx() != 0));
+        DWORD wait_ms = (active || !cur_ok) ? ISELANG_HB_MS : 2000;
+
+        DWORD wr = WAIT_TIMEOUT;
+        if (nHandles > 0)
+            wr = WaitForMultipleObjects(nHandles, waitHandles, FALSE, wait_ms);
+        else
+            Sleep(wait_ms);
+
+        if (wr >= WAIT_OBJECT_0 && wr < WAIT_OBJECT_0 + nHandles) {
+            DWORD idx = wr - WAIT_OBJECT_0;
+            int kind = handleKind[idx];
+            if (kind == 0 || kind == 1) {
+                DirWatch *w = &watches[kind];
+                DWORD bytes = 0;
+                BOOL ok = GetOverlappedResult(w->hDir, &w->ov, &bytes, FALSE);
+                int matched = ok ? fni_matches_switch_file(w->buf, bytes,
+                                                           pidSwitchName, pidSwitchLen)
+                                 : 0;
+                /* Re-arm directory watch BEFORE reading switch file so no
+                   subsequent write can be missed in the gap. */
+                dirwatch_arm(w);
+                if (matched) heartbeat_check_switch();
+            } else {
+                /* Named IPC event signaled: check switch file first, then fall
+                   back to ISELang.ini preference change. */
+                heartbeat_check_switch();
+                if (g_switch_pend_flag == 0) {
+                    int p = prefs_language();
+                    if (p >= 0 && p < 10 && p != iseln_lang_idx()) {
+                        g_switch_pend_n = p;
+                        InterlockedExchange(&g_switch_pend_flag, 1);
+                        flog("IPC event switch n=%d", p);
+                    }
+                }
+            }
+        }
+
+        /* Gate EnumWindows strictly to when g_main_hwnd is missing, destroyed,
+           hidden, or below the main-window area threshold during startup. */
         DWORD now0 = GetTickCount();
-        if (now0 - last_reeval >= 2000) {
+        if (!cur_ok && now0 - last_reeval >= 2000) {
             last_reeval = now0;
-            HWND cur = g_main_hwnd;
-            int cur_bad = 1;
-            long cur_area = 0;
-            if (cur && IsWindow(cur) && IsWindowVisible(cur)) {
-                RECT r; GetWindowRect(cur, &r);
-                cur_area = (r.right - r.left) * (r.bottom - r.top);
-                if (cur_area > 20000) cur_bad = 0;   /* plausible main window */
-            }
-            if (!cur_bad) {
-                /* Even if the current window is plausible, a clearly larger
-                   visible top-level (e.g. the real ISim main frame replacing
-                   a splash/placeholder) should take over so the heartbeat
-                   subclass and switch files target the right window. */
-                FindCtx ctx; ctx.pid = GetCurrentProcessId();
-                ctx.best = NULL; ctx.best_area = 0; ctx.best_tid = 0; ctx.candidates = 0;
-                EnumWindows(enum_top, (LPARAM)&ctx);
-                if (ctx.best && ctx.best != cur && ctx.best_area > cur_area + 40000) {
-                    flog("HB reeval: larger hwnd=%p area=%ld -> new hwnd=%p area=%ld tid=%lu",
-                         (void*)cur, cur_area, (void*)ctx.best, (long)ctx.best_area, ctx.best_tid);
-                    g_main_hwnd = ctx.best;
-                    g_main_tid  = ctx.best_tid;
-                    InterlockedExchange(&g_hb_subclassed, 0);
-                    hook_init();
-                }
-            }
-            if (cur_bad) {
-                FindCtx ctx; ctx.pid = GetCurrentProcessId();
-                ctx.best = NULL; ctx.best_area = 0; ctx.best_tid = 0; ctx.candidates = 0;
-                EnumWindows(enum_top, (LPARAM)&ctx);
-                if (ctx.best && ctx.best != cur) {
-                    flog("HB reeval: old hwnd=%p -> new hwnd=%p tid=%lu",
-                         (void*)cur, (void*)ctx.best, ctx.best_tid);
-                    g_main_hwnd = ctx.best;
-                    g_main_tid  = ctx.best_tid;
-                    /* re-install subclass on the new window; hooks re-hook via hook_init */
-                    InterlockedExchange(&g_hb_subclassed, 0);
-                    hook_init();
-                }
+            FindCtx ctx; ctx.pid = GetCurrentProcessId();
+            ctx.best = NULL; ctx.best_area = 0; ctx.best_tid = 0; ctx.candidates = 0;
+            EnumWindows(enum_top, (LPARAM)&ctx);
+            if (ctx.best && ctx.best != cur &&
+                (!cur || !IsWindow(cur) || !IsWindowVisible(cur) ||
+                 ctx.best_area > cur_area + 40000)) {
+                flog("HB reeval: old hwnd=%p area=%ld -> new hwnd=%p area=%ld tid=%lu",
+                     (void*)cur, cur_area, (void*)ctx.best, (long)ctx.best_area, ctx.best_tid);
+                g_main_hwnd = ctx.best;
+                g_main_tid  = ctx.best_tid;
+                if (ctx.best_area >= ISELANG_MAIN_AREA_STARTUP) main_settled = 1;
+                InterlockedExchange(&g_hb_subclassed, 0);
+                hook_init();
             }
         }
-        HWND h = g_main_hwnd;
-        DWORD tid = g_main_tid;
-        BOOL ok = FALSE;
-        if (h && IsWindow(h)) {
-            install_hb_subclass(); /* cross-thread, one-shot */
-            DWORD_PTR rres = 0;
-            /* Same-process cross-thread send: the GUI thread's kernel
-               wait dispatches it to the WndProc. ABORTIFHUNG lets us move
-               on while a ~1.5 s retranslate is running on the GUI thread. */
-            ok = SendMessageTimeoutW(h, ISELANG_HB_MSG, 0, 0,
-                                     SMTO_ABORTIFHUNG, 400,
-                                     (PDWORD_PTR)&rres);
-        } else if (tid) {
-            ok = PostThreadMessageW(tid, ISELANG_HB_MSG, 0, 0);
-        }
-        DWORD now = GetTickCount();
-        if (now - last_log >= 1000) {
-            last_log = now;
-            flog("heartbeat send hwnd=%p tid=%lu ok=%d", (void *)h, tid, (int)ok);
+
+        int need_wake = (active || g_switch_pend_flag != 0 || !g_hb_subclassed);
+        if (need_wake) {
+            HWND h = g_main_hwnd;
+            DWORD tid = g_main_tid;
+            BOOL ok = FALSE;
+            if (h && IsWindow(h)) {
+                install_hb_subclass(); /* cross-thread, one-shot */
+                DWORD_PTR rres = 0;
+                /* Same-process cross-thread send: the GUI thread's kernel
+                   wait dispatches it to the WndProc. ABORTIFHUNG lets us move
+                   on while a ~1.5 s retranslate is running on the GUI thread. */
+                ok = SendMessageTimeoutW(h, ISELANG_HB_MSG, 0, 0,
+                                         SMTO_ABORTIFHUNG, 400,
+                                         (PDWORD_PTR)&rres);
+            } else if (tid) {
+                ok = PostThreadMessageW(tid, ISELANG_HB_MSG, 0, 0);
+            }
+            DWORD now = GetTickCount();
+            if (now - last_log >= 1000) {
+                last_log = now;
+                flog("heartbeat send hwnd=%p tid=%lu ok=%d", (void *)h, tid, (int)ok);
+            }
         }
     }
     return 0;
@@ -428,6 +591,8 @@ static LRESULT CALLBACK callwnd_proc(int code, WPARAM wp, LPARAM lp)
 
 static void heartbeat_start(HWND hwnd, DWORD tid)
 {
+    if (!g_switch_msg)
+        g_switch_msg = RegisterWindowMessageW(L"ISELang_Switch");
     if (hwnd) g_main_hwnd = hwnd;
     if (tid)  g_main_tid  = tid;
     if (InterlockedCompareExchange(&g_hb_started, 1, 0) == 0) {
@@ -495,10 +660,11 @@ static LRESULT CALLBACK getmsg_proc(int code, WPARAM wp, LPARAM lp)
         }
         /* R-02: menu sweep runs independently of language-menu injection,
            so iMPACT (no PN main window, installer_is_done()==false) also
-           gets its menubar translated. */
+           gets its menubar translated at most once every 1,500 ms. */
         if (iseln_lang_idx() != 0 && g_qt.ok) {
             DWORD now2 = GetTickCount();
-            if (now2 - s_last_sweep >= 1500) {
+            if (now2 - s_last_menu_sweep >= 1500) {
+                s_last_menu_sweep = now2;
                 installer_sweep_all_menus();
             }
         }

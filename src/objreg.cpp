@@ -18,8 +18,15 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <setjmp.h>
+#include <stdint.h>
 #include <string.h>
 #include <stdio.h>
+#include <algorithm>
+#include <functional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
@@ -45,9 +52,31 @@ struct RegEnt {
     int has_filter;
 };
 
+struct RegKey {
+    void *obj;
+    int kind;
+    int col;
+    bool operator==(const RegKey &o) const {
+        return obj == o.obj && kind == o.kind && col == o.col;
+    }
+};
+
+struct RegKeyHash {
+    size_t operator()(const RegKey &k) const {
+        uint64_t x = (uint64_t)(uintptr_t)k.obj;
+        x ^= ((uint64_t)(uint32_t)k.kind << 32) ^ (uint64_t)(uint32_t)k.col;
+        x ^= x >> 33;
+        x *= 0xff51afd7ed558ccdULL;
+        x ^= x >> 33;
+        return (size_t)x;
+    }
+};
+
 static RegEnt *g_ent = NULL;
 static int g_n = 0;
 static int g_cap = 0;
+static std::unordered_map<RegKey, int, RegKeyHash> g_key_map;
+static std::unordered_map<void *, std::vector<int>> g_obj_map;
 
 /* The shared Destroy event-filter object (one instance for the process). */
 static void *g_filter = NULL;
@@ -97,9 +126,9 @@ static long __cdecl our_event_filter(void *self, void *watched, void *ev)
          offset 0x08  8-byte reserved/zero field
          offset 0x10  unsigned short Type   (the constructor stores `mov %dx,0x10`)
          offset 0x12  unsigned short flags (posted/spont)
-       Reading the type at offset 0/8 (as earlier builds did) picked up the
-       vtable pointer / zero, so Destroy(16) and Show(17) were never seen. */
-    if (ev && mem_readable(ev) && mem_readable((void *)((char *)ev + 0x11))) {
+       Lightweight non-null user-space pointer guard avoids two per-event
+       VirtualQuery syscalls on the hot QObject event path. */
+    if (ev && (uintptr_t)ev >= 0x10000) {
         int type = (int)*(unsigned short const *)((char *)ev + 0x10);
         if (type >= 0 && type < 256) {
             if (g_ev_seen[type] == 0) {
@@ -270,24 +299,30 @@ void objreg_register(void *obj, int kind, int col,
         g_cap = 4096;
         g_ent = (RegEnt *)malloc(sizeof(RegEnt) * g_cap);
         g_n = 0;
+        g_key_map.reserve(4096);
+        g_obj_map.reserve(4096);
     }
 
-    /* Update the English source for an existing (obj,kind,col) entry. */
-    for (int i = 0; i < g_n; ++i) {
-        if (g_ent[i].obj == obj && g_ent[i].kind == kind &&
-            g_ent[i].col == col) {
-            if (lstrcmpA(g_ent[i].en, en_utf8) != 0) {
-                /* Anti-degrade: never overwrite an accelerator form ("&View")
-                   with its plain twin ("View"); the mnemonic is authoritative. */
-                if (strchr(g_ent[i].en, '&') && !strchr(en_utf8, '&') &&
-                    accel_twin(g_ent[i].en, en_utf8))
-                    return;
-                free(g_ent[i].en);
-                g_ent[i].en = _strdup(en_utf8);
-            }
-            if (!g_ent[i].has_filter && g_filter) install_filter_on(i);
-            return;
+    RegKey key;
+    key.obj = obj;
+    key.kind = kind;
+    key.col = col;
+
+    /* O(1) update of an existing (obj,kind,col) entry. */
+    std::unordered_map<RegKey, int, RegKeyHash>::iterator it = g_key_map.find(key);
+    if (it != g_key_map.end()) {
+        int i = it->second;
+        if (lstrcmpA(g_ent[i].en, en_utf8) != 0) {
+            /* Anti-degrade: never overwrite an accelerator form ("&View")
+               with its plain twin ("View"); the mnemonic is authoritative. */
+            if (strchr(g_ent[i].en, '&') && !strchr(en_utf8, '&') &&
+                accel_twin(g_ent[i].en, en_utf8))
+                return;
+            free(g_ent[i].en);
+            g_ent[i].en = _strdup(en_utf8);
         }
+        if (!g_ent[i].has_filter && g_filter) install_filter_on(i);
+        return;
     }
 
     if (g_n >= g_cap) {
@@ -307,6 +342,9 @@ void objreg_register(void *obj, int kind, int col,
     g_ent[idx].en = _strdup(en_utf8);
     g_ent[idx].has_filter = 0;
 
+    g_key_map[key] = idx;
+    g_obj_map[obj].push_back(idx);
+
     if (qt_ok()) {
         if (!g_filter && g_gui_tid &&
             GetCurrentThreadId() == g_gui_tid)
@@ -315,39 +353,75 @@ void objreg_register(void *obj, int kind, int col,
     }
 }
 
+/* Remove a single dense slot by swap-with-last in O(1), keeping g_key_map
+   and g_obj_map (for the moved entry) consistent. */
+static void objreg_swap_delete_at(int idx)
+{
+    if (idx < 0 || idx >= g_n) return;
+    RegKey delKey;
+    delKey.obj = g_ent[idx].obj;
+    delKey.kind = g_ent[idx].kind;
+    delKey.col = g_ent[idx].col;
+    g_key_map.erase(delKey);
+    free(g_ent[idx].en);
+
+    int last = g_n - 1;
+    if (idx != last) {
+        g_ent[idx] = g_ent[last];
+        RegEnt &moved = g_ent[idx];
+        RegKey movKey;
+        movKey.obj = moved.obj;
+        movKey.kind = moved.kind;
+        movKey.col = moved.col;
+        g_key_map[movKey] = idx;
+        std::unordered_map<void *, std::vector<int>>::iterator oit =
+            g_obj_map.find(moved.obj);
+        if (oit != g_obj_map.end()) {
+            std::vector<int> &v = oit->second;
+            for (size_t k = 0; k < v.size(); ++k) {
+                if (v[k] == last) { v[k] = idx; break; }
+            }
+        }
+    }
+    --g_n;
+}
+
 void objreg_on_object_destroyed(void *qobj)
 {
     if (!qobj || !g_ent) return;
-    int w = 0;
-    for (int i = 0; i < g_n; ) {
-        if (g_ent[i].obj == qobj) {
-            free(g_ent[i].en);
-            for (int j = i; j + 1 < g_n; ++j) g_ent[j] = g_ent[j + 1];
-            --g_n;
-            ++w;
-        } else {
-            ++i;
-        }
-    }
+    std::unordered_map<void *, std::vector<int>>::iterator it = g_obj_map.find(qobj);
+    if (it == g_obj_map.end()) return;
+    std::vector<int> idxs;
+    idxs.swap(it->second);
+    g_obj_map.erase(it);
+    /* Process in strictly descending index order so swap-with-last never
+       moves another entry belonging to qobj. */
+    if (idxs.size() > 1)
+        std::sort(idxs.begin(), idxs.end(), std::greater<int>());
+    for (size_t i = 0; i < idxs.size(); ++i)
+        objreg_swap_delete_at(idxs[i]);
 }
 
 /* Look up the recorded English source for a live object (used by livetrans
    for tree/table items that are replayed via the safe host traversal). */
 extern "C" const char *objreg_lookup_en(void *obj, int kind, int col)
 {
-    if (!g_ent) return NULL;
-    for (int i = 0; i < g_n; ++i)
-        if (g_ent[i].obj == obj && g_ent[i].kind == kind &&
-            g_ent[i].col == col)
-            return g_ent[i].en;
+    if (!g_ent || !obj) return NULL;
+    RegKey key;
+    key.obj = obj;
+    key.kind = kind;
+    key.col = col;
+    std::unordered_map<RegKey, int, RegKeyHash>::const_iterator it = g_key_map.find(key);
+    if (it != g_key_map.end())
+        return g_ent[it->second].en;
     /* QTableWidgetItem/QTreeWidgetItem setters register with col=-1; an item
        pointer uniquely identifies one cell, so match it regardless of the
        queried column (vertical header/cell lookup uses real column ids). */
-    if (kind == OBJ_TABLEITEM || kind == OBJ_TREEITEM) {
-        for (int i = 0; i < g_n; ++i)
-            if (g_ent[i].obj == obj && g_ent[i].kind == kind &&
-                g_ent[i].col == -1)
-                return g_ent[i].en;
+    if ((kind == OBJ_TABLEITEM || kind == OBJ_TREEITEM) && col != -1) {
+        key.col = -1;
+        it = g_key_map.find(key);
+        if (it != g_key_map.end())
+            return g_ent[it->second].en;
     }
     return NULL;
 }
@@ -391,45 +465,119 @@ static bool obj_alive(void *obj, int kind)
     return ok;
 }
 
-void objreg_replay(void)
+struct ReplaySnap {
+    void *obj;
+    int kind;
+    int col;
+    std::string en;
+};
+
+static std::unordered_set<void *> g_replay_visited;
+static int g_rp_ok = 0;
+static int g_rp_dead = 0;
+static int g_rp_item = 0;
+static int g_rp_fail = 0;
+
+static void replay_one(void *obj, int kind, int col, const char *en, int lang)
 {
-    int lang = iseln_lang_idx();
-    if (!g_ent) { flog("RT step2 objreg_replay: empty registry, lang=%d", lang); return; }
-    int ok = 0, skip_dead = 0, skip_item = 0, fail = 0;
-    for (int i = 0; i < g_n; ++i) {
-        RegEnt &e = g_ent[i];
-        /* tree/table items are not QObjects; livetrans restores them via the
-           host's live item traversal (direct replay corrupted the heap). */
-        if (e.kind == OBJ_TREEITEM || e.kind == OBJ_TABLEITEM) {
-            ++skip_item;
-            continue;
-        }
-        if (!obj_alive(e.obj, e.kind)) { ++skip_dead; continue; }
+    /* tree/table items are not QObjects; livetrans restores them via the
+       host's live item traversal (direct replay corrupted the heap). */
+    if (kind == OBJ_TREEITEM || kind == OBJ_TABLEITEM) {
+        ++g_rp_item;
+        return;
+    }
+    if (!obj_alive(obj, kind)) { ++g_rp_dead; return; }
 
-        const char *out = e.en;
-        if (lang != 0) {
-            const char *d = dict_lookup(e.en);
-            if (d) out = d;
-        }
-        if (!out || !*out) continue;
-        QString q;
-        if (g_qt.fromUtf8) g_qt.fromUtf8(&q, out, -1);
-        else continue;
+    const char *out = en;
+    if (lang != 0) {
+        const char *d = dict_lookup(en);
+        if (d) out = d;
+    }
+    if (!out || !*out) return;
+    QString q;
+    if (g_qt.fromUtf8) g_qt.fromUtf8(&q, out, -1);
+    else return;
 
-        if (setjmp(g_replay_jmp) == 0) {
-            g_replay_active = 1;
-            uihook_apply(e.kind, e.obj, e.col, &q);
-            g_replay_active = 0;
-            ++ok;
-        } else {
-            g_replay_active = 0;
-            ++fail;
-            flog("RT step2 objreg_replay: AV on kind=%d obj=%p", e.kind, e.obj);
+    if (setjmp(g_replay_jmp) == 0) {
+        g_replay_active = 1;
+        uihook_apply(kind, obj, col, &q);
+        g_replay_active = 0;
+        ++g_rp_ok;
+    } else {
+        g_replay_active = 0;
+        ++g_rp_fail;
+        flog("RT step2 objreg_replay: AV on kind=%d obj=%p", kind, obj);
+    }
+}
+
+extern "C" void objreg_replay_begin(void)
+{
+    g_replay_visited.clear();
+    if (g_obj_map.size() > 0) g_replay_visited.reserve(g_obj_map.size() * 2);
+    g_rp_ok = 0;
+    g_rp_dead = 0;
+    g_rp_item = 0;
+    g_rp_fail = 0;
+}
+
+extern "C" void objreg_replay_object(void *obj)
+{
+    if (!obj || !g_ent) return;
+    std::unordered_map<void *, std::vector<int>>::const_iterator it = g_obj_map.find(obj);
+    if (it == g_obj_map.end()) return;
+    if (!g_replay_visited.insert(obj).second) return;
+
+    const std::vector<int> &idxs = it->second;
+    std::vector<ReplaySnap> snap;
+    snap.reserve(idxs.size());
+    for (size_t i = 0; i < idxs.size(); ++i) {
+        int idx = idxs[i];
+        if (idx >= 0 && idx < g_n && g_ent[idx].en) {
+            ReplaySnap s;
+            s.obj = g_ent[idx].obj;
+            s.kind = g_ent[idx].kind;
+            s.col = g_ent[idx].col;
+            s.en = g_ent[idx].en;
+            snap.push_back(s);
         }
     }
+    int lang = iseln_lang_idx();
+    for (size_t i = 0; i < snap.size(); ++i)
+        replay_one(snap[i].obj, snap[i].kind, snap[i].col, snap[i].en.c_str(), lang);
+}
+
+extern "C" void objreg_replay_remaining(void)
+{
+    int lang = iseln_lang_idx();
+    if (!g_ent) {
+        g_replay_visited.clear();
+        flog("RT step2 objreg_replay: empty registry, lang=%d", lang);
+        return;
+    }
+    std::vector<ReplaySnap> rem;
+    rem.reserve((size_t)g_n);
+    for (int i = 0; i < g_n; ++i) {
+        if (g_replay_visited.find(g_ent[i].obj) != g_replay_visited.end()) continue;
+        if (!g_ent[i].en) continue;
+        ReplaySnap s;
+        s.obj = g_ent[i].obj;
+        s.kind = g_ent[i].kind;
+        s.col = g_ent[i].col;
+        s.en = g_ent[i].en;
+        rem.push_back(s);
+    }
+    for (size_t i = 0; i < rem.size(); ++i)
+        replay_one(rem[i].obj, rem[i].kind, rem[i].col, rem[i].en.c_str(), lang);
+    g_replay_visited.clear();
     flog("RT step2 objreg_replay: total=%d applied=%d dead=%d items=%d fail=%d "
          "destroy=%ld filt(ok=%ld fail=%ld sk=%ld) lang=%d",
-         g_n, ok, skip_dead, skip_item, fail, g_destroy_count,
+         g_n, g_rp_ok, g_rp_dead, g_rp_item, g_rp_fail, g_destroy_count,
          g_filter_ok, g_filter_fail, g_filter_skipped_thread, lang);
+}
+
+void objreg_replay(void)
+{
+    objreg_replay_begin();
+    objreg_replay_remaining();
 }
 
