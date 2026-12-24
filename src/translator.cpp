@@ -424,50 +424,6 @@ static int pat_tokenize(const char *t, PTok *tk, int maxt)
     return n;
 }
 
-static int pat_match(const char *tmpl, const char *text, PCap *caps, int *ncap)
-{
-    PTok tk[96];
-    int nt = pat_tokenize(tmpl, tk, 96);
-    if (!nt) return 0;
-    int pos = 0, tlen = (int)strlen(text);
-    *ncap = 0;
-    for (int ti = 0; ti < nt; ++ti) {
-        if (!tk[ti].isph) {
-            if (pos + tk[ti].len > tlen) return 0;
-            if (strncmp(text + pos, tmpl + tk[ti].off, tk[ti].len) != 0) return 0;
-            pos += tk[ti].len;
-        } else {
-            const char *nlit = NULL; int nlen = 0;
-            int r = ti;
-            while (r < nt && tk[r].isph) ++r;
-            if (r < nt) { nlit = tmpl + tk[r].off; nlen = tk[r].len; }
-            int span;
-            if (!nlit) {
-                span = tlen - pos;
-            } else {
-                const char *hit = NULL;
-                for (int k = pos; k + nlen <= tlen; ++k) {
-                    if (strncmp(text + k, nlit, nlen) == 0) { hit = text + k; break; }
-                }
-                if (!hit) return 0;
-                span = (int)(hit - (text + pos));
-            }
-            if (span < 0) return 0;
-            for (int z = ti; z < r; ++z) {
-                if (*ncap < 24) {
-                    caps[*ncap].ph = tk[z].ph;
-                    caps[*ncap].off = pos;
-                    caps[*ncap].len = span;
-                    ++(*ncap);
-                }
-            }
-            pos += span;
-            ti = r - 1;
-        }
-    }
-    return pos == tlen;
-}
-
 static char g_pat_buf[2][2048];
 static int  g_pat_slot = 0;
 
@@ -493,58 +449,196 @@ static const char *pat_rebuild(const char *out_tmpl, const char *text,
     return out;
 }
 
-static const char *dict_pattern_lookup(const char *s, int li)
-{
-    PCap caps[24]; int nc;
-    for (int i = 0; i < ex_n[li]; ++i) {
-        const char *k = ex_src[li][i];
-        if (!k || !strchr(k, '%')) continue;
-        if (pat_match(k, s, caps, &nc)) {
-            const char *v = ex_dst[li][i];
-            if (v && strchr(v, '%')) return pat_rebuild(v, s, caps, nc);
-            if (v) return v;
-        }
+/* ---- Pre-tokenized pattern & prefix-bucketed composite indexes ----------
+   Built once inside build_indexes() so cache misses never re-tokenize or
+   linearly scan all ~3,545 entries. Bounded miss caches short-circuit
+   repeated untranslatable strings (paths, numbers, module names) in O(1). */
+struct PrePat {
+    const char *tmpl;
+    const char *out;
+    int orig_idx;
+    int has_ph;
+    int out_has_ph;
+    int min_len;
+    int first_lit_len;
+    std::vector<PTok> tk;
+};
+
+struct PatIndex {
+    std::vector<PrePat> items;
+    std::vector<int> by_byte[256];
+    std::vector<int> wildcard_head;
+    void clear() {
+        items.clear();
+        for (int i = 0; i < 256; ++i) by_byte[i].clear();
+        wildcard_head.clear();
     }
-    return NULL;
+};
+
+struct CompIndex {
+    std::vector<PrePat> items;
+    std::unordered_map<unsigned short, std::vector<int>> by_byte2;
+    std::vector<int> by_byte1[256];
+    std::vector<int> wildcard_head;
+    void clear() {
+        items.clear();
+        by_byte2.clear();
+        for (int i = 0; i < 256; ++i) by_byte1[i].clear();
+        wildcard_head.clear();
+    }
+};
+
+static PatIndex  g_pat_fwd[10];
+static PatIndex  g_pat_rev[10];
+static CompIndex g_comp_fwd[10];
+static CompIndex g_comp_rev[10];
+
+#define MISS_CACHE_MAX 4096
+static volatile LONG g_miss_lock = 0;
+static std::unordered_set<std::string> g_fwd_miss[10];
+static std::unordered_set<std::string> g_rev_miss[10];
+static std::unordered_set<std::string> g_rev_any_miss;
+
+static inline void miss_lock(void)
+{
+    while (InterlockedCompareExchange(&g_miss_lock, 1, 0) != 0)
+        SwitchToThread();
 }
 
-static const char *dict_reverse_pattern(const char *native, int li)
+static inline void miss_unlock(void)
 {
-    PCap caps[24]; int nc;
-    for (int i = 0; i < ex_n[li]; ++i) {
-        const char *v = ex_dst[li][i];
-        const char *k = ex_src[li][i];
-        if (!v || !k || !strchr(v, '%')) continue;
-        if (pat_match(v, native, caps, &nc)) {
-            if (strchr(k, '%')) return pat_rebuild(k, native, caps, nc);
-            return k;
-        }
-    }
-    return NULL;
+    InterlockedExchange(&g_miss_lock, 0);
 }
 
-/* ---- Composite (multi-fragment) greedy matcher ----------------------
-   Some result cells concatenate several independently translated tr()
-   templates (e.g. "file error." + "hint sentence"), each possibly carrying
-   .arg()/% placeholders. Match the longest template anchored at each
-   position, skip whitespace between fragments, and rebuild the target
-   fragments joined with the target language's typography (space for
-   space-separated languages, nothing for Chinese/Japanese). ------------- */
-static int target_uses_space(int li) { return !(li == 1 || li == 9); }
-
-static int pat_match_prefix(const char *tmpl, const char *text, int start,
-                            PCap *caps, int *ncap, int *pend)
+static bool miss_contains(const std::unordered_set<std::string> &s,
+                          const std::string &key)
 {
-    PTok tk[96];
-    int nt = pat_tokenize(tmpl, tk, 96);
-    if (!nt) return 0;
-    int tlen = (int)strlen(text);
+    miss_lock();
+    bool hit = (s.find(key) != s.end());
+    miss_unlock();
+    return hit;
+}
+
+static void miss_insert(std::unordered_set<std::string> &s,
+                        const std::string &key)
+{
+    miss_lock();
+    if (s.size() >= MISS_CACHE_MAX) s.clear();
+    s.insert(key);
+    miss_unlock();
+}
+
+static int build_prepat(const char *tmpl, const char *out, int orig_idx, PrePat &pp)
+{
+    if (!tmpl || !*tmpl) return 0;
+    PTok tkbuf[96];
+    int nt = pat_tokenize(tmpl, tkbuf, 96);
+    if (nt <= 0) return 0;
+    pp.tmpl = tmpl;
+    pp.out = out;
+    pp.orig_idx = orig_idx;
+    pp.has_ph = 0;
+    pp.out_has_ph = (out && strchr(out, '%') != NULL) ? 1 : 0;
+    pp.min_len = 0;
+    pp.tk.assign(tkbuf, tkbuf + nt);
+    for (int i = 0; i < nt; ++i) {
+        if (tkbuf[i].isph) pp.has_ph = 1;
+        else pp.min_len += tkbuf[i].len;
+    }
+    pp.first_lit_len = (!tkbuf[0].isph) ? tkbuf[0].len : 0;
+    return 1;
+}
+
+static void pat_index_add(PatIndex &pi, const PrePat &pp)
+{
+    int id = (int)pi.items.size();
+    pi.items.push_back(pp);
+    if (pp.first_lit_len > 0)
+        pi.by_byte[(unsigned char)pp.tmpl[0]].push_back(id);
+    else
+        pi.wildcard_head.push_back(id);
+}
+
+static void comp_index_add(CompIndex &ci, const PrePat &pp)
+{
+    int id = (int)ci.items.size();
+    ci.items.push_back(pp);
+    if (pp.first_lit_len >= 2) {
+        unsigned short k2 = (unsigned short)(((unsigned char)pp.tmpl[0] << 8) |
+                                             (unsigned char)pp.tmpl[1]);
+        ci.by_byte2[k2].push_back(id);
+    } else if (pp.first_lit_len == 1) {
+        ci.by_byte1[(unsigned char)pp.tmpl[0]].push_back(id);
+    } else {
+        ci.wildcard_head.push_back(id);
+    }
+}
+
+static int pat_match_pre(const PrePat &p, const char *text, int tlen,
+                         PCap *caps, int *ncap)
+{
+    if (tlen < p.min_len) return 0;
+    if (p.first_lit_len > 0 && memcmp(text, p.tmpl, p.first_lit_len) != 0)
+        return 0;
+    const PTok *tk = p.tk.data();
+    int nt = (int)p.tk.size();
+    const char *tmpl = p.tmpl;
+    int pos = 0;
+    *ncap = 0;
+    for (int ti = 0; ti < nt; ++ti) {
+        if (!tk[ti].isph) {
+            if (pos + tk[ti].len > tlen) return 0;
+            if (memcmp(text + pos, tmpl + tk[ti].off, tk[ti].len) != 0) return 0;
+            pos += tk[ti].len;
+        } else {
+            const char *nlit = NULL; int nlen = 0;
+            int r = ti;
+            while (r < nt && tk[r].isph) ++r;
+            if (r < nt) { nlit = tmpl + tk[r].off; nlen = tk[r].len; }
+            int span;
+            if (!nlit) {
+                span = tlen - pos;
+            } else {
+                const char *hit = NULL;
+                for (int k = pos; k + nlen <= tlen; ++k) {
+                    if (text[k] == nlit[0] && memcmp(text + k, nlit, nlen) == 0) {
+                        hit = text + k; break;
+                    }
+                }
+                if (!hit) return 0;
+                span = (int)(hit - (text + pos));
+            }
+            if (span < 0) return 0;
+            for (int z = ti; z < r; ++z) {
+                if (*ncap < 24) {
+                    caps[*ncap].ph = tk[z].ph;
+                    caps[*ncap].off = pos;
+                    caps[*ncap].len = span;
+                    ++(*ncap);
+                }
+            }
+            pos += span;
+            ti = r - 1;
+        }
+    }
+    return pos == tlen;
+}
+
+static int pat_match_prefix_pre(const PrePat &p, const char *text, int tlen,
+                                int start, PCap *caps, int *ncap, int *pend)
+{
+    if (start + p.min_len > tlen) return 0;
+    if (p.first_lit_len > 0 && memcmp(text + start, p.tmpl, p.first_lit_len) != 0)
+        return 0;
+    const PTok *tk = p.tk.data();
+    int nt = (int)p.tk.size();
+    const char *tmpl = p.tmpl;
     int pos = start;
     *ncap = 0;
     for (int ti = 0; ti < nt; ++ti) {
         if (!tk[ti].isph) {
             if (pos + tk[ti].len > tlen) return 0;
-            if (strncmp(text + pos, tmpl + tk[ti].off, tk[ti].len) != 0) return 0;
+            if (memcmp(text + pos, tmpl + tk[ti].off, tk[ti].len) != 0) return 0;
             pos += tk[ti].len;
         } else {
             const char *nlit = NULL; int nlen = 0;
@@ -557,7 +651,9 @@ static int pat_match_prefix(const char *tmpl, const char *text, int start,
             } else {
                 const char *hit = NULL;
                 for (int k = pos; k + nlen <= tlen; ++k)
-                    if (strncmp(text + k, nlit, nlen) == 0) { hit = text + k; break; }
+                    if (text[k] == nlit[0] && memcmp(text + k, nlit, nlen) == 0) {
+                        hit = text + k; break;
+                    }
                 if (!hit) return 0;
                 span = (int)(hit - (text + pos));
             }
@@ -572,6 +668,59 @@ static int pat_match_prefix(const char *tmpl, const char *text, int start,
     *pend = pos;
     return 1;
 }
+
+static const char *pat_index_lookup(const PatIndex &pi, const char *s)
+{
+    if (!s || !*s) return NULL;
+    int tlen = (int)strlen(s);
+    int bestOrig = 0x7fffffff;
+    const PrePat *bestPat = NULL;
+    PCap bestCaps[24];
+    int bestNc = 0;
+
+    auto scan_bucket = [&](const std::vector<int> &bucket) {
+        for (size_t i = 0; i < bucket.size(); ++i) {
+            const PrePat &p = pi.items[bucket[i]];
+            if (p.orig_idx >= bestOrig) continue;
+            PCap caps[24]; int nc = 0;
+            if (pat_match_pre(p, s, tlen, caps, &nc)) {
+                bestOrig = p.orig_idx;
+                bestPat = &p;
+                bestNc = nc;
+                memcpy(bestCaps, caps, sizeof(caps));
+            }
+        }
+    };
+
+    scan_bucket(pi.by_byte[(unsigned char)s[0]]);
+    if (!pi.wildcard_head.empty())
+        scan_bucket(pi.wildcard_head);
+
+    if (!bestPat || !bestPat->out) return NULL;
+    if (bestPat->out_has_ph) return pat_rebuild(bestPat->out, s, bestCaps, bestNc);
+    return bestPat->out;
+}
+
+static const char *dict_pattern_lookup(const char *s, int li)
+{
+    if (li < 0 || li >= 10) return NULL;
+    return pat_index_lookup(g_pat_fwd[li], s);
+}
+
+static const char *dict_reverse_pattern(const char *native, int li)
+{
+    if (li < 1 || li >= 10) return NULL;
+    return pat_index_lookup(g_pat_rev[li], native);
+}
+
+/* ---- Composite (multi-fragment) greedy matcher ----------------------
+   Some result cells concatenate several independently translated tr()
+   templates (e.g. "file error." + "hint sentence"), each possibly carrying
+   .arg()/% placeholders. Match the longest template anchored at each
+   position, skip whitespace between fragments, and rebuild the target
+   fragments joined with the target language's typography (space for
+   space-separated languages, nothing for Chinese/Japanese). ------------- */
+static int target_uses_space(int li) { return !(li == 1 || li == 9); }
 
 static char *pat_rebuild_into(const char *out_tmpl, const char *text,
                               const PCap *caps, int ncap, char *buf, int cap)
@@ -591,33 +740,74 @@ static char *pat_rebuild_into(const char *out_tmpl, const char *text,
     return buf;
 }
 
-/* M[i] = templates to match (in the source language), T[i] = targets. */
-static const char *dict_composite_x(const char *text, int n,
-                                    const char **M, const char **T, int dstLi)
+/* Indexed composite matcher using prefix-bucketed pre-tokenized templates. */
+static const char *dict_composite_x(const char *text, const CompIndex &ci, int dstLi)
 {
     static std::string hold;
-    if (!text || !*text) return NULL;
+    if (!text || !*text || ci.items.empty()) return NULL;
     int L = (int)strlen(text), pos = 0, frags = 0;
     std::string out;
     while (pos < L) {
         while (pos < L && isspace((unsigned char)text[pos])) pos++;
         if (pos >= L) break;
-        int bestEnd = -1, bestIdx = -1, bestNc = 0;
+        int bestEnd = -1, bestId = -1, bestOrig = 0x7fffffff, bestNc = 0;
         PCap bestCaps[24];
-        for (int i = 0; i < n; ++i) {
-            const char *m = M[i];
-            if (!m) continue;
-            PCap caps[24]; int nc = 0, endp = 0;
-            if (pat_match_prefix(m, text, pos, caps, &nc, &endp) && endp > pos) {
-                if (endp > bestEnd) {
-                    bestEnd = endp; bestIdx = i; bestNc = nc;
-                    memcpy(bestCaps, caps, sizeof(caps));
+
+        auto scan_bucket = [&](const std::vector<int> &bucket) {
+            for (size_t i = 0; i < bucket.size(); ++i) {
+                int id = bucket[i];
+                const PrePat &p = ci.items[id];
+                if (!p.out) continue;
+                if (pos + p.min_len > L) continue;
+                if (!p.has_ph) {
+                    int endp = pos + p.min_len;
+                    if (endp < bestEnd || (endp == bestEnd && p.orig_idx >= bestOrig))
+                        continue;
+                    if (memcmp(text + pos, p.tmpl, p.min_len) == 0) {
+                        bestEnd = endp;
+                        bestId = id;
+                        bestOrig = p.orig_idx;
+                        bestNc = 0;
+                    }
+                } else {
+                    PCap caps[24]; int nc = 0, endp = 0;
+                    if (pat_match_prefix_pre(p, text, L, pos, caps, &nc, &endp) && endp > pos) {
+                        if (endp > bestEnd || (endp == bestEnd && p.orig_idx < bestOrig)) {
+                            bestEnd = endp;
+                            bestId = id;
+                            bestOrig = p.orig_idx;
+                            bestNc = nc;
+                            memcpy(bestCaps, caps, sizeof(caps));
+                        }
+                    }
                 }
             }
+        };
+
+        if (pos + 1 < L) {
+            unsigned short k2 = (unsigned short)(((unsigned char)text[pos] << 8) |
+                                                 (unsigned char)text[pos + 1]);
+            std::unordered_map<unsigned short, std::vector<int>>::const_iterator bit =
+                ci.by_byte2.find(k2);
+            if (bit != ci.by_byte2.end())
+                scan_bucket(bit->second);
         }
-        if (bestIdx < 0 || !T[bestIdx]) return NULL;
+        if (!ci.by_byte1[(unsigned char)text[pos]].empty())
+            scan_bucket(ci.by_byte1[(unsigned char)text[pos]]);
+        if (!ci.wildcard_head.empty())
+            scan_bucket(ci.wildcard_head);
+
+        if (bestId < 0 || !ci.items[bestId].out) return NULL;
+        const PrePat &chosen = ci.items[bestId];
         char fr[2048];
-        pat_rebuild_into(T[bestIdx], text, bestCaps, bestNc, fr, sizeof(fr));
+        if (chosen.out_has_ph)
+            pat_rebuild_into(chosen.out, text, bestCaps, bestNc, fr, sizeof(fr));
+        else {
+            size_t olen = strlen(chosen.out);
+            if (olen >= sizeof(fr)) olen = sizeof(fr) - 1;
+            memcpy(fr, chosen.out, olen);
+            fr[olen] = 0;
+        }
         if (frags > 0 && target_uses_space(dstLi) && !out.empty() && fr[0] &&
             !isspace((unsigned char)out[out.size()-1]) &&
             !isspace((unsigned char)fr[0]))
@@ -632,16 +822,14 @@ static const char *dict_composite_x(const char *text, int n,
 
 static const char *dict_reverse_composite(const char *native, int from_lang)
 {
-    return dict_composite_x(native, ex_n[from_lang],
-                            (const char **)ex_dst[from_lang],
-                            (const char **)ex_src[from_lang], 0);
+    if (from_lang < 1 || from_lang >= 10) return NULL;
+    return dict_composite_x(native, g_comp_rev[from_lang], 0);
 }
 
 static const char *dict_composite_lookup(const char *s, int li)
 {
-    return dict_composite_x(s, ex_n[li],
-                            (const char **)ex_src[li],
-                            (const char **)ex_dst[li], li);
+    if (li < 0 || li >= 10) return NULL;
+    return dict_composite_x(s, g_comp_fwd[li], li);
 }
 
 const char *dict_lookup(const char *s)
@@ -669,11 +857,14 @@ const char *dict_lookup(const char *s)
             }
         }
     }
+    std::string key(s);
     {
         std::unordered_map<std::string, const char*>::const_iterator fit =
-            g_fwd[li].find(std::string(s));
+            g_fwd[li].find(key);
         if (fit != g_fwd[li].end()) return fit->second;
     }
+    if (miss_contains(g_fwd_miss[li], key))
+        return NULL;
     {
         const char *pp = dict_pattern_lookup(s, li);
         if (pp) return pp;
@@ -682,7 +873,10 @@ const char *dict_lookup(const char *s)
         const char *cp = dict_composite_lookup(s, li);
         if (cp) return cp;
     }
-    return dict_lookup_norm(s, li);
+    const char *np = dict_lookup_norm(s, li);
+    if (np) return np;
+    miss_insert(g_fwd_miss[li], key);
+    return NULL;
 }
 
 /* QTranslator::translate real implementation RVA (vtable slot check). */
@@ -897,13 +1091,16 @@ static const char *dict_reverse_norm(const char *native, int from_lang)
 
 extern "C" const char *dict_reverse_to_en(const char *native, int from_lang)
 {
-    if (!native) return NULL;
+    if (!native || !*native) return NULL;
     if (from_lang < 1 || from_lang >= 10) return NULL;
+    std::string key(native);
     {
         std::unordered_map<std::string, const char*>::const_iterator rit =
-            g_rev[from_lang].find(std::string(native));
+            g_rev[from_lang].find(key);
         if (rit != g_rev[from_lang].end()) return rit->second;
     }
+    if (miss_contains(g_rev_miss[from_lang], key))
+        return NULL;
     /* placeholder-template (runtime-substituted) messages */
     {
         const char *pe = dict_reverse_pattern(native, from_lang);
@@ -917,6 +1114,7 @@ extern "C" const char *dict_reverse_to_en(const char *native, int from_lang)
     /* normalized fallback (& / ellipsis) */
     const char *ne = dict_reverse_norm(native, from_lang);
     if (ne) return ne;
+    miss_insert(g_rev_miss[from_lang], key);
     return NULL;
 }
 
@@ -924,10 +1122,14 @@ extern "C" const char *dict_reverse_to_en(const char *native, int from_lang)
 extern "C" const char *dict_reverse_to_en_any(const char *native)
 {
     if (!native || !*native) return NULL;
+    std::string key(native);
+    if (miss_contains(g_rev_any_miss, key))
+        return NULL;
     for (int li = 1; li < 10; ++li) {
         const char *en = dict_reverse_to_en(native, li);
         if (en) return en;
     }
+    miss_insert(g_rev_any_miss, key);
     return NULL;
 }
 
@@ -1147,6 +1349,14 @@ static void build_indexes(void)
         }
     };
 
+    miss_lock();
+    g_rev_any_miss.clear();
+    for (int li = 0; li < 10; ++li) {
+        g_fwd_miss[li].clear();
+        g_rev_miss[li].clear();
+    }
+    miss_unlock();
+
     for (int li = 0; li < 10; ++li) {
         g_fwd[li].clear();
         g_rev[li].clear();
@@ -1154,12 +1364,30 @@ static void build_indexes(void)
         g_rev_norm[li][0].clear();
         g_rev_norm[li][1].clear();
         g_rev_prefix[li].clear();
+        g_pat_fwd[li].clear();
+        g_pat_rev[li].clear();
+        g_comp_fwd[li].clear();
+        g_comp_rev[li].clear();
+        g_comp_fwd[li].items.reserve((size_t)ex_n[li]);
+        if (li >= 1) g_comp_rev[li].items.reserve((size_t)ex_n[li]);
         for (int i = 0; i < ex_n[li]; ++i) {
             if (ex_src[li][i] && ex_dst[li][i]) {
                 g_fwd[li][std::string(ex_src[li][i])] = ex_dst[li][i];
                 g_rev[li][std::string(ex_dst[li][i])] = ex_src[li][i];
                 if (ex_src[li][i][0]) g_en_keys.insert(std::string(ex_src[li][i]));
                 add_norm_pair(li, ex_src[li][i], ex_dst[li][i]);
+                PrePat pf;
+                if (build_prepat(ex_src[li][i], ex_dst[li][i], i, pf)) {
+                    if (pf.has_ph) pat_index_add(g_pat_fwd[li], pf);
+                    comp_index_add(g_comp_fwd[li], pf);
+                }
+                if (li >= 1) {
+                    PrePat pr;
+                    if (build_prepat(ex_dst[li][i], ex_src[li][i], i, pr)) {
+                        if (pr.has_ph) pat_index_add(g_pat_rev[li], pr);
+                        comp_index_add(g_comp_rev[li], pr);
+                    }
+                }
             }
         }
         for (unsigned i = 0; i < DICT_N; ++i) {

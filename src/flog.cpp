@@ -37,11 +37,15 @@ int lang_debug(void)
 
 /* Heavy full-tree diagnostic dumps are enabled only by ISELANG_DUMP; they are
    independent of ISELANG_DEBUG so ordinary timing/debug runs stay fast. */
+static int g_dump = -1;
 int lang_dump(void)
 {
-    char b[8] = {0};
-    DWORD n = GetEnvironmentVariableA("ISELANG_DUMP", b, sizeof(b));
-    return (n > 0 && b[0] != '0') ? 1 : 0;
+    if (g_dump < 0) {
+        char b[8] = {0};
+        DWORD n = GetEnvironmentVariableA("ISELANG_DUMP", b, sizeof(b));
+        g_dump = (n > 0 && b[0] != '0') ? 1 : 0;
+    }
+    return g_dump;
 }
 
 /* Persistent handles: opening/closing the file once per log line cost

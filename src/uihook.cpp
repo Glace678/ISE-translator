@@ -1664,12 +1664,12 @@ static void uihook_welcome_catchup(void)
     }
 }
 
-extern "C" void uihook_rerender_wset(void)
+extern "C" void uihook_rerender_wset_nodisc(void)
 {
-    uihook_discover_welcome();   /* re-register live welcome widgets */
     if (!orig_teSetText || !g_qt.fromUtf8) return;
     int lang = iseln_lang_idx();
     frags_load(lang);
+    qt_live_widgets_begin();
     for (int i = 0; i < g_wset_n; ++i) {
         WSet *w = &g_wset[i];
         if (!w->te || !disc_obj_live(w->te) || !disc_class(w->te, "QTextEdit")) continue;
@@ -1686,7 +1686,14 @@ extern "C" void uihook_rerender_wset(void)
             w->last_lang = lang;
         }
     }
+    qt_live_widgets_end();
     flog("uihook_rerender_wset: %d views, lang=%d", g_wset_n, lang);
+}
+
+extern "C" void uihook_rerender_wset(void)
+{
+    uihook_discover_welcome();   /* re-register live welcome widgets */
+    uihook_rerender_wset_nodisc();
 }
 
 /* Re-render every remembered welcome rich-text QLabel for CURRENT language. */
@@ -1694,6 +1701,7 @@ extern "C" void uihook_rerender_wlab(void)
 {
     int lang = iseln_lang_idx();
     frags_load(lang);
+    qt_live_widgets_begin();
     for (int i = 0; i < g_wlab_n; ++i) {
         if (!disc_obj_live(g_wlab[i].lab)) continue;
         if (lang == 0) {
@@ -1707,6 +1715,7 @@ extern "C" void uihook_rerender_wlab(void)
             orig_lbl_setText(g_wlab[i].lab, &r);
         }
     }
+    qt_live_widgets_end();
     flog("uihook_rerender_wlab: %d labels, lang=%d", g_wlab_n, lang);
 }
 

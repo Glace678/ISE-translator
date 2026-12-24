@@ -1467,6 +1467,8 @@ static long g_tw_visit_total = 0;
 static int  g_tw_visit_maxd = 0;
 static int  g_tw_visit_lbl = 0;
 static int  g_tw_visit_btn = 0;
+static volatile int g_unified_objreg = 0;
+extern "C" void objreg_replay_object(void *obj);
 static void traverse_widgets(void *obj, int depth);
 
 static void traverse_children(void *obj, int depth)
@@ -1509,6 +1511,11 @@ static void traverse_widgets(void *obj, int depth)
     if (depth > g_tw_visit_maxd) g_tw_visit_maxd = depth;
     if (chain_has(&ci, "QLabel")) ++g_tw_visit_lbl;
     if (chain_has(&ci, "QAbstractButton")) ++g_tw_visit_btn;
+
+    /* Unified single-pass retranslate: replay any objreg entries registered
+       for this live object in O(1) before livetrans updates it. */
+    if (g_unified_objreg && !g_capture_only)
+        objreg_replay_object(obj);
 
     /* ---- item containers (per-container guarded against model-less items).
        Skip entirely in the read-only capture pass: tree/table/combo/tab
@@ -1729,9 +1736,12 @@ extern "C" void livetrans_pump(void)
     }
     /* Must run on every tick even when the generic pending queue is empty,
        otherwise the multi-stage wizard re-translation stops after the first
-       drain (the wizard pumps its own delayed rounds). */
+       drain (the wizard pumps its own delayed rounds). Share one lazy
+       allWidgets() snapshot across both page_relang_pump and modal_pump. */
+    qt_live_widgets_begin();
     page_relang_pump();
     modal_pump();
+    qt_live_widgets_end();
     InterlockedExchange(&s_in_pump, 0);
 }
 
@@ -1886,6 +1896,7 @@ static void page_relang_pump(void)
     const DWORD ABS_CAP = 3500;
     enum { REL_STAGES = 5 };
     DWORD now = GetTickCount();
+    qt_live_widgets_begin();
     for (int i = 0; i < g_page_relang_n && g_page_relang_n <= 8; ) {
         PageRelang cur = g_page_relang[i];
         if ((g_qt.allWidgets && !qt_is_live_widget(cur.win)) || !is_live_object(cur.win)) {
@@ -1937,6 +1948,7 @@ static void page_relang_pump(void)
                     retranslate_send_language_change(cur.win);
                     g_relang_sending = 0;
                     g_twread_active = 0;
+                    qt_live_widgets_invalidate();
                 } else {
                     g_relang_sending = 0;
                     g_twread_active = 0;
@@ -1956,6 +1968,7 @@ static void page_relang_pump(void)
             ++i;
         }
     }
+    qt_live_widgets_end();
     InterlockedExchange(&s_in_relang, 0);
 }
 
@@ -2049,6 +2062,7 @@ static void modal_pump(void)
         if (n > 400) n = 400;
     }
     void *targets[4]; ClassChain tci[4]; int nt = 0;
+    qt_live_widgets_begin();
     for (int i = 0; i < n && nt < 4; ++i) {
         void *w = tops.at(i);
         ClassChain ci;
@@ -2078,6 +2092,7 @@ static void modal_pump(void)
             g_twread_active = 0; g_tw_depth = 0;
         }
     }
+    qt_live_widgets_end();
     static DWORD s_last_none_log = 0;
     if (nt == 0) {
         if (now - s_last_none_log > 3000) {
@@ -2449,6 +2464,75 @@ extern "C" void livetrans_request_dump(void)
         g_twread_active = 0;
         flog("TREEDUMP demand end lines=%ld", g_dump_lines);
     }
+}
+
+extern "C" int livetrans_has_pending(void)
+{
+    return (g_pending_n > 0 || g_page_relang_n > 0 || g_modal_active != 0) ? 1 : 0;
+}
+
+extern "C" int livetrans_retranslate_unified(void (*on_top_level)(void *w))
+{
+    if (!g_qt.object_children || !g_qt.list_size || !g_qt.topLevelWidgets) return 0;
+    trk(0x2000, (void*)0);
+    int nested = g_tw_depth;
+    if (!nested) {
+        if (setjmp(g_twread_jmp) != 0) {
+            g_twread_active = 0; g_tw_depth = 0;
+            g_in_fullwalk = 0; g_unified_objreg = 0;
+            flog_err("livetrans unified retranslate VEH abort");
+            return 0;
+        }
+        g_twread_active = 1; g_tw_depth = 1;
+    }
+    int total = 0;
+    g_in_fullwalk = 1;
+    g_unified_objreg = 1;
+    g_switch_revert_until = GetTickCount() + 6000;
+    g_tw_visit_total = 0; g_tw_visit_maxd = 0; g_tw_visit_lbl = 0; g_tw_visit_btn = 0;
+    QList<void*> tops;
+    g_qt.topLevelWidgets(&tops);
+    int n = tops.size();
+    if (n > 400) n = 400;
+    for (int i = 0; i < n; ++i) {
+        void *w = tops.at(i);
+        if (!w) continue;
+        g_tw_budget = TW_BUDGET;
+        trk(0x2100 + (unsigned)i, w);
+        if (setjmp(g_twread_jmp) != 0) {
+            flog("livetrans unified top[%d] %p VEH skip", i, w);
+            trk(0x2f00 + (unsigned)i, w);
+            continue;
+        }
+        /* Dispatch LanguageChange to top-level widget first, then walk its
+           subtree once to replay objreg, capture/translate livetrans targets,
+           and collect welcome/HTML views in a single pass. */
+        if (on_top_level) on_top_level(w);
+        traverse_widgets(w, 0);
+        trk(0x2800 + (unsigned)i, w);
+        ++total;
+    }
+    if (!g_dump_done && lang_dump() && iseln_lang_idx() == 1) {
+        g_dump_done = 1;
+        void *best = 0; long bestn = -1;
+        for (int di = 0; di < n; ++di) {
+            void *w2 = tops.at(di);
+            if (!w2 || !g_qt.object_children) continue;
+            void *l2 = g_qt.object_children(w2);
+            long cn2 = l2 ? g_qt.list_size(l2) : 0;
+            if (cn2 > bestn) { bestn = cn2; best = w2; }
+        }
+        if (best && setjmp(g_twread_jmp) == 0) {
+            flog("TREEDUMP begin root=%p children=%ld", best, bestn);
+            dump_tree(best, 0);
+            flog("TREEDUMP end lines=%ld", g_dump_lines);
+        }
+    }
+    if (!nested) { g_twread_active = 0; g_tw_depth = 0; }
+    g_unified_objreg = 0;
+    g_in_fullwalk = 0;
+    trk(0x2fff, (void*)0);
+    return total;
 }
 
 extern "C" int livetrans_retranslate(void)

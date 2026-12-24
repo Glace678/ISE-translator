@@ -30,6 +30,7 @@ extern "C" int retranslate_fold_caption_utf8(const char *in, char *out, int outn
 /* Freeze/subclass coordination with hook.cpp (prevents WndProc cycles). */
 extern "C" int retranslate_is_frozen(void);
 extern "C" int retranslate_is_active(void);
+extern "C" int retranslate_needs_heartbeat(void);
 extern "C" int retranslate_is_freeze_wndproc(LONG_PTR wp);
 extern "C" int retranslate_freeze_handle_msg(HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out);
 

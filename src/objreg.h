@@ -29,6 +29,15 @@ void objreg_on_object_destroyed(void *qobj);
    by the livetrans live traversal). */
 void objreg_replay(void);
 
+/* Incremental replay hooks for the unified single-pass widget traversal in
+   retranslate_all(): objreg_replay_begin() starts a pass, objreg_replay_object()
+   replays entries belonging to a visited widget in O(1), and
+   objreg_replay_remaining() replays any remaining unvisited objects (e.g.
+   standalone QActions). */
+extern "C" void objreg_replay_begin(void);
+extern "C" void objreg_replay_object(void *obj);
+extern "C" void objreg_replay_remaining(void);
+
 /* Build the one-time event-filter QObject singleton (GUI thread, lazy). */
 void objreg_ensure_filter(void);
 

@@ -13,11 +13,11 @@ void set_current_language(int idx);
 extern "C" void uihook_rerender_html(void);
 extern "C" void uihook_rerender_appends(void);
 extern "C" void uihook_rerender_sciconsole(void);
-extern "C" void uihook_rerender_wset(void);
+extern "C" void uihook_rerender_wset_nodisc(void);
 extern "C" void uihook_rerender_wlab(void);
 extern "C" void tiphook_rerender(void);
 extern "C" int livetrans_retranslate(void);
-extern "C" void livetrans_capture_sources(void);
+extern "C" int livetrans_retranslate_unified(void (*on_top_level)(void *w));
 void installer_retranslate(void);
 extern "C" void installer_sweep_all(void);
 extern "C" void installer_refresh_menubar(void);
@@ -76,44 +76,18 @@ static void resolve_symbols(void)
     flog("retranslate symbols: ev_ctor=%p sendEvent=%p", p_ev_ctor, p_send_event);
 }
 
-/* Deliver LanguageChange to every top-level widget so Qt-native (uic)
-   widgets re-run their changeEvent/retranslateUi through our QTranslator. */
-static void broadcast_language_change(void)
-{
-    if (!p_ev_ctor || !p_send_event || !g_qt.topLevelWidgets) return;
-    QList<void *> tops;
-    g_qt.topLevelWidgets(&tops);
-    int n = tops.size();
-    int sent = 0;
-    for (int i = 0; i < n; ++i) {
-        void *w = tops.at(i);
-        if (!w) continue;
-        /* build a QEvent(LanguageChange) on the heap (QEvent has a vtable) */
-        void *ev = malloc(64);
-        p_ev_ctor(ev, QEVENT_LANGUAGECHANGE);
-        p_send_event(w, ev);
-        free(ev);
-        ++sent;
-    }
-    flog("LanguageChange broadcast to %d top-level widgets", sent);
-}
-
-/* Deliver one QEvent(LanguageChange) to a single widget. Used by the cold-start
-   wizard/property-page path so ISE's custom property-grid cells (custom name
-   labels and StringTableItem/ListTableItem/BooleanTableItem value cells) which
-   are invisible to the generic widget-tree sweep get re-translated by the
-   application's own retranslateUi -- the exact path a hot switch uses. Must be
+/* Deliver one QEvent(LanguageChange) to a single widget. Used by the unified
+   retranslate pass and cold-start wizard/property-page path so ISE's custom
+   property-grid cells re-run the application's own retranslateUi. Must be
    invoked on the GUI thread at a clean (non-paint) dispatch point. */
 extern "C" void retranslate_send_language_change(void *w)
 {
     if (!w) return;
     resolve_symbols();
     if (!p_ev_ctor || !p_send_event) return;
-    void *ev = malloc(64);
-    if (!ev) return;
+    alignas(8) unsigned char ev[64];
     p_ev_ctor(ev, QEVENT_LANGUAGECHANGE);
     p_send_event(w, ev);
-    free(ev);
 }
 
 /* Best-effort font fallback: map the likely default GUI font families to a
@@ -173,7 +147,7 @@ extern "C" thread_local volatile int g_rt_active;
 thread_local jmp_buf g_rt_jmp;
 thread_local volatile int g_rt_active = 0;
 
-static volatile int g_followup_step = 0;
+static volatile int g_followup_step = 2;
 extern "C" void livetrans_followup_sweep(void);
 extern "C" int hook_is_hb_wndproc(LONG_PTR wp);
 static const int g_followup_delays[] = { 350, 1100 };
@@ -277,6 +251,13 @@ extern "C" int retranslate_is_frozen(void)
 extern "C" int retranslate_is_active(void)
 {
     return (g_rt_active != 0 || g_frozen != 0) ? 1 : 0;
+}
+
+extern "C" int retranslate_needs_heartbeat(void)
+{
+    return (g_rt_active != 0 || g_frozen != 0 ||
+            g_switch_pending >= 0 || g_pending_livetrans != 0 ||
+            (g_followup_step >= 0 && g_followup_step < 2)) ? 1 : 0;
 }
 
 extern "C" int retranslate_freeze_handle_msg(HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)
@@ -548,33 +529,27 @@ void retranslate_all(void)
     DWORD t0 = GetTickCount();
     freeze_begin();
 
-    /* 0. 捕获源语言（通常英文）文本：在任何翻译发生之前，把所有存活对象的
-       当前文本登记进 livetrans 的 en-store（只插入缺失、不覆盖）。这样可
-       保证下面各专用机制翻译过的对象不会把“已译文”误当英文源，切回英文
-       时能正确还原。 */
+    /* Unified single-pass retranslate: one top-down traversal over every
+       top-level widget dispatches LanguageChange, replays objreg entries in
+       O(1), captures/translates livetrans widgets & containers, and collects
+       welcome/HTML view targets without repeating full-tree walks. */
 #define ST(mark) do { DWORD _nt=GetTickCount(); flog("RTTIME %s %lu ms", mark, _nt-_tt); _tt=_nt; } while(0)
     DWORD _tt=GetTickCount(); trk(0x4000,0);
-    s_rt_step = 10;
-    livetrans_capture_sources();
-    ST("step0_capture");
-
     s_rt_step = 11;
-    apply_font_fallback(iseln_lang_idx());  /* 0b. font fallback for non-Latin */
-    flog("RT step1 broadcast...");
-    s_rt_step = 12;
-    broadcast_language_change();   /* 1. Qt-native widgets self-retranslate */
-    trk(0x4001,0);
-    ST("step1_broadcast");
-    /* 2. objreg replay: restore recorded English (or translated target) for
-       every live label/button/action/groupbox/tab/window title. The Destroy
-       filter is now created on the GUI thread, and each entry is class-checked
-       via inherits inside a VEH guard. Tree/table items are handled by the
-       live traversal in step 6. */
-    flog("RT step2 objreg_replay...");
+    apply_font_fallback(iseln_lang_idx());  /* font fallback for non-Latin */
+
+    flog("RT step1 unified_walk...");
     s_rt_step = 20;
-    objreg_replay();
-    ST("step2_objreg"); trk(0x4002,0);
+    objreg_replay_begin();
+    livetrans_retranslate_unified(retranslate_send_language_change);
+    s_rt_step = 21;
+    objreg_replay_remaining();
+    ST("step1_unified_walk"); trk(0x4002,0);
+
+    /* Re-render collected HTML, Tip-of-the-Day, console, and welcome views
+       once using a shared live-widget snapshot (no extra tree discovery). */
     flog("RT step3 rerender_html...");
+    qt_live_widgets_begin();
     s_rt_step = 30;
     uihook_rerender_html();         /* 3. HTML design-summary views */
     s_rt_step = 31;
@@ -584,10 +559,12 @@ void retranslate_all(void)
     s_rt_step = 33;
     uihook_rerender_sciconsole();   /* 3b2. Tcl console transcript */
     s_rt_step = 34;
-    uihook_rerender_wset();         /* 3c. welcome setText view */
+    uihook_rerender_wset_nodisc();  /* 3c. welcome setText view (collected in unified pass) */
     s_rt_step = 35;
     uihook_rerender_wlab();         /* 3d. welcome rich-text labels */
+    qt_live_widgets_end();
     ST("step3_rerender"); trk(0x4003,0);
+
     flog("RT step4 installer_retranslate...");
     s_rt_step = 40;
     installer_retranslate();        /* 4. top-level menu actions (english source) */
@@ -605,19 +582,6 @@ void retranslate_all(void)
     s_rt_step = 50;
     installer_refresh_menubar();    /* 5. native HMENU rebuild */
     ST("step5_menubar"); trk(0x4005,0);
-
-    /* 6. Live traversal of tree/table/combo items (real-time, no cached pointers).
-       It also registers welcome fragments it discovers (Start page is built
-       late / on a different walk), so re-render the welcome views once more. */
-    trk(0x4006,0);
-    s_rt_step = 60;
-    livetrans_retranslate();
-    ST("step6_livetrans"); trk(0x4007,0);
-    s_rt_step = 61;
-    uihook_rerender_wset();
-    s_rt_step = 62;
-    uihook_rerender_wlab();
-    ST("step6b_rerender"); trk(0x4008,0);
 
     /* Reveal the translated UI immediately so the user never experiences a
        multi-second input lock; follow-up sweeps still run quietly in the

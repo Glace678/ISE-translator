@@ -242,6 +242,9 @@ static inline void *qt_list_child(void *lst, int i)
 
 void *qt_alloc(size_t sz);
 int   qt_is_live_widget(void *w);
+void  qt_live_widgets_begin(void);
+void  qt_live_widgets_end(void);
+void  qt_live_widgets_invalidate(void);
 void *qt_new_action(const QString &t, void *parent);
 void *qt_new_menu(const QString &t, void *parent);
 
