@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour_engine.h"
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -95,28 +96,6 @@ static void __cdecl our_popup(void *self, const int *point, void *action)
     g_orig_popup(self, point, action);
 }
 
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR t = (ULONG_PTR)want;
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                    (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { t - d, t + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
-}
-
 void popuphook_init(void)
 {
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
@@ -132,23 +111,11 @@ void popuphook_init(void)
     for (int i = 0; i < 15; ++i)
         if (real[i] != sig[i]) { flog("popuphook signature mismatch"); return; }
 
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("popuphook alloc failed"); return; }
-    int o = 0;
-    memcpy(tr, real, 15); o += 15;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = real + 15; o += 8;
-    g_orig_popup = (fn_popup)tr;
-
-    DWORD oldp;
-    VirtualProtect(real, 15, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_popup; p += 8;
-    while (p < 15) real[p++] = 0x90;
-    VirtualProtect(real, 15, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 15);
+    void *orig = NULL;
+    if (!detour_install_inline(real, 15, (void *)our_popup, &orig)) {
+        flog_err("popuphook detour install failed");
+        return;
+    }
+    g_orig_popup = (fn_popup)orig;
     flog("popuphook installed at %p", real);
 }

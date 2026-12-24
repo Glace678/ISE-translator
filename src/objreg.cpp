@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "mem_probe.h"
 #include "flog.h"
 #include "objreg.h"
 
@@ -69,12 +70,7 @@ static bool is_ascii(const char *s)
 
 static bool mem_readable(const void *p)
 {
-    if (!p) return false;
-    MEMORY_BASIC_INFORMATION mbi;
-    if (VirtualQuery(p, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
-    if (mbi.State != MEM_COMMIT) return false;
-    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
-    return true;
+    return mem_is_readable(p, 1) != 0;
 }
 
 static bool qt_ok(void)

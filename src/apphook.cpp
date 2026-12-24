@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdlib.h>
+#include "detour_engine.h"
 #include "flog.h"
 
 /* Install the QTranslator as soon as the QApplication constructor
@@ -33,28 +34,6 @@ struct Site {
 static Site g_sites[3];
 static int g_ctor_depth = 0;
 
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR t = (ULONG_PTR)want;
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                    (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { t - d, t + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
-}
-
 #define DEF_DETOUR(N) \
 static void* __cdecl our_ctor_##N(void *self, void *argc, void **argv, long f) { \
     g_ctor_depth++; int outer = (g_ctor_depth == 1); \
@@ -85,28 +64,13 @@ static bool patch_site(int idx, void *export_fn)
             return false;
         }
 
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("apphook %s alloc failed", g_sites[idx].name); return false; }
-    int o = 0;
-    memcpy(tr, real, 24); o += 24;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = real + 24; o += 8;
-    g_sites[idx].orig = (fn_ctor)tr;
-    g_sites[idx].real = real;
-
-    DWORD oldp;
-    if (!VirtualProtect(real, 24, PAGE_EXECUTE_READWRITE, &oldp)) {
-        flog_err("apphook %s protect failed", g_sites[idx].name);
+    void *orig = NULL;
+    if (!detour_install_inline(real, 24, detours[idx], &orig)) {
+        flog_err("apphook %s detour install failed", g_sites[idx].name);
         return false;
     }
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = detours[idx]; p += 8;
-    while (p < 24) real[p++] = 0x90;
-    VirtualProtect(real, 24, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 24);
+    g_sites[idx].orig = (fn_ctor)orig;
+    g_sites[idx].real = real;
     flog("apphook %s patched at %p", g_sites[idx].name, real);
     return true;
 }

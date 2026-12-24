@@ -6,6 +6,8 @@
 #include <ctype.h>
 #include "qt4.h"
 #include "qt4sym.h"
+#include "detour_engine.h"
+#include "mem_probe.h"
 #include "flog.h"
 
 extern "C" int iseln_lang_idx(void);
@@ -34,29 +36,15 @@ static fn_setSource orig_setSource = NULL;
 static void *g_tip_te = NULL;
 static char  g_tip_eng[1100] = {0};
 
-static int tip_mem_ok(const void *p, size_t n)
-{
-    MEMORY_BASIC_INFORMATION mbi;
-    if (!p) return 0;
-    if (VirtualQuery(p, &mbi, sizeof(mbi)) != sizeof(mbi)) return 0;
-    if (mbi.State != MEM_COMMIT) return 0;
-    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return 0;
-    return ((const char*)p + n) <= (const char*)mbi.BaseAddress + mbi.RegionSize;
-}
 /* Exact live QWidget check via QApplication::allWidgets() + vtable check. */
 static int tip_obj_live(void *obj)
 {
     if (!obj) return 0;
     if (g_qt.allWidgets && !qt_is_live_widget(obj)) return 0;
-    if (!tip_mem_ok(obj, 2 * sizeof(void*))) return 0;
+    if (!mem_is_readable(obj, 2 * sizeof(void*))) return 0;
     void **vt = *(void***)obj;
-    if (!tip_mem_ok(vt, sizeof(void*))) return 0;
-    void *fn = vt[0];
-    MEMORY_BASIC_INFORMATION mbi;
-    if (VirtualQuery(fn, &mbi, sizeof(mbi)) != sizeof(mbi)) return 0;
-    if (mbi.State != MEM_COMMIT) return 0;
-    return (mbi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ |
-                           PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
+    if (!mem_is_readable(vt, sizeof(void*))) return 0;
+    return mem_is_exec(vt[0]);
 }
 
 /* case-insensitive substring */
@@ -220,27 +208,6 @@ extern "C" void tiphook_rerender(void)
     flog("tiphook_rerender lang=%d tip=%s", lang, target);
 }
 
-static void *alloc_near(unsigned char *want)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    ULONG_PTR span = (ULONG_PTR)si.lpMaximumApplicationAddress -
-                     (ULONG_PTR)si.lpMinimumApplicationAddress;
-    for (ULONG_PTR d = 0; d < span; d += si.dwAllocationGranularity) {
-        ULONG_PTR c[2] = { (ULONG_PTR)want - d, (ULONG_PTR)want + d };
-        for (int k = 0; k < 2; ++k) {
-            if (c[k] < (ULONG_PTR)si.lpMinimumApplicationAddress ||
-                c[k] > (ULONG_PTR)si.lpMaximumApplicationAddress) continue;
-            MEMORY_BASIC_INFORMATION mbi;
-            if (!VirtualQuery((void *)c[k], &mbi, sizeof(mbi))) continue;
-            void *p = VirtualAlloc((void *)c[k], 64,
-                MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-            if (p) return p;
-        }
-    }
-    return NULL;
-}
-
 void tiphook_init(void)
 {
     if (orig_setSource) return;
@@ -256,22 +223,11 @@ void tiphook_init(void)
     for (int i = 0; i < 14; ++i)
         if (real[i] != sig[i]) { flog("tiphook signature mismatch"); return; }
 
-    unsigned char *tr = (unsigned char *)alloc_near(real);
-    if (!tr) { flog_err("tiphook alloc failed"); return; }
-    int o = 0;
-    memcpy(tr, real, 14); o += 14;
-    tr[o++] = 0xFF; tr[o++] = 0x25;
-    *(unsigned long *)(tr + o) = 0; o += 4;
-    *(void **)(tr + o) = real + 14; o += 8;
-    orig_setSource = (fn_setSource)tr;
-
-    DWORD oldp;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READWRITE, &oldp);
-    int p = 0;
-    real[p++] = 0xFF; real[p++] = 0x25;
-    *(unsigned long *)(real + p) = 0; p += 4;
-    *(void **)(real + p) = (void *)our_setSource; p += 8;
-    VirtualProtect(real, 14, PAGE_EXECUTE_READ, &oldp);
-    FlushInstructionCache(GetCurrentProcess(), real, 14);
+    void *orig = NULL;
+    if (!detour_install_inline(real, 14, (void *)our_setSource, &orig)) {
+        flog_err("tiphook detour install failed");
+        return;
+    }
+    orig_setSource = (fn_setSource)orig;
     flog("tiphook installed at %p", real);
 }

@@ -48,6 +48,9 @@ echo [1/2] Compiling libPortability.dll (x64)...
   -static -static-libgcc -static-libstdc++ -shared ^
   -o "%BLD%\libPortability.dll" ^
   "%SRC%\dllmain.c" ^
+  "%SRC%\pe_iat.c" ^
+  "%SRC%\mem_probe.c" ^
+  "%SRC%\detour_engine.cpp" ^
   "%SRC%\bootstrap.cpp" ^
   "%SRC%\qt4.cpp" ^
   "%SRC%\qt4sym.cpp" ^
@@ -55,17 +58,29 @@ echo [1/2] Compiling libPortability.dll (x64)...
   "%SRC%\apphook.cpp" ^
   "%SRC%\popuphook.cpp" ^
   "%SRC%\tiphook.cpp" ^
-  "%SRC%\uihook.cpp" ^
-  "%SRC%\citmsg.cpp" ^
+  "%SRC%\uihook_widgets.cpp" ^
+  "%SRC%\uihook_html.cpp" ^
+  "%SRC%\uihook_console.cpp" ^
+  "%SRC%\uihook_dialogs.cpp" ^
+  "%SRC%\citmsg_qmb.cpp" ^
+  "%SRC%\citmsg_vtable.cpp" ^
+  "%SRC%\citmsg_notify.cpp" ^
   "%SRC%\citmsg.S" ^
   "%SRC%\triggerhook.cpp" ^
-  "%SRC%\translator.cpp" ^
+  "%SRC%\translator_loader.cpp" ^
+  "%SRC%\translator_pattern.cpp" ^
+  "%SRC%\translator_reverse.cpp" ^
   "%SRC%\langstate.cpp" ^
   "%SRC%\objreg.cpp" ^
   "%SRC%\retranslate.cpp" ^
   "%SRC%\mojibake.cpp" ^
   "%SRC%\datetime.cpp" ^
-  "%SRC%\livetrans.cpp" ^
+  "%SRC%\livetrans_probe.cpp" ^
+  "%SRC%\livetrans_resolve.cpp" ^
+  "%SRC%\livetrans_tables.cpp" ^
+  "%SRC%\livetrans_widgets.cpp" ^
+  "%SRC%\livetrans_pump.cpp" ^
+  "%SRC%\livetrans_diag.cpp" ^
   "%SRC%\flog.cpp" ^
   "%SRC%\hook.cpp" ^
   "%SRC%\termhook.cpp" ^

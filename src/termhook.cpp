@@ -9,6 +9,7 @@
 #include <psapi.h>
 #include <stdio.h>
 #include <string.h>
+#include "pe_iat.h"
 #include "flog.h"
 
 typedef void  (WINAPI *pfnExitProcess)(UINT);
@@ -118,90 +119,14 @@ static HookTarget g_targets[] = {
     { "msvcrt.dll",   "_purecall",              (void *)hook_purecall,         (void **)&real_purecall },
 };
 
-static int ieq(const char *a, const char *b)
+static void patch_module_targets(HMODULE mod)
 {
-    while (*a && *b) {
-        char x = *a, y = *b;
-        if (x >= 'a' && x <= 'z') x -= 32;
-        if (y >= 'a' && y <= 'z') y -= 32;
-        if (x != y) return 0;
-        ++a; ++b;
-    }
-    return *a == *b;
-}
-
-static void patch_thunk(void **thunk, void *handler, void **realp)
-{
-    DWORD oldp;
-    if (VirtualProtect(thunk, sizeof(void *), PAGE_READWRITE, &oldp)) {
-        if (*realp == NULL) *realp = *thunk;
-        if (*thunk != handler) *thunk = handler;
-        VirtualProtect(thunk, sizeof(void *), oldp, &oldp);
-    }
-}
-
-static void patch_imports_for_module(HMODULE mod)
-{
-    if (!mod) return;
-    unsigned char *base = (unsigned char *)mod;
-    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
-    DWORD dirRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
-    DWORD dirSz = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size;
-    if (!dirRva) return;
-    IMAGE_IMPORT_DESCRIPTOR *imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + dirRva);
-    for (SIZE_T k = 0; k < dirSz / sizeof(IMAGE_IMPORT_DESCRIPTOR) && imp[k].Name; ++k) {
-        const char *dll = (const char *)(base + imp[k].Name);
-        for (int t = 0; t < (int)(sizeof(g_targets)/sizeof(g_targets[0])); ++t) {
-            if (!ieq(dll, g_targets[t].dll)) continue;
-            ULONG oft = imp[k].OriginalFirstThunk ? imp[k].OriginalFirstThunk
-                                                 : imp[k].FirstThunk;
-            IMAGE_THUNK_DATA *nameThunk = (IMAGE_THUNK_DATA *)(base + oft);
-            IMAGE_THUNK_DATA *iatThunk  = (IMAGE_THUNK_DATA *)(base + imp[k].FirstThunk);
-            for (SIZE_T j = 0; nameThunk[j].u1.AddressOfData; ++j) {
-                if (IMAGE_SNAP_BY_ORDINAL(nameThunk[j].u1.Ordinal)) continue;
-                IMAGE_IMPORT_BY_NAME *iib =
-                    (IMAGE_IMPORT_BY_NAME *)(base + nameThunk[j].u1.AddressOfData);
-                if (!ieq((const char *)iib->Name, g_targets[t].func)) continue;
-                patch_thunk((void **)&iatThunk[j].u1.Function,
-                            g_targets[t].handler, g_targets[t].realp);
-            }
-        }
-    }
-}
-
-typedef struct {
-    DWORD Attributes, DllNameRVA, ModuleHandleRVA, ImportAddressTableRVA;
-    DWORD ImportNameTableRVA, BoundImportAddressTableRVA, UnloadInformationTableRVA, TimeDateStamp;
-} DelImp;
-
-static void patch_delay_for_module(HMODULE mod)
-{
-    unsigned char *base = (unsigned char *)mod;
-    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
-    DWORD dirRva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT].VirtualAddress;
-    if (!dirRva) return;
-    DelImp *d = (DelImp *)(base + dirRva);
-    for (; d->DllNameRVA; ++d) {
-        const char *dll = (const char *)(base + d->DllNameRVA);
-        for (int t = 0; t < (int)(sizeof(g_targets)/sizeof(g_targets[0])); ++t) {
-            if (!ieq(dll, g_targets[t].dll)) continue;
-            IMAGE_THUNK_DATA *iat = (IMAGE_THUNK_DATA *)(base + d->ImportAddressTableRVA);
-            IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base + d->ImportNameTableRVA);
-            for (SIZE_T j = 0; names[j].u1.AddressOfData; ++j) {
-                if (IMAGE_SNAP_BY_ORDINAL(names[j].u1.Ordinal)) continue;
-                IMAGE_IMPORT_BY_NAME *iib =
-                    (IMAGE_IMPORT_BY_NAME *)(base + names[j].u1.AddressOfData);
-                if (!ieq((const char *)iib->Name, g_targets[t].func)) continue;
-                patch_thunk((void **)&iat[j].u1.Function,
-                            g_targets[t].handler, g_targets[t].realp);
-            }
-        }
+    int n = (int)(sizeof(g_targets) / sizeof(g_targets[0]));
+    for (int t = 0; t < n; ++t) {
+        pe_iat_patch_by_name(mod, g_targets[t].dll, g_targets[t].func,
+                             g_targets[t].handler, g_targets[t].realp, 1);
+        pe_delay_iat_patch_by_name(mod, g_targets[t].dll, g_targets[t].func,
+                                   g_targets[t].handler, g_targets[t].realp, 1);
     }
 }
 
@@ -220,8 +145,7 @@ extern "C" void termhook_install(void)
     int cnt = (int)(need / sizeof(HMODULE));
     if (cnt > 512) cnt = 512;
     for (int i = 0; i < cnt; ++i) {
-        patch_imports_for_module(mods[i]);
-        patch_delay_for_module(mods[i]);
+        patch_module_targets(mods[i]);
     }
     int patched = 0;
     for (int t = 0; t < (int)(sizeof(g_targets)/sizeof(g_targets[0])); ++t)
