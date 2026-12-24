@@ -169,9 +169,9 @@ struct QtSym {
     /* hb20: model-backed table headers (QTableView custom models) */
     void *(*tv_horizontalHeader)(const void *self); /* QTableView::horizontalHeader */
     int (*hv_count)(const void *self);              /* QHeaderView::count */
-    void (*aim_headerData)(void *ret, const void *self, int section, int orient, int role);
+    void (*aim_headerData)(const void *self, void *ret, int section, int orient, int role);
     int (*aim_setHeaderData)(void *self, int section, int orient, const void *variant, int role);
-    void (*qsim_headerData)(void *ret, const void *self, int section, int orient, int role);
+    void (*qsim_headerData)(const void *self, void *ret, int section, int orient, int role);
     void (*widget_update)(void *self);              /* QWidget::update() */
     int (*lw_count)(const void *self);
     void *(*lw_item)(const void *self, int i);
@@ -191,8 +191,8 @@ struct QtSym {
     /* QTableWidgetItem (different layout: no column parameter for text/setText) */
     void (*qti_text)(const void *self, void *retbuf);       /* QTableWidgetItem::text() by value */
     void (*qti_setText)(void *self, const QString *);       /* QTableWidgetItem::setText(const QString&) */
-    void (*qti_data)(const void *self, void *retbuf, int col, int role);   /* QTableWidgetItem::data */
-    void (*qti_setData)(void *self, int col, int role, const void *variant); /* QTableWidgetItem::setData */
+    void (*qti_data)(const void *self, void *retbuf, int role);              /* QTableWidgetItem::data(int) */
+    void (*qti_setData)(void *self, int role, const void *variant);          /* QTableWidgetItem::setData(int, const QVariant&) */
     /* QMetaObject property access (for custom widget translation) */
     int (*metaobj_propertyCount)(const void *metaobj);
     void *(*metaobj_property)(const void *metaobj, int index);  /* returns QMetaProperty* */

@@ -1,12 +1,14 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <tlhelp32.h>
-#include <setjmp.h>
+#include <cstdint>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include "qt4sym.h"
 #include "flog.h"
+#define SIGGUARD_LOG(msg) flog("%s", (msg))
+#include "sigguard.h"
 
 extern void hook_init(void);
 extern void apphook_init(void);
@@ -19,21 +21,6 @@ extern void installer_perform(void);
 extern "C" void installer_sweep_all(void);
 extern "C" volatile LONG g_pending_sweep;
 extern "C" void installer_drain_sweep(void);
-
-/* objreg replay crash-escapes: if an AV happens while replaying setters on
-   registered (possibly freed) widgets, longjmp back into the replay loop to
-   skip the bad entry rather than letting Xilinx's error dialog fire. */
-extern thread_local jmp_buf g_replay_jmp;
-extern thread_local volatile int g_replay_active;
-
-/* livetrans per-object read guard: an AV during a read-only Qt call
-   (inherits/children/size/at) longjmps back so the single bad object is
-   skipped instead of aborting the whole traversal. */
-extern thread_local jmp_buf g_twread_jmp;
-extern thread_local volatile int g_twread_active;
-extern "C" thread_local jmp_buf g_rt_jmp;
-extern "C" thread_local volatile int g_rt_active;
-extern "C" const char *tw_stage(void);
 
 static void *module_of(void *addr)
 {
@@ -81,175 +68,88 @@ static LONG WINAPI last_chance(struct _EXCEPTION_POINTERS *ep)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-/* An indirect call was made into a non-executable / freed heap address
-   (DEP execute AV). The CALL instruction already pushed the return address;
-   pop it and resume at the caller with RAX=0 (null result). The imported CRT
-   longjmp performs RtlUnwind through the active exception-dispatch frames;
-   when the faulting frame is a non-module heap stub, RtlUnwind raises
-   STATUS_BAD_FUNCTION_TABLE (0xC00000FF) which nothing can handle. Direct
-   context resume has no such dependency. */
-static int dep_call_resume(struct _EXCEPTION_POINTERS *ep)
-{
-    DWORD64 rsp = ep->ContextRecord->Rsp;
-    MEMORY_BASIC_INFORMATION mbi;
-    if (!VirtualQuery((void*)rsp, &mbi, sizeof(mbi))) return 0;
-    if (mbi.State != MEM_COMMIT) return 0;
-    DWORD64 ret = *(DWORD64*)rsp;
-    if (!ret) return 0;
-    HMODULE rm = NULL;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            (wchar_t*)ret, &rm) || !rm)
-        return 0;
-    void *tgt = (void*)ep->ExceptionRecord->ExceptionInformation[1];
-    flog("VEH DEP-CALL resume tgt=%p ret=%p", tgt, (void*)ret);
-    ep->ContextRecord->Rax = 0;
-    ep->ContextRecord->Rip = ret;
-    ep->ContextRecord->Rsp = rsp + 8;
-    return 1;
-}
-
+/* Read-only diagnostic VEH handler: never mutates registers, never calls
+   longjmp, never allocates heap memory, and always returns
+   EXCEPTION_CONTINUE_SEARCH so normal SEH/OS handling proceeds intact. */
 static LONG CALLBACK veh(struct _EXCEPTION_POINTERS *ep)
 {
+    if (!ep || !ep->ExceptionRecord || !ep->ContextRecord)
+        return EXCEPTION_CONTINUE_SEARCH;
     DWORD code = ep->ExceptionRecord->ExceptionCode;
     void *fa = ep->ExceptionRecord->ExceptionAddress;
-    /* Log non-AV fatal/interesting codes that were silently terminating us. */
     if (code != 0xC0000005) {
         if (code == 0xC00000FD || code == 0xC000001D || code == 0xC0000374 ||
             code == 0xC0000409 || code == 0xC0000096 || code == 0xC0000025 ||
             code == 0x80000003 || code == 0x80000004) {
             void *m = module_of(fa);
-            wchar_t mn2[260]; if (m) GetModuleFileNameW((HMODULE)m, mn2, 260);
-            char a2[260]; if (m) wcstombs(a2, mn2, 260); else a2[0] = 0;
+            wchar_t mn2[260]; mn2[0] = 0;
+            char a2[260]; a2[0] = 0;
+            if (m && GetModuleFileNameW((HMODULE)m, mn2, 260))
+                wcstombs(a2, mn2, sizeof(a2) - 1);
+            a2[sizeof(a2) - 1] = 0;
             flog_err("VEH FATAL code=%08x rip=%p mod=%s", code, fa,
-                 m ? (strrchr(a2,'\\')?strrchr(a2,'\\')+1:a2) : "<none>");
+                     (m && a2[0]) ? (strrchr(a2, '\\') ? strrchr(a2, '\\') + 1 : a2) : "<none>");
             dump_bt(18, fa);
         }
         return EXCEPTION_CONTINUE_SEARCH;
     }
     void *mod = module_of(fa);
-    wchar_t mn[260];
-    if (mod) GetModuleFileNameW((HMODULE)mod, mn, 260);
-    char a[260];
-    wcstombs(a, mn, 260);
+    wchar_t mn[260]; mn[0] = 0;
+    char a[260]; a[0] = 0;
+    if (mod && GetModuleFileNameW((HMODULE)mod, mn, 260))
+        wcstombs(a, mn, sizeof(a) - 1);
+    a[sizeof(a) - 1] = 0;
     if (!mod) {
         MEMORY_BASIC_INFORMATION mbi;
         if (VirtualQuery(fa, &mbi, sizeof(mbi))) {
             flog("VEH region fa=%p allocbase=%p base=%p state=%x prot=%x type=%x",
                  fa, mbi.AllocationBase, mbi.BaseAddress, mbi.State, mbi.Protect, mbi.Type);
-            unsigned char *q = (unsigned char*)mbi.AllocationBase;
-            /* Only dump when the allocation base is genuinely committed and
-               readable. A faulting address in MEM_FREE / a guard page yields an
-               AllocationBase whose raw dereference raises a SECOND AV while we
-               are already inside the VEH; that nested exception can no longer
-               be longjmp-guarded and terminates the process. */
+            unsigned char *q = (unsigned char *)mbi.AllocationBase;
             if (q) {
                 MEMORY_BASIC_INFORMATION m2;
                 DWORD okp = (PAGE_READONLY|PAGE_READWRITE|PAGE_EXECUTE_READ|
-                            PAGE_EXECUTE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_WRITECOPY);
+                             PAGE_EXECUTE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_WRITECOPY);
                 if (VirtualQuery(q, &m2, sizeof(m2)) && m2.State == MEM_COMMIT &&
-                    !(m2.Protect & PAGE_GUARD) && (m2.Protect & okp)) {
+                    !(m2.Protect & PAGE_GUARD) && (m2.Protect & okp) &&
+                    m2.RegionSize >= 32) {
                     char hx[160]; int o = 0;
-                    for (int z = 0; z < 32; ++z)
+                    for (int z = 0; z < 32 && o < (int)sizeof(hx) - 4; ++z)
                         o += _snprintf(hx + o, sizeof(hx) - o, "%02X ", q[z]);
                     flog("VEH alloc bytes: %s", hx);
                 }
             }
         }
     }
-    flog("VEH AV addr=%p mod=%s off=+0x%Ix rcx=%p rdx=%p r8=%p", fa,
-         mod ? a : "<none>",
-         mod ? ((char*)fa-(char*)mod) : 0,
-         (void*)ep->ContextRecord->Rcx, (void*)ep->ContextRecord->Rdx,
-         (void*)ep->ContextRecord->R8);
-    if (g_twread_active && code == 0xC0000005 &&
-        ep->ExceptionRecord->NumberParameters >= 2 &&
-        ep->ExceptionRecord->ExceptionInformation[0] == 8 /* execute DEP */ &&
-        dep_call_resume(ep))
-        return EXCEPTION_CONTINUE_EXECUTION;
-    if (g_replay_active) {
-        /* Jump back into objreg_replay, which will skip this entry. */
-        longjmp(g_replay_jmp, 1);
-    }
-    if (g_twread_active) {
-        /* Skip the single object whose read-only Qt call faulted. */
-        static int s_sweep_bt = 0;
-        if (s_sweep_bt < 6) {
-            ++s_sweep_bt;
-            void *bt[14];
-            unsigned short n = CaptureStackBackTrace(0, 14, bt, NULL);
-            flog("VEH SWEEP-GUARDED rip=%p stage=%s rdx=%p r8=%p r9=%p", fa,
-                 tw_stage ? tw_stage() : "?",
-                 (void*)ep->ContextRecord->Rdx, (void*)ep->ContextRecord->R8,
-                 (void*)ep->ContextRecord->R9);
-            for (unsigned short i = 0; i < n; ++i) flog("  sbt[%d]=%p", i, bt[i]);
-        }
-        longjmp(g_twread_jmp, 1);
-    }
-    if (g_rt_active) {
-        /* Access fault anywhere in the full retranslate (rerender_html/
-           appends/sciconsole/objreg steps, not only the live traversal):
-           abort the retranslate cleanly rather than an unhandled crash. */
-        flog_err("VEH RT-GUARDED rip=%p mod=%s off=+0x%Ix rcx=%p rdx=%p", fa,
-                 mod ? a : "<none>", mod ? ((char*)fa - (char*)mod) : 0,
-                 (void*)ep->ContextRecord->Rcx, (void*)ep->ContextRecord->Rdx);
-        {
-            void *bt[14];
-            unsigned short n = CaptureStackBackTrace(0, 14, bt, NULL);
-            for (unsigned short i = 0; i < n; ++i) {
-                HMODULE bm = NULL; char bn[MAX_PATH] = "<none>";
-                if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                       GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                       (LPCSTR)bt[i], &bm) && bm) {
-                    GetModuleFileNameA(bm, bn, MAX_PATH);
-                    char *sl = strrchr(bn, '\\');
-                    flog_err("  rbt[%d]=%p %s+0x%Ix", i, bt[i], sl ? sl + 1 : bn,
-                             (size_t)((char*)bt[i] - (char*)bm));
-                } else {
-                    flog_err("  rbt[%d]=%p", i, bt[i]);
-                }
-            }
-        }
-        longjmp(g_rt_jmp, 1);
-    }
-    /* Unguarded fault: dump a short backtrace before the OS handler. */
-    {
-        void *bt[16];
-        unsigned short n = CaptureStackBackTrace(0, 16, bt, NULL);
-        flog_err("VEH UNGUARDED code=%08x rip=%p",
-             ep->ExceptionRecord->ExceptionCode, fa);
-        for (unsigned short i = 0; i < n; ++i)
-            flog("  bt[%d]=%p", i, bt[i]);
-    }
+    flog_err("VEH AV addr=%p mod=%s off=+0x%Ix rcx=%p rdx=%p r8=%p", fa,
+             (mod && a[0]) ? a : "<none>",
+             mod ? ((char *)fa - (char *)mod) : 0,
+             (void *)ep->ContextRecord->Rcx, (void *)ep->ContextRecord->Rdx,
+             (void *)ep->ContextRecord->R8);
+    dump_bt(16, fa);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
 
-/* ---- Pure virtual call neutralization ------------------------------------
-   Qt 4.5.3 was built with MSVC 2008 (msvcr90). When the retranslate sweep
-   touches a QObject that is being torn down (or whose memory has been
-   reused), calling a virtual through its vtable can land in the CRT
-   _purecall thunk. The default VC90 handler opens a runtime-error
-   MessageBox (whose own modal loop pumps WM_TIMER and re-enters us) and then
-   calls abort() -> NtTerminateProcess(status=3). This is NOT an access
-   violation, so the VEH/setjmp guard never sees it. Install our own handler
-   in every loaded CRT so a pure call aborts the current retranslate (or
-   skips the single bad object) instead of killing the process. */
+/* ---- Pure virtual call handler -------------------------------------------
+   Log diagnostics (return address + backtrace) and terminate the process
+   immediately. _purecall is noreturn; returning normally corrupts stack/state. */
 typedef void (__cdecl *purecall_fn)(void);
 typedef purecall_fn (__cdecl *set_purecall_fn)(purecall_fn);
 
 static void __cdecl iseln_purecall_handler(void)
 {
     void *ra = __builtin_return_address(0);
-    flog("PURECALL [pid=%lu] ra=%p replay=%d tw=%d rt=%d",
-         (unsigned long)GetCurrentProcessId(),
-         ra, (int)g_replay_active, (int)g_twread_active, (int)g_rt_active);
-    if (g_replay_active) longjmp(g_replay_jmp, 1);
-    if (g_twread_active) longjmp(g_twread_jmp, 1);
-    if (g_rt_active)     longjmp(g_rt_jmp, 1);
-    /* No guard active: never show the CRT box / abort. Returning leaves an
-       undefined value but keeps the process alive. */
-    flog_err("PURECALL unguarded, returning to keep process alive");
+    flog_err("PURECALL [pid=%lu] ra=%p — terminating process",
+             (unsigned long)GetCurrentProcessId(), ra);
+    dump_bt(16, ra);
+    TerminateProcess(GetCurrentProcess(), 0xC0000409U);
+#if defined(__x86_64__) || defined(_M_X64)
+    /* FAST_FAIL_FATAL_APP_EXIT (7): fallback if TerminateProcess returns */
+    __asm__ __volatile__("movl $7, %%ecx; int $0x29" ::: "ecx");
+#endif
+    for (;;) {
+        TerminateProcess(GetCurrentProcess(), 0xC0000409U);
+    }
 }
 
 static bool name_is_crt(wchar_t *name)
@@ -361,14 +261,16 @@ static void install_termhook(void)
 {
     HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     if (!ntdll) return;
-    unsigned char *p = (unsigned char *)GetProcAddress(ntdll, "NtTerminateProcess");
-    if (!p) return;
     /* syscall stub prologue: 4C 8B D1 (mov r10,rcx) | B8 ssn (mov eax) |
        F6 04 25 08 03 FE 7F 01 (test ...) = 16 bytes clean boundary. */
-    if (!(p[0] == 0x4C && p[1] == 0x8B && p[2] == 0xD1 && p[3] == 0xB8)) {
+    static const unsigned char kNtTpExpect[] = { 0x4C, 0x8B, 0xD1, 0xB8 };
+    void *vp = NULL;
+    if (!sg_verify_target(ntdll, "NtTerminateProcess", kNtTpExpect, NULL,
+                          (int)sizeof(kNtTpExpect), &vp)) {
         flog("termhook: unexpected NtTerminateProcess prologue");
         return;
     }
+    unsigned char *p = (unsigned char *)vp;
     g_nt_tp = p;
     unsigned char *tr = (unsigned char *)VirtualAlloc(
         NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -421,37 +323,74 @@ static void install_termproc_hook(void)
 {
     HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
     if (!k32) return;
-    unsigned char *p = (unsigned char *)GetProcAddress(k32, "TerminateProcess");
-    if (!p) return;
-    if (!(p[0] == 0x48 && p[1] == 0xFF && p[2] == 0x25)) {
-        /* kernel32 forwarder may be FF 25 (jmp qword) or other; only handle
-           common form. */
-        if (!(p[0] == 0x4C && p[1] == 0x8B && p[2] == 0xD1))
-            { flog("termproc: unexpected prologue %02x %02x %02x",
-                   p[0],p[1],p[2]); return; }
-    }
-    g_termproc = p;
-    unsigned char *tr = (unsigned char *)VirtualAlloc(
-        NULL, 64, MEM_COMMIT|MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!tr) return;
-    /* For a kernel32 forwarder (FF 25 disp32), copy the whole 14-byte jmp
-       into the trampoline and tail-call it; it is position-independent. */
-    if (p[0] == 0x48 && p[1] == 0xFF && p[2] == 0x25) {
-        for (int i = 0; i < 14; ++i) tr[i] = p[i];
+    void *vp = NULL;
+    if (!sg_verify_target(k32, "TerminateProcess", NULL, NULL, 0, &vp)) return;
+    unsigned char *p = (unsigned char *)vp;
+
+    /* Relocate RIP-relative indirect jump stub:
+         48 FF 25 <disp32>  -> 7-byte REX.W jmp qword ptr [rip + disp32]
+         FF 25 <disp32>     -> 6-byte jmp qword ptr [rip + disp32]
+       Copying RIP-relative bytes verbatim to a heap trampoline breaks the
+       displacement. Resolve the absolute target pointer and emit an absolute
+       indirect jump in the heap trampoline instead. */
+    static const unsigned char kRexJmp[] = { 0x48, 0xFF, 0x25 };
+    static const unsigned char kJmp[]    = { 0xFF, 0x25 };
+    int insn_len = 0;
+    int disp_off = 0;
+    if (sg_prologue_matches(p, kRexJmp, NULL, 3)) {
+        insn_len = 7;
+        disp_off = 3;
+    } else if (sg_prologue_matches(p, kJmp, NULL, 2)) {
+        insn_len = 6;
+        disp_off = 2;
     } else {
-        /* assume mov r10,rcx prologue handled below */
-        flog("termproc: prologue not handled"); return;
+        flog("termproc: unexpected prologue %02x %02x %02x", p[0], p[1], p[2]);
+        return;
     }
+
+    int32_t disp32 = 0;
+    memcpy(&disp32, p + disp_off, sizeof(disp32));
+    void **iat_slot = (void **)(p + insn_len + (intptr_t)disp32);
+    MEMORY_BASIC_INFORMATION mbi;
+    if (VirtualQuery(iat_slot, &mbi, sizeof(mbi)) != sizeof(mbi) ||
+        mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+        flog("termproc: unreadable IAT slot %p", (void *)iat_slot);
+        return;
+    }
+    void *target = *iat_slot;
+    if (!target) {
+        flog("termproc: null target in IAT slot %p", (void *)iat_slot);
+        return;
+    }
+
+    unsigned char *tr = (unsigned char *)VirtualAlloc(
+        NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!tr) return;
+    /* Emit 14-byte absolute indirect jump: jmp qword ptr [rip+0]; .quad target */
+    tr[0] = 0xFF; tr[1] = 0x25;
+    tr[2] = 0; tr[3] = 0; tr[4] = 0; tr[5] = 0;
+    unsigned long long abs_tgt = (unsigned long long)(uintptr_t)target;
+    memcpy(tr + 6, &abs_tgt, 8);
+    FlushInstructionCache(GetCurrentProcess(), tr, 14);
+
+    g_termproc = p;
     g_termproc_tramp = tr;
     g_termproc_orig = (fn_TerminateProcess)tr;
+
     unsigned long oldp = 0;
-    VirtualProtect(p, 14, PAGE_EXECUTE_READWRITE, &oldp);
+    if (!VirtualProtect(p, 14, PAGE_EXECUTE_READWRITE, &oldp)) {
+        VirtualFree(tr, 0, MEM_RELEASE);
+        g_termproc_tramp = NULL;
+        g_termproc_orig = NULL;
+        return;
+    }
     p[0] = 0xFF; p[1] = 0x25; p[2] = 0; p[3] = 0; p[4] = 0; p[5] = 0;
-    unsigned long long dest = (unsigned long long)&my_TerminateProcess;
-    for (int i = 0; i < 8; ++i) p[6+i] = (unsigned char)((dest>>(8*i))&0xFF);
+    unsigned long long dest = (unsigned long long)(uintptr_t)&my_TerminateProcess;
+    memcpy(p + 6, &dest, 8);
     VirtualProtect(p, 14, oldp, &oldp);
     FlushInstructionCache(GetCurrentProcess(), p, 14);
-    flog("termproc: TerminateProcess hooked at %p", p);
+    flog("termproc: TerminateProcess hooked at %p -> target=%p tramp=%p", p, target, tr);
 }
 extern "C" void iseln_bootstrap(void)
 {

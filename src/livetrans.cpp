@@ -1,7 +1,6 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <intrin.h>
-#include <setjmp.h>
 #include <map>
 #include <vector>
 #include <string>
@@ -29,9 +28,6 @@ extern "C" int iseln_lang_idx(void);
 /* ------------------------------------------------------------------ */
 
 static std::map<void*, std::string> g_en;
-/* consumed by the VEH in bootstrap.cpp (external linkage) */
-thread_local jmp_buf g_twread_jmp;
-thread_local volatile int g_twread_active = 0;
 static int g_tw_budget = 0;
 const char *volatile g_tw_stage = "init";
 extern "C" const char *tw_stage(void) { return g_tw_stage; }
@@ -78,8 +74,7 @@ static int is_a(void *obj, const char *cls)
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            (wchar_t*)slot0, &m) || !m)
         return 0;
-    /* slot0 is executable module code; the call is covered by the setjmp/VEH
-       guard around traverse_widgets. */
+    /* slot0 is executable module code inside a loaded module. */
     void *mo = ((void*(*)(void*))slot0)(obj);
     for (int i = 0; i < 32 && mo; ++i) {
         if (!readable(mo, 24)) return 0;
@@ -99,20 +94,25 @@ static int is_a(void *obj, const char *cls)
    make us CALL into a heap address and corrupt the process. */
 static int readable(const void *p, size_t n)
 {
-    MEMORY_BASIC_INFORMATION mbi;
-    const char *a = (const char*)p;
-    const char *end = a + n;
-    while (a < end) {
-        if (VirtualQuery(a, &mbi, sizeof(mbi)) == 0) return 0;
+    if (!p || (ULONG_PTR)p < 0x10000 || n == 0) return 0;
+    const unsigned char *a = (const unsigned char *)p;
+    size_t rem = n;
+    while (rem > 0) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (VirtualQuery(a, &mbi, sizeof(mbi)) != sizeof(mbi)) return 0;
         if (mbi.State != MEM_COMMIT) return 0;
+        if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return 0;
         DWORD pr = mbi.Protect & 0xff;
         if (pr == PAGE_NOACCESS || pr == PAGE_EXECUTE) return 0;
         if (!(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_EXECUTE_READ |
                              PAGE_EXECUTE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_WRITECOPY)))
             return 0;
-        const char *next = (const char*)mbi.BaseAddress + mbi.RegionSize;
-        if (next <= a) break;
-        a = next;
+        size_t chunk = (size_t)(((const unsigned char *)mbi.BaseAddress +
+                                 mbi.RegionSize) - a);
+        if (chunk == 0) return 0;
+        if (chunk > rem) chunk = rem;
+        a += chunk;
+        rem -= chunk;
     }
     return 1;
 }
@@ -133,8 +133,8 @@ static int is_code_ptr(const void *p)
    Qt widgets / QObjects are heap allocated. A QObject* that actually points
    into a thread stack is always a stale stack-local temporary whose frame has
    returned; calling a virtual on it faults inside metaObject. Reject such
-   pointers up front so a single bad child is skipped instead of longjmp-ing
-   the whole window sweep (which leaves the rest of the dialog untouched). */
+   pointers up front so a single bad child is skipped safely without faulting
+   during the window sweep. */
 static struct { unsigned long long lo, hi; } g_stack_ranges[128];
 static int g_stack_n = 0;
 static unsigned long g_stack_cached_at = 0;
@@ -1048,13 +1048,15 @@ static int hdr_discover_slot(void *model)
 }
 
 /* Call a headerData(int, Orientation, Qt::DisplayRole) slot and pull the
-   QString out of the returned QVariant. */
+   QString out of the returned QVariant. Under MSVC x64 non-POD return rules,
+   this/self is RCX (arg 1) and hidden return buffer is RDX (arg 2). */
 static int hdr_call_text(void *fn, const void *model, int section,
                          int orient, char *out, int outn)
 {
     if (!fn || !model || !out || outn <= 0) return 0;
+    if (!g_qt.qvariant_type || !g_qt.qvariant_toString || !g_qt.qvariant_dtor) return 0;
     char vbuf[64]; memset(vbuf, 0, sizeof(vbuf));
-    ((void (*)(void *, const void *, int, int, int))fn)(vbuf, model,
+    ((void (*)(const void *, void *, int, int, int))fn)(model, vbuf,
                                                         section, orient, 0);
     int ok = 0;
     if (g_qt.qvariant_type(vbuf) == 10) {
@@ -1069,12 +1071,14 @@ static int hdr_call_text(void *fn, const void *model, int section,
     return ok;
 }
 
-/* sizeof(QVariant) on MSVC x64 Qt4 = 16 (ptr + type + padding). The
-   constructed QVariant is moved into the caller's return buffer; do NOT
-   destruct the local copy after the move. */
-static void hdr_hook_fn(void *ret, const void *self, int section,
-                        int orient, int role)
+/* sizeof(QVariant) on MSVC x64 Qt4 = 16 (ptr + type + padding). Under MSVC x64
+   non-POD return rules: RCX=self, RDX=ret, R8=section, R9=orient, [rsp+0x28]=role,
+   and RAX returns ret. The constructed QVariant is moved into the caller's
+   return buffer; do NOT destruct the local copy after the move. */
+static void *hdr_hook_fn(const void *self, void *ret, int section,
+                         int orient, int role)
 {
+    if (!self || !ret) return ret;
     void **vtp = *(void ***)self;
     void *orig = 0;
     for (int i = 0; i < g_hdr_hook_n; ++i)
@@ -1083,11 +1087,13 @@ static void hdr_hook_fn(void *ret, const void *self, int section,
         }
     char vbuf[64]; memset(vbuf, 0, sizeof(vbuf));
     if (orig)
-        ((void (*)(void *, const void *, int, int, int))orig)(vbuf, self,
+        ((void (*)(const void *, void *, int, int, int))orig)(self, vbuf,
                                                               section, orient, role);
     else if (g_qt.aim_headerData)
-        g_qt.aim_headerData(vbuf, self, section, orient, role);
-    if (role == 0 && orient == 1 && g_qt.qvariant_type(vbuf) == 10) {
+        g_qt.aim_headerData(self, vbuf, section, orient, role);
+    if (role == 0 && orient == 1 && g_qt.qvariant_type &&
+        g_qt.qvariant_toString && g_qt.qvariant_dtor &&
+        g_qt.qvariant_type(vbuf) == 10) {
         QString qs; memset(&qs, 0, sizeof(qs));
         g_qt.qvariant_toString(vbuf, &qs);
         char tmp[2048];
@@ -1113,6 +1119,7 @@ static void hdr_hook_fn(void *ret, const void *self, int section,
         }
     }
     memcpy(ret, vbuf, 16);
+    return ret;
 }
 
 static int hdr_install(void *model)
@@ -1146,14 +1153,15 @@ static void process_view_headers(void *view)
     if (!g_qt.aim_headerData || !g_qt.aim_setHeaderData ||
         !g_qt.qvariant_fromQString) return;
     void *model = g_qt.view_model(view);
-    if (!model) return;
+    if (!model || !readable(model, sizeof(void *))) return;
     if (hdr_discover_slot(model) < 0) return;
     void *hv = g_qt.tv_horizontalHeader(view);
-    if (!hv) return;
+    if (!hv || !readable(hv, sizeof(void *))) return;
     int n = g_qt.hv_count(hv);
     if (n <= 0 || n > 64) return;
     int li = iseln_lang_idx();
     void **vtp = *(void ***)model;
+    if (!vtp || !readable(vtp, sizeof(void *) * (size_t)(g_hdr_slot + 1))) return;
     int need_hook = 0;
     int changed = 0;
     for (int s = 0; s < n; ++s) {
@@ -1203,60 +1211,66 @@ static void process_table(void *obj)
 {
     g_tw_stage = "table";
     if (!g_qt.tw_rowCount || !g_qt.tw_columnCount || !g_qt.tw_item) return;
+    if (!g_qt.qti_text || !g_qt.qti_setText) return;
     /* QTableWidget::columnCount/rowCount dereference d->model(); a model-less
-       table (plain QTableView or one mid-construction) faults on null. Skip. */
+       table (plain QTableView or one mid-construction) faults on null. Require
+       a resolved view_model accessor and a non-null model before touching it. */
     trk(0x3100, obj);
-    if (g_qt.view_model && g_qt.view_model(obj) == NULL) return;
+    if (!g_qt.view_model || g_qt.view_model(obj) == NULL) return;
     int rows = g_qt.tw_rowCount(obj);
     int cols = g_qt.tw_columnCount(obj);
     if (rows <= 0 || rows > 10000 || cols <= 0 || cols > 64) return;
     /* horizontal header labels (e.g. "Property Name"/"Value") */
-    for (int hc = 0; hc < cols; ++hc) {
-        void *hi = g_qt.tw_horizontalHeaderItem(obj, hc);
-        if (!hi) continue;
-        QString ht; memset(&ht, 0, sizeof(ht));
-        g_qt.qti_text(hi, &ht);
-        char htmp[1024];
-        if (!qstring_ref_safe(&ht) || !qstr_to_utf8(&ht, htmp, sizeof(htmp))) continue;
-        char htarget[2048];
-        if (resolve_item(hi, 5, hc, htarget, sizeof(htarget), htmp, "QTableWidgetItem")) {
-            QString hq; memset(&hq, 0, sizeof(hq));
-            g_qt.fromUtf8(&hq, htarget, -1);
-            if (!g_capture_only) {
-                trk(0x3c12, hi);
-                g_qt.qti_setText(hi, &hq);
-                trk(0x3c13, hi);
+    if (g_qt.tw_horizontalHeaderItem) {
+        for (int hc = 0; hc < cols; ++hc) {
+            void *hi = g_qt.tw_horizontalHeaderItem(obj, hc);
+            if (!hi || !readable(hi, sizeof(void *))) continue;
+            QString ht; memset(&ht, 0, sizeof(ht));
+            g_qt.qti_text(hi, &ht);
+            char htmp[1024];
+            if (!qstring_ref_safe(&ht) || !qstr_to_utf8(&ht, htmp, sizeof(htmp))) continue;
+            char htarget[2048];
+            if (resolve_item(hi, 5, hc, htarget, sizeof(htarget), htmp, "QTableWidgetItem")) {
+                QString hq; memset(&hq, 0, sizeof(hq));
+                g_qt.fromUtf8(&hq, htarget, -1);
+                if (!g_capture_only) {
+                    trk(0x3c12, hi);
+                    g_qt.qti_setText(hi, &hq);
+                    trk(0x3c13, hi);
+                }
             }
         }
     }
     /* vertical header (row labels). The CXilKeyTableWidget key-property table
        puts the property NAMES in the row headers, not in column-0 items. */
-    for (int vr = 0; vr < rows; ++vr) {
-        void *vi = g_qt.tw_verticalHeaderItem(obj, vr);
-        if (!vi) {
-            continue;
-        }
-        QString vt; memset(&vt, 0, sizeof(vt));
-        g_qt.qti_text(vi, &vt);
-        char vtmp[1024];
-        if (!qstring_ref_safe(&vt) || !qstr_to_utf8(&vt, vtmp, sizeof(vtmp))) {
-            continue;
-        }
-        char vtarget[2048];
-        if (resolve_item(vi, 5, 0, vtarget, sizeof(vtarget), vtmp, "QTableWidgetItem")) {
-            QString vq; memset(&vq, 0, sizeof(vq));
-            g_qt.fromUtf8(&vq, vtarget, -1);
-            if (!g_capture_only) {
-                trk(0x3c14, vi);
-                g_qt.qti_setText(vi, &vq);
-                trk(0x3c15, vi);
+    if (g_qt.tw_verticalHeaderItem) {
+        for (int vr = 0; vr < rows; ++vr) {
+            void *vi = g_qt.tw_verticalHeaderItem(obj, vr);
+            if (!vi || !readable(vi, sizeof(void *))) {
+                continue;
+            }
+            QString vt; memset(&vt, 0, sizeof(vt));
+            g_qt.qti_text(vi, &vt);
+            char vtmp[1024];
+            if (!qstring_ref_safe(&vt) || !qstr_to_utf8(&vt, vtmp, sizeof(vtmp))) {
+                continue;
+            }
+            char vtarget[2048];
+            if (resolve_item(vi, 5, 0, vtarget, sizeof(vtarget), vtmp, "QTableWidgetItem")) {
+                QString vq; memset(&vq, 0, sizeof(vq));
+                g_qt.fromUtf8(&vq, vtarget, -1);
+                if (!g_capture_only) {
+                    trk(0x3c14, vi);
+                    g_qt.qti_setText(vi, &vq);
+                    trk(0x3c15, vi);
+                }
             }
         }
     }
     for (int r = 0; r < rows; ++r) {
         for (int c = 0; c < cols; ++c) {
             void *it = g_qt.tw_item(obj, r, c);
-            if (!it) {
+            if (!it || !readable(it, sizeof(void *))) {
                 continue;
             }
             QString t;
@@ -1435,19 +1449,12 @@ static void process_tabbar(void *obj)
                       g_qt.tbar_setText, "QTabBar");
 }
 
-/* Run item-container accessors under a LOCAL setjmp. A table without a model
-   (QTableWidget::columnCount dereferences a null model) or a stale container
-   faults inside Qt; without this granular guard the exception aborts the whole
-   top-level window traversal. Here it only skips that one container. */
+/* Dispatch item-container accessors using explicit Qt lifecycle checks
+   (null-model checks inside process_tree/process_table/process_view_headers
+   and bounded memory checks) instead of exception/setjmp recovery. */
 static void guarded_containers(void *obj, const ClassChain *ci)
 {
-    jmp_buf outer;
-    memcpy(outer, g_twread_jmp, sizeof(jmp_buf));
-    if (setjmp(g_twread_jmp) != 0) {
-        memcpy(g_twread_jmp, outer, sizeof(jmp_buf));
-        return;
-    }
-    g_twread_active = 1;
+    if (!obj || !ci || !cached_live_object(obj)) return;
     if (chain_has(ci, "QTreeWidget"))      { trk(0x3200,obj); process_tree(obj); }
     if (chain_has(ci, "QTableWidget"))     { trk(0x3100,obj); process_table(obj); }
     /* hb20: custom QTableView model headers (color preference pages) */
@@ -1458,7 +1465,6 @@ static void guarded_containers(void *obj, const ClassChain *ci)
     if (chain_has(ci, "QComboBox"))        { trk(0x3000,obj); process_combobox(obj); }
     if (chain_has(ci, "QTabWidget"))       { trk(0x3300,obj); process_tabs(obj); }
     if (chain_has(ci, "QTabBar"))          { trk(0x3400,obj); process_tabbar(obj); }
-    memcpy(g_twread_jmp, outer, sizeof(jmp_buf));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1471,29 +1477,17 @@ static void traverse_widgets(void *obj, int depth);
 
 static void traverse_children(void *obj, int depth)
 {
+    if (!obj || !cached_live_object(obj)) return;
     if (g_qt.object_children && g_qt.list_size && g_qt.list_at) {
         g_tw_stage = "children";
         void *lst = g_qt.object_children(obj);
-        if (lst) {
+        if (lst && readable(lst, sizeof(void *))) {
             int n = g_qt.list_size(lst);
             if (n < 0 || n > 20000) return;
             for (int i = 0; i < n; ++i) {
                 void *child = qt_list_child(lst, i);
-                if (!child) continue;
-                /* Isolate every child subtree: a transient/faulting child
-                   longjmps from inside a property/container accessor; without
-                   this guard that aborts the whole window walk and later
-                   siblings (e.g. the wizard's property grid) are never
-                   translated. Mirrors the guarded_containers pattern. */
-                jmp_buf outer;
-                memcpy(outer, g_twread_jmp, sizeof(jmp_buf));
-                if (setjmp(g_twread_jmp) != 0) {
-                    memcpy(g_twread_jmp, outer, sizeof(jmp_buf));
-                    g_tw_stage = "children";
-                    continue;
-                }
+                if (!child || !cached_live_object(child)) continue;
                 traverse_widgets(child, depth + 1);
-                memcpy(g_twread_jmp, outer, sizeof(jmp_buf));
             }
         }
     }
@@ -1735,14 +1729,13 @@ extern "C" void livetrans_pump(void)
     InterlockedExchange(&s_in_pump, 0);
 }
 
-/* Reentrancy guard. A Qt setter invoked during traversal (or a nested
-   paint/tick) can re-enter the sweep; a nested setjmp would overwrite the
-   outer jump buffer and the nested return would clear g_twread_active,
-   leaving a later outer fault unguarded (Xilinx FATAL_ERROR). */
+/* Reentrancy guard: prevent a Qt setter or nested paint/tick from re-entering
+   an active widget tree sweep. */
 static volatile int g_tw_depth = 0;
 static void sweep_window_inner(void *w, int trusted)
 {
     if (!w || !g_qt.object_children || !g_qt.list_size) return;
+    if (g_qt.allWidgets && !qt_is_live_widget(w)) return;
     /* A trusted modal root (validated via get_chain in modal_candidate) may
        live in the low heap that the is_live_object stack/range heuristic
        wrongly rejects (ISE's CNewProjectWizard). Skip that gate for it. */
@@ -1750,21 +1743,10 @@ static void sweep_window_inner(void *w, int trusted)
     if (g_tw_depth > 0) {
         return;
     }
-    if (setjmp(g_twread_jmp) != 0) {
-        g_twread_active = 0;
-        g_tw_depth = 0;
-        flog("livetrans sweep_window VEH on %p", w);
-        return;
-    }
-    g_twread_active = 1;
     g_tw_depth = 1;
     g_tw_budget = TW_BUDGET;
-    /* Transient popup menus are translated by popuphook at popup time.
-       They must never be swept by the general traverse: a popup can be
-       torn down during the sweep (QMenu lifetime is brief); calling a
-       virtual on a destructing child hits _purecall, and the longjmp
-       recovery skips a heap operation and corrupts the heap -> delayed
-       0xC0000374 fatal crash. */
+    /* Transient popup menus are translated by popuphook at popup time and
+       must never be swept by the general traverse. */
     ClassChain topci;
     if (get_chain(w, &topci)) {
         if (chain_has(&topci, "QMenu") ||
@@ -1772,13 +1754,11 @@ static void sweep_window_inner(void *w, int trusted)
             chain_has(&topci, "QComboBoxPrivateContainer") ||
             chain_has(&topci, "QAlphaWidget") ||
             chain_has(&topci, "QTipLabel")) {
-            g_twread_active = 0;
             g_tw_depth = 0;
             return;
         }
     }
     traverse_widgets(w, 0);
-    g_twread_active = 0;
     g_tw_depth = 0;
 }
 extern "C" void livetrans_sweep_window(void *w)
@@ -1929,19 +1909,11 @@ static void page_relang_pump(void)
                   (age >= REL_DELAY[cur.stage] || since0 >= ABS_CAP);
         if (!due) { ++i; continue; }
         if (isDlg) {
-            if (g_tw_depth == 0) {
-                if (setjmp(g_twread_jmp) == 0) {
-                    g_twread_active = 1;
-                    g_relang_sending = 1;
-                    flog("relang SEND stage=%d win=%p cls=%s", cur.stage, cur.win, nm);
-                    retranslate_send_language_change(cur.win);
-                    g_relang_sending = 0;
-                    g_twread_active = 0;
-                } else {
-                    g_relang_sending = 0;
-                    g_twread_active = 0;
-                    flog("page relang LanguageChange VEH on %p", cur.win);
-                }
+            if (g_tw_depth == 0 && (!g_qt.allWidgets || qt_is_live_widget(cur.win))) {
+                g_relang_sending = 1;
+                flog("relang SEND stage=%d win=%p cls=%s", cur.stage, cur.win, nm);
+                retranslate_send_language_change(cur.win);
+                g_relang_sending = 0;
             }
             livetrans_sweep_window(cur.win);
         } else {
@@ -2002,8 +1974,7 @@ extern "C" void livetrans_modal_end(void)
    ISE's modal wizard (it is allocated in a very low heap address that the
    stack/range heuristics misclassify), so get_chain() -- which validates
    the vtable slot0 is a code pointer inside a loaded module before invoking
-   it -- is the authoritative liveness check. Callers MUST invoke this inside
-   a setjmp(g_twread_jmp) guard. */
+   it -- is the authoritative liveness check alongside qt_is_live_widget(). */
 static int modal_candidate(void *w, ClassChain *ci)
 {
     if (!w) return 0;
@@ -2052,30 +2023,17 @@ static void modal_pump(void)
     for (int i = 0; i < n && nt < 4; ++i) {
         void *w = tops.at(i);
         ClassChain ci;
-        if (setjmp(g_twread_jmp) == 0) {
-            g_twread_active = 1;
-            if (modal_candidate(w, &ci)) {
-                targets[nt] = w; tci[nt] = ci; ++nt;
-            }
-            g_twread_active = 0;
-        } else {
-            g_twread_active = 0; g_tw_depth = 0;
-            flog("modal chain VEH on %p", w);
+        if (modal_candidate(w, &ci)) {
+            targets[nt] = w; tci[nt] = ci; ++nt;
         }
     }
     /* Fallback: the exec hint. ISE's modal wizard has a Qt parent (the main
        window) so it is absent from topLevelWidgets(); validate the hint with
-       build_chain() rather than the low-heap-rejecting is_live_object(). */
+       modal_candidate() (qt_is_live_widget + get_chain). */
     if (nt == 0 && g_modal_hint) {
         ClassChain ci;
-        if (setjmp(g_twread_jmp) == 0) {
-            g_twread_active = 1;
-            if (modal_candidate(g_modal_hint, &ci)) {
-                targets[nt] = g_modal_hint; tci[nt] = ci; ++nt;
-            }
-            g_twread_active = 0;
-        } else {
-            g_twread_active = 0; g_tw_depth = 0;
+        if (modal_candidate(g_modal_hint, &ci)) {
+            targets[nt] = g_modal_hint; tci[nt] = ci; ++nt;
         }
     }
     static DWORD s_last_none_log = 0;
@@ -2085,18 +2043,13 @@ static void modal_pump(void)
             for (int i = 0; i < n; ++i) {
                 void *w = tops.at(i);
                 if (!w) continue;
+                if (g_qt.allWidgets && !qt_is_live_widget(w)) continue;
                 ClassChain ci;
-                if (setjmp(g_twread_jmp) == 0) {
-                    g_twread_active = 1;
-                    if (get_chain(w, &ci) && chain_has(&ci, "QWidget") &&
-                        g_qt.widget_isWindow && g_qt.widget_isWindow(w)) {
-                        int im = g_qt.widget_isModal ? g_qt.widget_isModal(w) : 0;
-                        flog("  topwin cls=%s win=%p modal=%d",
-                             ci.nm[0] ? ci.nm[0] : "?", w, im);
-                    }
-                    g_twread_active = 0;
-                } else {
-                    g_twread_active = 0; g_tw_depth = 0;
+                if (get_chain(w, &ci) && chain_has(&ci, "QWidget") &&
+                    g_qt.widget_isWindow && g_qt.widget_isWindow(w)) {
+                    int im = g_qt.widget_isModal ? g_qt.widget_isModal(w) : 0;
+                    flog("  topwin cls=%s win=%p modal=%d",
+                         ci.nm[0] ? ci.nm[0] : "?", w, im);
                 }
             }
             s_last_none_log = now;
@@ -2107,21 +2060,12 @@ static void modal_pump(void)
     for (int t = 0; t < nt; ++t) {
         void *w = targets[t];
         const char *nm = (tci[t].n > 0 && tci[t].nm[0]) ? tci[t].nm[0] : "?";
-        if (g_tw_depth == 0) {
-            if (setjmp(g_twread_jmp) == 0) {
-                g_twread_active = 1;
-                g_relang_sending = 1;
-                flog("modal SEND cls=%s win=%p t=%lu", nm, w,
-                     now - g_modal_start);
-                retranslate_send_language_change(w);
-                g_relang_sending = 0;
-                g_twread_active = 0;
-            } else {
-                g_relang_sending = 0;
-                g_twread_active = 0;
-                g_tw_depth = 0;
-                flog("modal LanguageChange VEH on %p", w);
-            }
+        if (g_tw_depth == 0 && (!g_qt.allWidgets || qt_is_live_widget(w))) {
+            g_relang_sending = 1;
+            flog("modal SEND cls=%s win=%p t=%lu", nm, w,
+                 now - g_modal_start);
+            retranslate_send_language_change(w);
+            g_relang_sending = 0;
         }
         livetrans_sweep_trusted_window(w);
     }
@@ -2382,14 +2326,7 @@ extern "C" void livetrans_geom_probe(void)
         char seps[128];
         int got = sscanf(buf, "FIND %ld %ld", &fx, &fy);
         if (got == 2) {
-            if (setjmp(g_twread_jmp) == 0) {
-                g_twread_active = 1;
-                livetrans_geom_find(fx, fy);
-                g_twread_active = 0;
-            } else {
-                flog("GEOMFIND VEH abort");
-                g_twread_active = 0;
-            }
+            livetrans_geom_find(fx, fy);
         }
         (void)seps;
         return;
@@ -2434,21 +2371,17 @@ extern "C" void livetrans_request_dump(void)
     }
     if (!best) return;
     g_dump_lines = 0;
-    if (setjmp(g_twread_jmp) == 0) {
-        g_twread_active = 1;
-        flog("TREEDUMP demand begin all-tops n=%d", n);
-        for (int ti = 0; ti < n && g_dump_lines < 18000; ++ti) {
-            void *t2 = tops.at(ti);
-            if (!t2) continue;
-            ClassChain tci;
-            const char *tn = get_chain(t2, &tci) ? (tci.nm[0] ? tci.nm[0] : "?")
-                                                 : "NOCHAIN";
-            flog("TREEDUMP top[%d] cls=%s obj=%p", ti, tn, t2);
-            dump_tree(t2, 0);
-        }
-        g_twread_active = 0;
-        flog("TREEDUMP demand end lines=%ld", g_dump_lines);
+    flog("TREEDUMP demand begin all-tops n=%d", n);
+    for (int ti = 0; ti < n && g_dump_lines < 18000; ++ti) {
+        void *t2 = tops.at(ti);
+        if (!t2 || !cached_live_object(t2)) continue;
+        ClassChain tci;
+        const char *tn = get_chain(t2, &tci) ? (tci.nm[0] ? tci.nm[0] : "?")
+                                             : "NOCHAIN";
+        flog("TREEDUMP top[%d] cls=%s obj=%p", ti, tn, t2);
+        dump_tree(t2, 0);
     }
+    flog("TREEDUMP demand end lines=%ld", g_dump_lines);
 }
 
 extern "C" int livetrans_retranslate(void)
@@ -2457,12 +2390,7 @@ extern "C" int livetrans_retranslate(void)
     trk(0x2000, (void*)0);
     int nested = g_tw_depth;
     if (!nested) {
-        if (setjmp(g_twread_jmp) != 0) {
-            g_twread_active = 0; g_tw_depth = 0; g_in_fullwalk = 0;
-            flog_err("livetrans retranslate VEH abort");
-            return 0;
-        }
-        g_twread_active = 1; g_tw_depth = 1;
+        g_tw_depth = 1;
     }
     int total = 0;
     g_in_fullwalk = 1;
@@ -2475,13 +2403,10 @@ extern "C" int livetrans_retranslate(void)
     for (int i = 0; i < n; ++i) {
         void *w = tops.at(i);
         if (!w) continue;
+        if (g_qt.allWidgets && !qt_is_live_widget(w)) continue;
+        if (!cached_live_object(w)) continue;
         g_tw_budget = TW_BUDGET;
         trk(0x2100 + (unsigned)i, w);
-        if (setjmp(g_twread_jmp) != 0) {
-            flog("livetrans top[%d] %p VEH skip", i, w);
-            trk(0x2f00 + (unsigned)i, w);
-            continue;
-        }
         traverse_widgets(w, 0);
         trk(0x2800 + (unsigned)i, w);
         ++total;
@@ -2491,18 +2416,18 @@ extern "C" int livetrans_retranslate(void)
         void *best = 0; long bestn = -1;
         for (int di = 0; di < n; ++di) {
             void *w2 = tops.at(di);
-            if (!w2 || !g_qt.object_children) continue;
+            if (!w2 || !g_qt.object_children || !cached_live_object(w2)) continue;
             void *l2 = g_qt.object_children(w2);
             long cn2 = l2 ? g_qt.list_size(l2) : 0;
             if (cn2 > bestn) { bestn = cn2; best = w2; }
         }
-        if (best && setjmp(g_twread_jmp) == 0) {
+        if (best && cached_live_object(best)) {
             flog("TREEDUMP begin root=%p children=%ld", best, bestn);
             dump_tree(best, 0);
             flog("TREEDUMP end lines=%ld", g_dump_lines);
         }
     }
-    if (!nested) { g_twread_active = 0; g_tw_depth = 0; }
+    if (!nested) { g_tw_depth = 0; }
     g_in_fullwalk = 0;
     trk(0x2fff, (void*)0);
     return total;
@@ -2554,12 +2479,11 @@ extern "C" void livetrans_capture_sources(void)
     for (int i = 0; i < n; ++i) {
         void *w = tops.at(i);
         if (!w) continue;
+        if (g_qt.allWidgets && !qt_is_live_widget(w)) continue;
+        if (!cached_live_object(w)) continue;
         trk(0x1000 + (unsigned)i, w);
-        if (setjmp(g_twread_jmp) != 0) { g_twread_active = 0; trk(0x1f00 + (unsigned)i, w); continue; }
-        g_twread_active = 1;
         g_tw_budget = TW_BUDGET;
         traverse_widgets(w, 0);
-        g_twread_active = 0;
         trk(0x1800 + (unsigned)i, w);
     }
     g_capture_only = 0; g_in_fullwalk = 0;

@@ -4,6 +4,8 @@
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
+#define SIGGUARD_LOG(msg) flog("%s", (msg))
+#include "sigguard.h"
 
 void set_current_language(int idx);
 void retranslate_all(void);
@@ -128,10 +130,12 @@ static bool do_hook(void)
     while (real[0] == 0xCC) real++;   /* skip alignment padding */
     g_target = real;
 
-    /* sanity: must live at or above the module base */
-    if ((char *)real < (char *)gui) { flog("hook: target below module"); return false; }
+    /* sanity: must live inside the target module image */
+    if (!sg_ptr_in_module(real, gui)) { flog("hook: target out of module range"); return false; }
 
-    if (real[0] != 0x48 || real[5] != 0x57) {
+    static const unsigned char kActExpect[6] = { 0x48, 0, 0, 0, 0, 0x57 };
+    static const unsigned char kActMask[6]   = { 1,    0, 0, 0, 0, 1    };
+    if (!sg_prologue_matches(real, kActExpect, kActMask, 6)) {
         flog("unexpected prologue: %02x %02x %02x %02x %02x %02x",
              real[0], real[1], real[2], real[3], real[4], real[5]);
         return false;

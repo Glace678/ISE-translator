@@ -7,6 +7,8 @@
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
+#define SIGGUARD_LOG(msg) flog("%s", (msg))
+#include "sigguard.h"
 
 extern "C" int iseln_lang_idx(void);
 extern "C" const char *iseln_lang_code(int idx);
@@ -246,15 +248,16 @@ void tiphook_init(void)
     if (orig_setSource) return;
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
     if (!gui) return;
-    unsigned char *real = (unsigned char *)GetProcAddress(
-        gui, "?setSource@QTextBrowser@@UEAAXAEBVQUrl@@@Z");
-    if (!real) { flog("tiphook: export missing"); return; }
-
     static const unsigned char sig[14] = {
         0x48,0x8B,0xC4, 0x56, 0x57, 0x41,0x54,
         0x48,0x81,0xEC,0x90,0x00,0x00,0x00 };
-    for (int i = 0; i < 14; ++i)
-        if (real[i] != sig[i]) { flog("tiphook signature mismatch"); return; }
+    void *vp = NULL;
+    if (!sg_verify_target(gui, "?setSource@QTextBrowser@@UEAAXAEBVQUrl@@@Z",
+                          sig, NULL, 14, &vp)) {
+        flog("tiphook: target verify failed, skipping");
+        return;
+    }
+    unsigned char *real = (unsigned char *)vp;
 
     unsigned char *tr = (unsigned char *)alloc_near(real);
     if (!tr) { flog_err("tiphook alloc failed"); return; }

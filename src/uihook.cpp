@@ -4,10 +4,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <string>
-#include <setjmp.h>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
+#define SIGGUARD_LOG(msg) flog("%s", (msg))
+#include "sigguard.h"
 #include "objreg.h"
 #include "datetime.h"
 #include "retranslate.h"
@@ -78,9 +79,18 @@ static void install_in(HMODULE gui, const char *name, int L,
                        void *handler, void **orig)
 {
     if (!gui) return;
-    unsigned char *real = (unsigned char *)GetProcAddress(gui, name);
-    if (!real) { flog("uihook: missing export %s", name); return; }
     if (L < 14) { flog("uihook: L<14 for %s", name); return; }
+    void *vp = NULL;
+    if (!sg_verify_target(gui, name, NULL, NULL, 0, &vp)) {
+        flog("uihook: verify failed for %s", name);
+        return;
+    }
+    unsigned char *real = (unsigned char *)vp;
+    /* Skip already-patched detours or degenerate single-byte stubs cleanly. */
+    if ((real[0] == 0xFF && real[1] == 0x25) || real[0] == 0xCC || real[0] == 0xC3) {
+        flog("uihook: unsupported prologue (%02x %02x) for %s, skip", real[0], real[1], name);
+        return;
+    }
 
     unsigned char *tr = (unsigned char *)alloc_near(real);
     if (!tr) { flog_err("uihook: alloc failed %s", name); return; }
@@ -855,8 +865,12 @@ static void install_jmp_thunk(const char *name, void *handler, void **orig)
 {
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
     if (!gui) return;
-    unsigned char *real = (unsigned char *)GetProcAddress(gui, name);
-    if (!real) { flog("thunk: missing %s", name); return; }
+    void *vp = NULL;
+    if (!sg_verify_target(gui, name, NULL, NULL, 0, &vp)) {
+        flog("thunk: verify failed %s", name);
+        return;
+    }
+    unsigned char *real = (unsigned char *)vp;
     int e9 = -1;
     for (int i = 0; i < 24; ++i) if (real[i] == 0xE9) { e9 = i; break; }
     if (e9 < 0) { flog("thunk: no E9 in %s", name); return; }
@@ -2429,10 +2443,16 @@ H1_NOREG(AWhats,    "?setWhatsThis@QAction@@QEAAXAEBVQString@@@Z", 15)
    8-byte PI prefix, then FF 25 rip-relative indirect jump. */
 static void install_ff25(const char *name, int prefix, void *handler, void **orig)
 {
-    unsigned char *real = (unsigned char *)GetProcAddress(
-        GetModuleHandleW(L"libQt_Gui.dll"), name);
-    if (!real) { flog("ff25: missing %s", name); return; }
-    if (real[prefix] != 0xFF || real[prefix + 1] != 0x25) {
+    HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
+    if (!gui) return;
+    void *vp = NULL;
+    if (!sg_verify_target(gui, name, NULL, NULL, 0, &vp)) {
+        flog("ff25: verify failed %s", name);
+        return;
+    }
+    unsigned char *real = (unsigned char *)vp;
+    static const unsigned char kFF25[2] = { 0xFF, 0x25 };
+    if (!sg_prologue_matches(real + prefix, kFF25, NULL, 2)) {
         flog("ff25: unexpected prologue for %s", name);
         return;
     }

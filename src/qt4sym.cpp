@@ -9,40 +9,22 @@ static void *P(HMODULE m, const char *n)
     return (void *)GetProcAddress(m, n);
 }
 
-/* 多候选名回退: x86/x64 修饰名随调用约定略不同, 依次尝试, 全失败返回 NULL。 */
-static void *Pf(HMODULE m, const char *a, const char *b, const char *c)
+/* Exact mangled-name lookup from an explicit NULL-terminated candidate table.
+   Never uses substring matching so overload/signature mismatches cannot bind. */
+static void *Pexact(HMODULE m, const char *const *candidates, const char *label)
 {
-    void *p;
-    if (a && (p = (void *)GetProcAddress(m, a))) return p;
-    if (b && (p = (void *)GetProcAddress(m, b))) return p;
-    if (c && (p = (void *)GetProcAddress(m, c))) return p;
+    if (!m || !candidates) return NULL;
+    for (int i = 0; candidates[i]; ++i) {
+        void *p = (void *)GetProcAddress(m, candidates[i]);
+        if (p) return p;
+    }
+    if (label) flog("MISSING exact symbol: %s", label);
     return NULL;
 }
 
 static void *PO(HMODULE m, unsigned long ord)
 {
     return (void *)GetProcAddress(m, (const char *)(ULONG_PTR)ord);
-}
-
-/* Substring scan: find the first exported name containing the given substring.
-   Used when exact mangled name is uncertain. Returns NULL if not found. */
-static void *Pfind(HMODULE m, const char *substr)
-{
-    if (!m || !substr || !*substr) return NULL;
-    /* Get export directory */
-    BYTE *base = (BYTE *)m;
-    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
-    IMAGE_EXPORT_DIRECTORY *exp = (IMAGE_EXPORT_DIRECTORY *)(base +
-        nt->OptionalHeader.DataDirectory[0].VirtualAddress);
-    DWORD *names = (DWORD *)(base + exp->AddressOfNames);
-    for (DWORD i = 0; i < exp->NumberOfNames; ++i) {
-        const char *name = (const char *)(base + names[i]);
-        if (strstr(name, substr)) {
-            return (void *)GetProcAddress(m, name);
-        }
-    }
-    return NULL;
 }
 
 int qt4_symbols_load(void)
@@ -78,12 +60,14 @@ int qt4_symbols_load(void)
     g_qt.topLevelWidgets = (fn_topLevelWidgets)P(g_qt.gui, "?topLevelWidgets@QApplication@@SA?AV?$QList@PEAVQWidget@@@@XZ");
     g_qt.allWidgets = (fn_topLevelWidgets)P(g_qt.gui, "?allWidgets@QApplication@@SA?AV?$QList@PEAVQWidget@@@@XZ");
 
-    g_qt.url_toLocalFile  = (fn_url_toLocalFile)P(g_qt.core, "?toLocalFile@QUrl@@QEBA?AVQString@@XZ");
-    if (!g_qt.url_toLocalFile)
-        g_qt.url_toLocalFile = (fn_url_toLocalFile)Pfind(g_qt.core, "?toLocalFile@QUrl@@");
-    g_qt.url_fromLocalFile= (fn_url_fromLocalFile)P(g_qt.core, "?fromLocalFile@QUrl@@SA?AV1@AEBVQString@@@Z");
-    if (!g_qt.url_fromLocalFile)
-        g_qt.url_fromLocalFile = (fn_url_fromLocalFile)Pfind(g_qt.core, "?fromLocalFile@QUrl@@");
+    static const char *const k_url_toLocalFile[] = {
+        "?toLocalFile@QUrl@@QEBA?AVQString@@XZ", NULL };
+    static const char *const k_url_fromLocalFile[] = {
+        "?fromLocalFile@QUrl@@SA?AV1@AEBVQString@@@Z", NULL };
+    g_qt.url_toLocalFile = (fn_url_toLocalFile)Pexact(
+        g_qt.core, k_url_toLocalFile, "QUrl::toLocalFile");
+    g_qt.url_fromLocalFile = (fn_url_fromLocalFile)Pexact(
+        g_qt.core, k_url_fromLocalFile, "QUrl::fromLocalFile");
     flog("QUrl sym: toLocal=%p fromLocal=%p", (void*)g_qt.url_toLocalFile, (void*)g_qt.url_fromLocalFile);
 
     g_qt.ctor_QAction = (fn_ctor_QAction)P(g_qt.gui, "??0QAction@@QEAA@AEBVQString@@PEAVQObject@@@Z");
@@ -138,10 +122,19 @@ int qt4_symbols_load(void)
     g_qt.te_toHtml = (fn_text_qstring)P(g_qt.gui, "?toHtml@QTextEdit@@QEBA?AVQString@@XZ");
     g_qt.te_setPlainText = (fn_settext_qstring)P(g_qt.gui, "?setPlainText@QTextEdit@@QEAAXAEBVQString@@@Z");
 
-    g_qt.twi_text = (void(*)(const void*,void*,int))Pfind(g_qt.gui, "?text@QTreeWidgetItem@@");
-    g_qt.twi_setText = (void(*)(void*,int,const QString*))Pfind(g_qt.gui, "?setText@QTreeWidgetItem@@");
+    static const char *const k_twi_text[] = {
+        "?text@QTreeWidgetItem@@QEBA?AVQString@@H@Z", NULL };
+    static const char *const k_twi_setText[] = {
+        "?setText@QTreeWidgetItem@@QEAAXHAEBVQString@@@Z", NULL };
+    static const char *const k_tw_headerItem[] = {
+        "?headerItem@QTreeWidget@@QEBAPEAVQTreeWidgetItem@@XZ", NULL };
+    g_qt.twi_text = (void(*)(const void*,void*,int))Pexact(
+        g_qt.gui, k_twi_text, "QTreeWidgetItem::text(int)");
+    g_qt.twi_setText = (void(*)(void*,int,const QString*))Pexact(
+        g_qt.gui, k_twi_setText, "QTreeWidgetItem::setText(int,const QString&)");
     g_qt.tw_rootItem = (void*(*)(const void*))P(g_qt.gui, "?invisibleRootItem@QTreeWidget@@QEBAPEAVQTreeWidgetItem@@XZ");
-    g_qt.tw_headerItem = (void*(*)(const void*))Pfind(g_qt.gui, "?headerItem@QTreeWidget@@");
+    g_qt.tw_headerItem = (void*(*)(const void*))Pexact(
+        g_qt.gui, k_tw_headerItem, "QTreeWidget::headerItem()");
     g_qt.twi_child = (void*(*)(const void*,int))P(g_qt.gui, "?child@QTreeWidgetItem@@QEBAPEAV1@H@Z");
     g_qt.twi_childCount = (int(*)(const void*))P(g_qt.gui, "?childCount@QTreeWidgetItem@@QEBAHXZ");
     g_qt.twi_columnCount = (int(*)(const void*))P(g_qt.gui, "?columnCount@QTreeWidgetItem@@QEBAHXZ");
@@ -163,7 +156,8 @@ int qt4_symbols_load(void)
     if (!g_qt.mp_name) flog("MISSING symbol: mp_name");
     if (!g_qt.obj_property) flog("MISSING symbol: obj_property");
     if (!g_qt.obj_setProperty) flog("MISSING symbol: obj_setProperty");
-    g_qt.qstring_unicode = (const unsigned short*(*)(const void*))P(g_qt.core, "?unicode@QString@@QEBAPEBQChar@@XZ");
+    g_qt.qstring_unicode = (const unsigned short*(*)(const void*))P(g_qt.core, "?unicode@QString@@QEBAPEBVQChar@@XZ");
+    if (!g_qt.qstring_unicode) flog("MISSING symbol: qstring_unicode");
     g_qt.font_insertSubstitution = (void(*)(const QString*,const QString*))P(g_qt.gui, "?insertSubstitution@QFont@@SAXAEBVQString@@0@Z");
     if (!g_qt.font_insertSubstitution) flog("MISSING symbol: font_insertSubstitution");
 
@@ -181,9 +175,12 @@ int qt4_symbols_load(void)
     /* hb20: model-backed table headers */
     g_qt.tv_horizontalHeader = (void*(*)(const void*))P(g_qt.gui, "?horizontalHeader@QTableView@@QEBAPEAVQHeaderView@@XZ");
     g_qt.hv_count = (int(*)(const void*))P(g_qt.gui, "?count@QHeaderView@@QEBAHXZ");
-    g_qt.aim_headerData = (void(*)(void*,const void*,int,int,int))P(g_qt.core, "?headerData@QAbstractItemModel@@UEBA?AVQVariant@@HW4Orientation@Qt@@H@Z");
+    g_qt.aim_headerData = (void(*)(const void*,void*,int,int,int))P(g_qt.core, "?headerData@QAbstractItemModel@@UEBA?AVQVariant@@HW4Orientation@Qt@@H@Z");
     g_qt.aim_setHeaderData = (int(*)(void*,int,int,const void*,int))P(g_qt.core, "?setHeaderData@QAbstractItemModel@@UEAA_NHW4Orientation@Qt@@AEBVQVariant@@H@Z");
-    g_qt.qsim_headerData = (void(*)(void*,const void*,int,int,int))Pfind(g_qt.gui, "?headerData@QStandardItemModel@@");
+    static const char *const k_qsim_headerData[] = {
+        "?headerData@QStandardItemModel@@UEBA?AVQVariant@@HW4Orientation@Qt@@H@Z", NULL };
+    g_qt.qsim_headerData = (void(*)(const void*,void*,int,int,int))Pexact(
+        g_qt.gui, k_qsim_headerData, "QStandardItemModel::headerData");
     g_qt.widget_update = (void(*)(void*))P(g_qt.gui, "?update@QWidget@@QEAAXXZ");
     if (!g_qt.tv_horizontalHeader) flog("MISSING symbol: tv_horizontalHeader");
     if (!g_qt.hv_count) flog("MISSING symbol: hv_count");
@@ -196,24 +193,75 @@ int qt4_symbols_load(void)
     g_qt.cb_itemText = (void(*)(const void*,void*,int))P(g_qt.gui, "?itemText@QComboBox@@QEBA?AVQString@@H@Z");
     g_qt.cb_setItemText = (void(*)(void*,int,const QString*))P(g_qt.gui, "?setItemText@QComboBox@@QEAAXHAEBVQString@@@Z");
     g_qt.cb_currentText = (void(*)(const void*,void*))P(g_qt.gui, "?currentText@QComboBox@@QEBA?AVQString@@XZ");
-    g_qt.twi_data = (void(*)(const void*,void*,int,int))Pfind(g_qt.gui, "?data@QTreeWidgetItem@@");
-    g_qt.twi_setData = (void(*)(void*,int,int,const void*))Pfind(g_qt.gui, "?setData@QTreeWidgetItem@@");
-    g_qt.qvariant_toString = (void(*)(const void*,void*))Pfind(g_qt.core, "?toString@QVariant@@");
-    g_qt.qvariant_dtor = (void(*)(void*))Pfind(g_qt.core, "??1QVariant@@");
-    g_qt.qvariant_type = (int(*)(const void*))Pfind(g_qt.core, "?type@QVariant@@");
-    /* QTableWidgetItem symbols (no column param for text/setText) */
-    g_qt.qti_text = (void(*)(const void*,void*))Pfind(g_qt.gui, "?text@QTableWidgetItem@@");
-    g_qt.qti_setText = (void(*)(void*,const QString*))Pfind(g_qt.gui, "?setText@QTableWidgetItem@@");
-    g_qt.qti_data = (void(*)(const void*,void*,int,int))Pfind(g_qt.gui, "?data@QTableWidgetItem@@");
-    g_qt.qti_setData = (void(*)(void*,int,int,const void*))Pfind(g_qt.gui, "?setData@QTableWidgetItem@@");
+    static const char *const k_twi_data[] = {
+        "?data@QTreeWidgetItem@@UEBA?AVQVariant@@HH@Z", NULL };
+    static const char *const k_twi_setData[] = {
+        "?setData@QTreeWidgetItem@@UEAAXHHAEBVQVariant@@@Z", NULL };
+    static const char *const k_qvariant_toString[] = {
+        "?toString@QVariant@@QEBA?AVQString@@XZ", NULL };
+    static const char *const k_qvariant_dtor[] = {
+        "??1QVariant@@QEAA@XZ", NULL };
+    static const char *const k_qvariant_type[] = {
+        "?type@QVariant@@QEBA?AW4Type@1@XZ",
+        "?type@QVariant@@QEBA?AW4Type@QVariant@@XZ", NULL };
+    static const char *const k_qti_text[] = {
+        "?text@QTableWidgetItem@@QEBA?AVQString@@XZ", NULL };
+    static const char *const k_qti_setText[] = {
+        "?setText@QTableWidgetItem@@QEAAXAEBVQString@@@Z", NULL };
+    static const char *const k_qti_data[] = {
+        "?data@QTableWidgetItem@@UEBA?AVQVariant@@H@Z", NULL };
+    static const char *const k_qti_setData[] = {
+        "?setData@QTableWidgetItem@@UEAAXHAEBVQVariant@@@Z", NULL };
+    static const char *const k_metaobj_propertyCount[] = {
+        "?propertyCount@QMetaObject@@QEBAHXZ", NULL };
+    static const char *const k_metaobj_property[] = {
+        "?property@QMetaObject@@QEBAPEBVQMetaProperty@@H@Z",
+        "?property@QMetaObject@@QEBA?AVQMetaProperty@@H@Z", NULL };
+    static const char *const k_metaprop_name[] = {
+        "?name@QMetaProperty@@QEBAPEBDXZ", NULL };
+    static const char *const k_metaprop_type[] = {
+        "?type@QMetaProperty@@QEBA?AW4Type@QVariant@@XZ", NULL };
+    static const char *const k_qobject_metaObject[] = {
+        "?metaObject@QObject@@UEBAPEBUQMetaObject@@XZ", NULL };
+    static const char *const k_qobject_property[] = {
+        "?property@QObject@@QEBA?AVQVariant@@PEBD@Z", NULL };
+    static const char *const k_qobject_setProperty[] = {
+        "?setProperty@QObject@@QEAA_NPEBDAEBVQVariant@@@Z", NULL };
+
+    g_qt.twi_data = (void(*)(const void*,void*,int,int))Pexact(
+        g_qt.gui, k_twi_data, "QTreeWidgetItem::data(int,int)");
+    g_qt.twi_setData = (void(*)(void*,int,int,const void*))Pexact(
+        g_qt.gui, k_twi_setData, "QTreeWidgetItem::setData(int,int,const QVariant&)");
+    g_qt.qvariant_toString = (void(*)(const void*,void*))Pexact(
+        g_qt.core, k_qvariant_toString, "QVariant::toString()");
+    g_qt.qvariant_dtor = (void(*)(void*))Pexact(
+        g_qt.core, k_qvariant_dtor, "QVariant::~QVariant()");
+    g_qt.qvariant_type = (int(*)(const void*))Pexact(
+        g_qt.core, k_qvariant_type, "QVariant::type()");
+    /* QTableWidgetItem symbols (no column param for text/setText/data/setData) */
+    g_qt.qti_text = (void(*)(const void*,void*))Pexact(
+        g_qt.gui, k_qti_text, "QTableWidgetItem::text()");
+    g_qt.qti_setText = (void(*)(void*,const QString*))Pexact(
+        g_qt.gui, k_qti_setText, "QTableWidgetItem::setText(const QString&)");
+    g_qt.qti_data = (void(*)(const void*,void*,int))Pexact(
+        g_qt.gui, k_qti_data, "QTableWidgetItem::data(int)");
+    g_qt.qti_setData = (void(*)(void*,int,const void*))Pexact(
+        g_qt.gui, k_qti_setData, "QTableWidgetItem::setData(int,const QVariant&)");
     /* QMetaObject property access symbols */
-    g_qt.metaobj_propertyCount = (int(*)(const void*))Pfind(g_qt.core, "?propertyCount@QMetaObject@@");
-    g_qt.metaobj_property = (void*(*)(const void*,int))Pfind(g_qt.core, "?property@QMetaObject@@");
-    g_qt.metaprop_name = (const char*(*)(const void*))Pfind(g_qt.core, "?name@QMetaProperty@@");
-    g_qt.metaprop_type = (int(*)(const void*))Pfind(g_qt.core, "?type@QMetaProperty@@");
-    g_qt.qobject_metaObject = (void*(*)(const void*))Pfind(g_qt.core, "?metaObject@QObject@@");
-    g_qt.qobject_property = (void(*)(const void*,void*,const char*))Pfind(g_qt.core, "?property@QObject@@");
-    g_qt.qobject_setProperty = (void(*)(void*,const char*,const void*))Pfind(g_qt.core, "?setProperty@QObject@@");
+    g_qt.metaobj_propertyCount = (int(*)(const void*))Pexact(
+        g_qt.core, k_metaobj_propertyCount, "QMetaObject::propertyCount()");
+    g_qt.metaobj_property = (void*(*)(const void*,int))Pexact(
+        g_qt.core, k_metaobj_property, "QMetaObject::property(int)");
+    g_qt.metaprop_name = (const char*(*)(const void*))Pexact(
+        g_qt.core, k_metaprop_name, "QMetaProperty::name()");
+    g_qt.metaprop_type = (int(*)(const void*))Pexact(
+        g_qt.core, k_metaprop_type, "QMetaProperty::type()");
+    g_qt.qobject_metaObject = (void*(*)(const void*))Pexact(
+        g_qt.core, k_qobject_metaObject, "QObject::metaObject()");
+    g_qt.qobject_property = (void(*)(const void*,void*,const char*))Pexact(
+        g_qt.core, k_qobject_property, "QObject::property(const char*)");
+    g_qt.qobject_setProperty = (void(*)(void*,const char*,const void*))Pexact(
+        g_qt.core, k_qobject_setProperty, "QObject::setProperty(const char*,const QVariant&)");
     flog("property symbols: propCount=%p prop=%p name=%p type=%p metaObj=%p get=%p set=%p",
          g_qt.metaobj_propertyCount, g_qt.metaobj_property, g_qt.metaprop_name,
          g_qt.metaprop_type, g_qt.qobject_metaObject, g_qt.qobject_property, g_qt.qobject_setProperty);
@@ -289,12 +337,24 @@ void *qt_alloc(size_t sz)
 
 static int qt_ptr_readable(const void *p, size_t n)
 {
-    MEMORY_BASIC_INFORMATION mbi;
-    if (!p) return 0;
-    if (VirtualQuery(p, &mbi, sizeof(mbi)) != sizeof(mbi)) return 0;
-    if (mbi.State != MEM_COMMIT) return 0;
-    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return 0;
-    return ((const char *)p + n) <= (const char *)mbi.BaseAddress + mbi.RegionSize;
+    if (!p || (ULONG_PTR)p < 0x10000 || n == 0) return 0;
+    const unsigned char *a = (const unsigned char *)p;
+    size_t rem = n;
+    while (rem > 0) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (VirtualQuery(a, &mbi, sizeof(mbi)) != sizeof(mbi)) return 0;
+        if (mbi.State != MEM_COMMIT) return 0;
+        if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return 0;
+        DWORD prot = mbi.Protect & 0xFF;
+        if (prot == PAGE_NOACCESS || prot == PAGE_EXECUTE) return 0;
+        size_t chunk = (size_t)(((const unsigned char *)mbi.BaseAddress +
+                                 mbi.RegionSize) - a);
+        if (chunk == 0) return 0;
+        if (chunk > rem) chunk = rem;
+        a += chunk;
+        rem -= chunk;
+    }
+    return 1;
 }
 
 int qt_is_live_widget(void *w)
