@@ -72,9 +72,25 @@ typedef void *(*fn_mainwindow_menubar)(const void *);
 typedef void *(*fn_widget_find)(void *);
 typedef void (*fn_widget_actions)(const void *self, void *retbuf);
 
+#if defined(__i386__) || defined(_M_IX86)
+#define QT4_THISCALL __thiscall
+#else
+#define QT4_THISCALL
+#endif
+
+typedef void (QT4_THISCALL *fn_qstring_dtor)(void *self);
+typedef void (QT4_THISCALL *fn_qbytearray_dtor)(void *self);
+typedef void (__cdecl *fn_qlist_dispose)(void *data);
+typedef void (__cdecl *fn_qfree)(void *ptr);
+
 struct QtSym {
     HMODULE core, gui;
     int ok;
+    fn_qstring_dtor qstring_dtor;
+    fn_qbytearray_dtor qbytearray_dtor;
+    fn_qlist_dispose qlist_dispose;
+    fn_qfree qfree;
+    void *qlist_shared_null;
     fn_fromUtf8 fromUtf8;
     fn_fromLatin1 fromLatin1;
     fn_toUtf8 toUtf8;

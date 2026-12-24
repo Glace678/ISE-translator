@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <string>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
@@ -31,7 +32,7 @@ void *g_help_menu = NULL;
 /* This build does not route the main menubar text through QTranslator,
    so the top-level actions are re-setText()'d directly. */
 static void *g_top_act[24];
-static QString g_top_orig[24];
+static std::string g_top_orig[24];
 static int g_top_n = 0;
 static bool g_installed = false;
 
@@ -93,12 +94,12 @@ static void set_action_text_utf8(void *act, const char *utf8)
 void installer_retranslate(void)
 {
     for (int i = 0; i < g_top_n; ++i) {
-        QByteArray key = g_top_orig[i].toUtf8();
-        const char *dst = dict_lookup(key.constData());
+        const char *key = g_top_orig[i].c_str();
+        const char *dst = dict_lookup(key);
         flog("MENUTRACE installer i=%d act=%p orig=[%s] dst=[%s]", i,
-             g_top_act[i], key.constData(), dst ? dst : "<null>");
+             g_top_act[i], key, dst ? dst : "<null>");
         if (dst) set_action_text_utf8(g_top_act[i], dst);
-        else g_qt.setText_QAction(g_top_act[i], &g_top_orig[i]);
+        else set_action_text_utf8(g_top_act[i], key);
     }
 }
 
@@ -114,8 +115,7 @@ extern "C" int installer_menu_managed_text(void *act, char *out, int outn)
     if (!act || !out || outn <= 0) return 0;
     for (int i = 0; i < g_top_n; ++i) {
         if (g_top_act[i] != act) continue;
-        QByteArray en = g_top_orig[i].toUtf8();
-        const char *src = en.constData();
+        const char *src = g_top_orig[i].c_str();
         const char *dst = NULL;
         if (iseln_lang_idx() != 0) {
             dst = dict_lookup(src);
@@ -364,7 +364,7 @@ void installer_perform(void)
         g_qt.text_QAction(act, &t);
         QByteArray utf = t.toUtf8();
         g_top_act[a] = act;
-        g_top_orig[a] = t;
+        g_top_orig[a] = utf.constData() ? utf.constData() : "";
         /* Authoritative English anchor for this exact action object, captured
            by the QAction ctor/setText hooks (objreg). A dictionary reverse is
            ambiguous when two English labels share one translation (e.g.
@@ -374,16 +374,15 @@ void installer_perform(void)
         {
             const char *enObj = objreg_lookup_en(act, OBJ_ACTION, -1);
             if (enObj && *enObj) {
-                g_top_orig[a] = QString::fromUtf8(enObj);
+                g_top_orig[a] = enObj;
             } else if (has_nonascii(utf.constData())) {
                 const char *en = dict_reverse_to_en_any(utf.constData());
                 if (en) {
-                    QString re = QString::fromUtf8(en);
-                    g_top_orig[a] = re;
+                    g_top_orig[a] = en;
                 }
             }
         }
-        const char *dst = dict_lookup(g_top_orig[a].toUtf8().constData());
+        const char *dst = dict_lookup(g_top_orig[a].c_str());
         if (dst) set_action_text_utf8(act, dst);
     }
     g_top_n = an;

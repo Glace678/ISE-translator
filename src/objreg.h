@@ -23,6 +23,10 @@ void objreg_register(void *obj, int kind, int col,
    on QEvent::Destroy). Safe: touches only our own array. */
 void objreg_on_object_destroyed(void *qobj);
 
+/* Install the shared QEvent::Destroy event filter on an arbitrary QObject so
+   g_en, g_en_idx, g_app, and g_sci can evict it when destroyed. */
+extern "C" void objreg_watch_object(void *qobj);
+
 /* Replay every registered entry into the ORIGINAL setters for the *current*
    g_lang. Must run on the GUI thread. For English (lang 0) it restores the
    recorded ASCII source verbatim. Tree/table items are skipped here (restored

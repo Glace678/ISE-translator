@@ -107,8 +107,9 @@ static void install_one(const char *name, int L, void *handler, void **orig)
     install_in(GetModuleHandleW(L"libQt_Gui.dll"), name, L, handler, orig);
 }
 
-/* Translate a QString; write result into out. Returns false when no entry. */
-static bool xlate(const QString *s, QString *out)
+/* Translate a QString using an optional pre-converted UTF-8 buffer `u_opt`.
+   Write result into out. Returns false when no entry. */
+static bool xlate_with_utf8(const QString *s, const char *u_opt, QString *out)
 {
     if (iseln_lang_idx() == 0) return false;          /* English: untouched */
 
@@ -121,7 +122,7 @@ static bool xlate(const QString *s, QString *out)
        A correctly-displayed Chinese string encodes to GBK bytes that are
        almost never valid UTF-8, so it is left untouched. */
     /* R-01 mojibake restoration: use WideCharToMultiByte(936) directly. */
-    if (g_qt.qstring_unicode && g_qt.fromUtf8) {
+    if (s && g_qt.qstring_unicode && g_qt.fromUtf8) {
         const unsigned short *w16 = g_qt.qstring_unicode(s);
         if (w16) {
             char buf[4096];
@@ -143,10 +144,14 @@ static bool xlate(const QString *s, QString *out)
         }
     }
 
-    if (!g_qt.toUtf8 || !g_qt.ba_constData || !g_qt.fromUtf8) return false;
+    if (!g_qt.fromUtf8) return false;
     QByteArray ba;
-    g_qt.toUtf8(s, &ba);
-    const char *u = g_qt.ba_constData(&ba);
+    const char *u = u_opt;
+    if (!u) {
+        if (!s || !g_qt.toUtf8 || !g_qt.ba_constData) return false;
+        g_qt.toUtf8(s, &ba);
+        u = g_qt.ba_constData(&ba);
+    }
     if (!u || !*u) return false;
     iseln_capture("UI", u);
     const char *tr = dict_lookup(u);
@@ -160,6 +165,12 @@ static bool xlate(const QString *s, QString *out)
     }
     g_qt.fromUtf8(out, tr, -1);
     return true;
+}
+
+/* Translate a QString; write result into out. Returns false when no entry. */
+static bool xlate(const QString *s, QString *out)
+{
+    return xlate_with_utf8(s, NULL, out);
 }
 
 /* Console/transcript + message-box translation: full dynamic Tcl-template
@@ -195,14 +206,10 @@ static const QString *tr_q(const QString *s, QString &r)
    extra sanitize pass maps them back to the true English source via the
    reverse dictionary; otherwise they would poison the registry and stick
    forever across later language switches. */
-static void objreg_maybe_register(void *self, int kind, int col,
-                                  const QString *s)
+static void objreg_maybe_register_utf8(void *self, int kind, int col,
+                                       const char *u)
 {
-    if (!self || !g_qt.toUtf8 || !g_qt.ba_constData) return;
-    QByteArray ba;
-    g_qt.toUtf8(s, &ba);
-    const char *u = g_qt.ba_constData(&ba);
-    if (!u || !*u) return;
+    if (!self || !u || !*u) return;
     for (const char *p = u; *p; ++p)
         if ((unsigned char)*p >= 0x80) return;       /* not English/ASCII */
     const char *real = dict_sanitize_en(u);
@@ -211,6 +218,16 @@ static void objreg_maybe_register(void *self, int kind, int col,
         return;
     }
     objreg_register(self, kind, col, u, self);
+}
+
+static void objreg_maybe_register(void *self, int kind, int col,
+                                  const QString *s)
+{
+    if (!self || !s || !g_qt.toUtf8 || !g_qt.ba_constData) return;
+    QByteArray ba;
+    g_qt.toUtf8(s, &ba);
+    const char *u = g_qt.ba_constData(&ba);
+    objreg_maybe_register_utf8(self, kind, col, u);
 }
 
 /* Shape 1: (this, const QString*) */
@@ -392,56 +409,55 @@ typedef void (*fn_lbl_setText)(void *, const QString *);
 static fn_lbl_setText orig_lbl_setText;
 static void __cdecl our_lbl_setText(void *self, const QString *s)
 {
-    objreg_maybe_register(self, OBJ_LABEL, -1, s);
-    /* TRACE every QLabel::setText (diagnostic; flog is line-buffered). */
+    /* Convert the incoming QString to UTF-8 ONCE and reuse it across
+       objreg registration, logging, welcome-chunk detection, empty-panel
+       rewrite, and dictionary translation. */
+    QByteArray ba;
+    const char *u = NULL;
     if (s && g_qt.toUtf8 && g_qt.ba_constData) {
-        QByteArray t0; g_qt.toUtf8(s, &t0);
-        flog("LBLSET self=%p : %.120s", self, g_qt.ba_constData(&t0));
+        g_qt.toUtf8(s, &ba);
+        u = g_qt.ba_constData(&ba);
     }
+    objreg_maybe_register_utf8(self, OBJ_LABEL, -1, u);
+    /* TRACE every QLabel::setText (diagnostic; flog is line-buffered). */
+    if (u) flog("LBLSET self=%p : %.120s", self, u);
     /* Getting-Started welcome rich-text labels (heading / resource links):
        localize the HTML chunk through frags and remember for hot switch. */
-    if (s && g_qt.toUtf8 && g_qt.ba_constData && g_qt.fromUtf8) {
-        QByteArray wba; g_qt.toUtf8(s, &wba);
-        const char *wu = g_qt.ba_constData(&wba);
-        if (welcome_is_chunk(wu)) {
-            wlab_upsert(self, wu);
-            if (iseln_lang_idx() != 0) {
-                frags_load(iseln_lang_idx());
-                int ol = 0; char *wb = apply_frags(wu, &ol);
-                QString rr; g_qt.fromUtf8(&rr, wb, -1); free(wb);
-                orig_lbl_setText(self, &rr);
-            } else {
-                orig_lbl_setText(self, s);
-            }
-            cit_pump();
-            return;
+    if (u && g_qt.fromUtf8 && welcome_is_chunk(u)) {
+        wlab_upsert(self, u);
+        if (iseln_lang_idx() != 0) {
+            frags_load(iseln_lang_idx());
+            int ol = 0; char *wb = apply_frags(u, &ol);
+            QString rr; g_qt.fromUtf8(&rr, wb, -1); free(wb);
+            orig_lbl_setText(self, &rr);
+        } else {
+            orig_lbl_setText(self, s);
         }
+        cit_pump();
+        return;
     }
     /* CEmptyPanelWidgetUI: ISE fills %1/%2 (panel name) BEFORE setText, so the
        dict template key never matches and the label shows mixed
        "Empty 视图 / The 视图 currently contains no files..." . Detect the final
        skeleton and rewrite it to a fully-localized sentence. */
-    if (s && iseln_lang_idx() != 0 && g_qt.toUtf8 && g_qt.ba_constData && g_qt.fromUtf8) {
-        QByteArray ba; g_qt.toUtf8(s, &ba);
-        const char *u = g_qt.ba_constData(&ba);
-        if (u && strstr(u, "currently contains no files")) {
-            int ulen = (int)strlen(u);
-            char *buf = (char *)malloc(ulen + 1);
-            memcpy(buf, u, ulen + 1);
-            int blen = ulen;
-            emptypanel_rewrite(&buf, &blen);
-            if (blen != ulen) {
-                QString r; g_qt.fromUtf8(&r, buf, -1);
-                free(buf);
-                orig_lbl_setText(self, &r);
-                cit_pump();
-                return;
-            }
+    if (u && iseln_lang_idx() != 0 && g_qt.fromUtf8 &&
+        strstr(u, "currently contains no files")) {
+        int ulen = (int)strlen(u);
+        char *buf = (char *)malloc(ulen + 1);
+        memcpy(buf, u, ulen + 1);
+        int blen = ulen;
+        emptypanel_rewrite(&buf, &blen);
+        if (blen != ulen) {
+            QString r; g_qt.fromUtf8(&r, buf, -1);
             free(buf);
+            orig_lbl_setText(self, &r);
+            cit_pump();
+            return;
         }
+        free(buf);
     }
     QString r;
-    if (xlate(s, &r)) orig_lbl_setText(self, &r);
+    if (xlate_with_utf8(s, u, &r)) orig_lbl_setText(self, &r);
     else orig_lbl_setText(self, s);
     cit_pump();
     retranslate_pump_livetrans();
@@ -755,8 +771,16 @@ H1(TextPlain,    "?setPlainText@QTextEdit@@QEAAXAEBVQString@@@Z",       15, 99)
 static void frags_load(int lang_idx);          /* fwd, defined below */
 static char *apply_frags(const char *u, int *out_len);
 
-struct AppStore { void *te; char **ch; int n, cap; };
 #define MAX_APP 4
+#define APP_MAX_CHUNKS 512
+#define APP_MAX_BYTES  (2 * 1024 * 1024)
+struct AppStore {
+    void *te;
+    char **ch;
+    size_t *len;
+    int cap, head, count;
+    size_t bytes;
+};
 static AppStore g_app[MAX_APP];
 static int g_app_n;
 static AppStore *app_find(void *te)
@@ -764,19 +788,93 @@ static AppStore *app_find(void *te)
     for (int i = 0; i < g_app_n; ++i) if (g_app[i].te == te) return &g_app[i];
     return NULL;
 }
+static void app_free_store(AppStore *a)
+{
+    if (!a) return;
+    if (a->ch) {
+        for (int k = 0; k < a->count; ++k) {
+            int idx = (a->head + k) % a->cap;
+            free(a->ch[idx]);
+        }
+        free(a->ch);
+    }
+    free(a->len);
+    a->te = NULL; a->ch = NULL; a->len = NULL;
+    a->cap = 0; a->head = 0; a->count = 0; a->bytes = 0;
+}
+static void app_remove_at(int i)
+{
+    if (i < 0 || i >= g_app_n) return;
+    app_free_store(&g_app[i]);
+    if (i + 1 < g_app_n) g_app[i] = g_app[g_app_n - 1];
+    --g_app_n;
+    memset(&g_app[g_app_n], 0, sizeof(AppStore));
+}
 static AppStore *app_reg(void *te)
 {
     if (g_app_n >= MAX_APP) return NULL;
     AppStore *a = &g_app[g_app_n++];
-    a->te = te; a->cap = 32; a->n = 0;
-    a->ch = (char **)malloc(a->cap * sizeof(char *));
+    a->te = te; a->cap = 32; a->head = 0; a->count = 0; a->bytes = 0;
+    a->ch = (char **)calloc(a->cap, sizeof(char *));
+    a->len = (size_t *)calloc(a->cap, sizeof(size_t));
+    if (!a->ch || !a->len) {
+        app_remove_at(g_app_n - 1);
+        return NULL;
+    }
+    objreg_watch_object(te);
     return a;
+}
+static void app_evict_oldest(AppStore *a)
+{
+    if (!a || a->count <= 0) return;
+    free(a->ch[a->head]);
+    a->ch[a->head] = NULL;
+    if (a->bytes >= a->len[a->head]) a->bytes -= a->len[a->head];
+    else a->bytes = 0;
+    a->len[a->head] = 0;
+    a->head = (a->head + 1) % a->cap;
+    --a->count;
 }
 static void app_push(AppStore *a, const char *u)
 {
-    if (!a) return;
-    if (a->n == a->cap) { a->cap *= 2; a->ch = (char **)realloc(a->ch, a->cap * sizeof(char *)); }
-    a->ch[a->n++] = _strdup(u ? u : "");
+    if (!a || !a->ch || !a->len) return;
+    const char *s = u ? u : "";
+    size_t sl = strlen(s);
+    if (sl > APP_MAX_BYTES) sl = APP_MAX_BYTES;
+    while (a->count > 0 && a->bytes + sl > APP_MAX_BYTES)
+        app_evict_oldest(a);
+    if (a->count == a->cap) {
+        if (a->cap > 0 && a->cap < APP_MAX_CHUNKS) {
+            int ncap = a->cap * 2;
+            if (ncap > APP_MAX_CHUNKS) ncap = APP_MAX_CHUNKS;
+            char **nch = (char **)calloc(ncap, sizeof(char *));
+            size_t *nlen = (size_t *)calloc(ncap, sizeof(size_t));
+            if (nch && nlen) {
+                for (int k = 0; k < a->count; ++k) {
+                    int idx = (a->head + k) % a->cap;
+                    nch[k] = a->ch[idx];
+                    nlen[k] = a->len[idx];
+                }
+                free(a->ch); free(a->len);
+                a->ch = nch; a->len = nlen;
+                a->head = 0; a->cap = ncap;
+            } else {
+                free(nch); free(nlen);
+                app_evict_oldest(a);
+            }
+        } else {
+            app_evict_oldest(a);
+        }
+    }
+    char *copy = (char *)malloc(sl + 1);
+    if (!copy) return;
+    memcpy(copy, s, sl);
+    copy[sl] = 0;
+    int tail = (a->head + a->count) % a->cap;
+    a->ch[tail] = copy;
+    a->len[tail] = sl;
+    ++a->count;
+    a->bytes += sl;
 }
 
 typedef void (*fn_append)(void *, const QString *);
@@ -829,21 +927,28 @@ extern "C" void uihook_rerender_appends(void)
 {
     int lang = iseln_lang_idx();
     frags_load(lang);
-    for (int i = 0; i < g_app_n; ++i) {
+    for (int i = 0; i < g_app_n; ) {
         AppStore *a = &g_app[i];
-        if (!disc_obj_live(a->te)) continue;
+        if (!disc_obj_live(a->te)) {
+            app_remove_at(i);
+            continue;
+        }
         QString empty; g_qt.fromUtf8(&empty, "", -1);
         orig_setHtml(a->te, &empty);          /* replaces/clears document */
-        for (int k = 0; k < a->n; ++k) {
+        for (int k = 0; k < a->count; ++k) {
+            int idx = (a->head + k) % a->cap;
+            const char *chunk = a->ch[idx];
+            if (!chunk) continue;
             if (lang == 0) {
-                QString r; g_qt.fromUtf8(&r, a->ch[k], -1);
+                QString r; g_qt.fromUtf8(&r, chunk, -1);
                 orig_append(a->te, &r);
             } else {
-                int ol = 0; char *buf = apply_frags(a->ch[k], &ol);
+                int ol = 0; char *buf = apply_frags(chunk, &ol);
                 QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
                 orig_append(a->te, &r);
             }
         }
+        ++i;
     }
     flog("uihook_rerender_appends: %d browsers, lang=%d", g_app_n, lang);
 }
@@ -1752,10 +1857,13 @@ static void setup_leCtor(void)
    containing at least one translatable Tcl/console message are ever touched,
    so source-code editor windows (whose text never matches) are untouched. */
 #define MAX_SCI 24
-struct SciChunk { char *u; int flag; char *s2; int kind; int pos; };
+#define SCI_MAX_CHUNKS 4096
+#define SCI_MAX_BYTES  (4 * 1024 * 1024)
+struct SciChunk { char *u; size_t u_len; int flag; char *s2; size_t s2_len; int kind; int pos; };
 struct SciStore {
     void *self;
-    int cap, n, isconsole;
+    int cap, head, count, isconsole;
+    size_t bytes;
     SciChunk *ch;
 };
 static SciStore g_sci[MAX_SCI];
@@ -1766,38 +1874,124 @@ static SciStore *sci_find(void *self)
         if (g_sci[i].self == self) return &g_sci[i];
     return NULL;
 }
+static void sci_free_store(SciStore *q)
+{
+    if (!q) return;
+    if (q->ch) {
+        for (int k = 0; k < q->count; ++k) {
+            int idx = (q->head + k) % q->cap;
+            free(q->ch[idx].u);
+            free(q->ch[idx].s2);
+        }
+        free(q->ch);
+    }
+    q->self = NULL; q->ch = NULL;
+    q->cap = 0; q->head = 0; q->count = 0; q->isconsole = 0; q->bytes = 0;
+}
+static void sci_remove_at(int i)
+{
+    if (i < 0 || i >= g_sci_n) return;
+    sci_free_store(&g_sci[i]);
+    if (i + 1 < g_sci_n) g_sci[i] = g_sci[g_sci_n - 1];
+    --g_sci_n;
+    memset(&g_sci[g_sci_n], 0, sizeof(SciStore));
+}
 static SciStore *sci_reg(void *self)
 {
     if (g_sci_n >= MAX_SCI) return NULL;
     SciStore *q = &g_sci[g_sci_n++];
-    q->self = self; q->cap = 128; q->n = 0; q->isconsole = 0;
-    q->ch = (SciChunk *)malloc(q->cap * sizeof(SciChunk));
+    q->self = self; q->cap = 128; q->head = 0; q->count = 0; q->isconsole = 0; q->bytes = 0;
+    q->ch = (SciChunk *)calloc(q->cap, sizeof(SciChunk));
+    if (!q->ch) {
+        sci_remove_at(g_sci_n - 1);
+        return NULL;
+    }
+    objreg_watch_object(self);
     return q;
+}
+static void sci_evict_oldest(SciStore *q)
+{
+    if (!q || q->count <= 0) return;
+    SciChunk *c = &q->ch[q->head];
+    free(c->u); c->u = NULL;
+    free(c->s2); c->s2 = NULL;
+    size_t sz = c->u_len + c->s2_len;
+    if (q->bytes >= sz) q->bytes -= sz; else q->bytes = 0;
+    c->u_len = 0; c->s2_len = 0;
+    q->head = (q->head + 1) % q->cap;
+    --q->count;
+}
+static void sci_push_common(SciStore *q, const char *u, int flag,
+                            const char *s2, int kind, int pos)
+{
+    if (!q || !q->ch) return;
+    const char *su = u ? u : "";
+    const char *ss2 = s2 ? s2 : "";
+    size_t ul = strlen(su);
+    size_t s2l = strlen(ss2);
+    if (ul + s2l > SCI_MAX_BYTES) {
+        if (s2l > SCI_MAX_BYTES / 4) s2l = SCI_MAX_BYTES / 4;
+        ul = SCI_MAX_BYTES - s2l;
+    }
+    size_t add = ul + s2l;
+    while (q->count > 0 && q->bytes + add > SCI_MAX_BYTES)
+        sci_evict_oldest(q);
+    if (q->count == q->cap) {
+        if (q->cap > 0 && q->cap < SCI_MAX_CHUNKS) {
+            int ncap = q->cap * 2;
+            if (ncap > SCI_MAX_CHUNKS) ncap = SCI_MAX_CHUNKS;
+            SciChunk *nch = (SciChunk *)calloc(ncap, sizeof(SciChunk));
+            if (nch) {
+                for (int k = 0; k < q->count; ++k) {
+                    int idx = (q->head + k) % q->cap;
+                    nch[k] = q->ch[idx];
+                }
+                free(q->ch);
+                q->ch = nch;
+                q->head = 0;
+                q->cap = ncap;
+            } else {
+                sci_evict_oldest(q);
+            }
+        } else {
+            sci_evict_oldest(q);
+        }
+    }
+    char *cu = (char *)malloc(ul + 1);
+    char *cs2 = (char *)malloc(s2l + 1);
+    if (!cu || !cs2) { free(cu); free(cs2); return; }
+    memcpy(cu, su, ul); cu[ul] = 0;
+    memcpy(cs2, ss2, s2l); cs2[s2l] = 0;
+    int tail = (q->head + q->count) % q->cap;
+    SciChunk *c = &q->ch[tail];
+    c->u = cu; c->u_len = ul;
+    c->flag = flag;
+    c->s2 = cs2; c->s2_len = s2l;
+    c->kind = kind; c->pos = pos;
+    ++q->count;
+    q->bytes += add;
 }
 static void sci_push(SciStore *q, const char *u, int flag, const char *s2)
 {
-    if (!q) return;
-    if (q->n == q->cap) {
-        q->cap *= 2;
-        q->ch = (SciChunk *)realloc(q->ch, q->cap * sizeof(SciChunk));
-    }
-    SciChunk *c = &q->ch[q->n++];
-    c->u = _strdup(u ? u : "");
-    c->flag = flag;
-    c->s2 = _strdup(s2 ? s2 : "");
-    c->kind = 0; c->pos = 0;
+    sci_push_common(q, u, flag, s2, 0, 0);
 }
 static void sci_push_ins(SciStore *q, const char *u, int pos)
 {
-    if (!q) return;
-    if (q->n == q->cap) {
-        q->cap *= 2;
-        q->ch = (SciChunk *)realloc(q->ch, q->cap * sizeof(SciChunk));
+    sci_push_common(q, u, 0, "", 1, pos);
+}
+
+/* Prune destroyed widget entries from g_app and g_sci on QEvent::Destroy. */
+extern "C" void uihook_on_object_destroyed(void *qobj)
+{
+    if (!qobj) return;
+    for (int i = 0; i < g_app_n; ) {
+        if (g_app[i].te == qobj) app_remove_at(i);
+        else ++i;
     }
-    SciChunk *c = &q->ch[q->n++];
-    c->u = _strdup(u ? u : "");
-    c->flag = 0; c->s2 = _strdup("");
-    c->kind = 1; c->pos = pos;
+    for (int i = 0; i < g_sci_n; ) {
+        if (g_sci[i].self == qobj) sci_remove_at(i);
+        else ++i;
+    }
 }
 
 /* SciEdit4::length() -> int : used to re-anchor append-only console inserts
@@ -1912,20 +2106,24 @@ extern "C" void uihook_rerender_sciconsole(void)
     if (!g_qt.fromUtf8) return;
     fn_sciClear clr = sci_clear_resolved();
     if (!orig_sciLen) sci_len_resolved();
-    for (int i = 0; i < g_sci_n; ++i) {
+    for (int i = 0; i < g_sci_n; ) {
         SciStore *q = &g_sci[i];
-        if (!disc_obj_live(q->self)) continue;
-        if (q->n == 0) continue;
+        if (!disc_obj_live(q->self)) {
+            sci_remove_at(i);
+            continue;
+        }
+        if (q->count == 0) { ++i; continue; }
         if (lang == 0) {
-            if (!q->isconsole) continue;
+            if (!q->isconsole) { ++i; continue; }
         } else {
             int any = 0;
-            for (int k = 0; k < q->n; ++k) {
+            for (int k = 0; k < q->count; ++k) {
+                int idx = (q->head + k) % q->cap;
                 char tb[6144];
-                if (tcllang_apply(q->ch[k].u, tb, sizeof(tb))) { any = 1; break; }
-                if (dict_lookup(q->ch[k].u)) { any = 1; break; }
+                if (tcllang_apply(q->ch[idx].u, tb, sizeof(tb))) { any = 1; break; }
+                if (dict_lookup(q->ch[idx].u)) { any = 1; break; }
             }
-            if (!any) continue;
+            if (!any) { ++i; continue; }
             q->isconsole = 1;
         }
         sci_ro_resolved();
@@ -1934,9 +2132,11 @@ extern "C" void uihook_rerender_sciconsole(void)
         int did = 0;
         if (clr) {
             clr(q->self);
-            for (int k = 0; k < q->n; ++k) {
+            for (int k = 0; k < q->count; ++k) {
+                int idx = (q->head + k) % q->cap;
+                SciChunk *c = &q->ch[idx];
                 QString r, q2;
-                const char *src = q->ch[k].u;
+                const char *src = c->u;
                 if (lang != 0) {
                     char tb[6144];
                     const char *tr = dict_lookup(src);
@@ -1946,12 +2146,12 @@ extern "C" void uihook_rerender_sciconsole(void)
                 } else {
                     g_qt.fromUtf8(&r, src, -1);
                 }
-                if (q->ch[k].kind == 1) {
-                    int ip = orig_sciLen ? orig_sciLen(q->self) : q->ch[k].pos;
+                if (c->kind == 1) {
+                    int ip = orig_sciLen ? orig_sciLen(q->self) : c->pos;
                     orig_sciInsert(q->self, ip, &r);
                 } else {
-                    g_qt.fromUtf8(&q2, q->ch[k].s2, -1);
-                    orig_sciAppend(q->self, &r, q->ch[k].flag, &q2);
+                    g_qt.fromUtf8(&q2, c->s2, -1);
+                    orig_sciAppend(q->self, &r, c->flag, &q2);
                 }
             }
             did = 1;
@@ -1959,8 +2159,9 @@ extern "C" void uihook_rerender_sciconsole(void)
             fn_sciSetText st = sci_settext_resolved();
             if (st) {
                 std::string full;
-                for (int k = 0; k < q->n; ++k) {
-                    const char *src = q->ch[k].u;
+                for (int k = 0; k < q->count; ++k) {
+                    int idx = (q->head + k) % q->cap;
+                    const char *src = q->ch[idx].u;
                     const char *out = src;
                     if (lang != 0) {
                         char tb[6144];
@@ -1977,8 +2178,9 @@ extern "C" void uihook_rerender_sciconsole(void)
             }
         }
         if (orig_sciSetRO && wasRO) orig_sciSetRO(q->self, 1);
-        flog("sciconsole re-rendered self=%p chunks=%d lang=%d ro=%d did=%d",
-             q->self, q->n, lang, wasRO, did);
+        flog("sciconsole re-rendered self=%p chunks=%d bytes=%u lang=%d ro=%d did=%d",
+             q->self, q->count, (unsigned)q->bytes, lang, wasRO, did);
+        ++i;
     }
 }
 

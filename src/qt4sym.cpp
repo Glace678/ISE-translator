@@ -53,6 +53,39 @@ int qt4_symbols_load(void)
     g_qt.gui  = GetModuleHandleW(L"libQt_Gui.dll");
     if (!g_qt.core || !g_qt.gui) return 0;
 
+    g_qt.qstring_dtor = (fn_qstring_dtor)Pf(g_qt.core,
+        "??1QString@@QEAA@XZ",
+        "??1QString@@QAE@XZ",
+        NULL);
+    if (!g_qt.qstring_dtor)
+        g_qt.qstring_dtor = (fn_qstring_dtor)Pfind(g_qt.core, "??1QString@@");
+
+    g_qt.qbytearray_dtor = (fn_qbytearray_dtor)Pf(g_qt.core,
+        "??1QByteArray@@QEAA@XZ",
+        "??1QByteArray@@QAE@XZ",
+        NULL);
+    if (!g_qt.qbytearray_dtor)
+        g_qt.qbytearray_dtor = (fn_qbytearray_dtor)Pfind(g_qt.core, "??1QByteArray@@");
+
+    g_qt.qlist_dispose = (fn_qlist_dispose)Pf(g_qt.core,
+        "?dispose@QListData@@SAXPEAUData@1@@Z",
+        "?dispose@QListData@@SAXPAUData@1@@Z",
+        NULL);
+    g_qt.qlist_shared_null = P(g_qt.core, "?shared_null@QListData@@2UData@1@A");
+
+    g_qt.qfree = (fn_qfree)Pf(g_qt.core,
+        "?qFree@@YAXPEAX@Z",
+        "?qFree@@YAXPAX@Z",
+        NULL);
+    if (!g_qt.qfree) {
+        HMODULE crt = GetModuleHandleW(L"msvcr90.dll");
+        if (crt) g_qt.qfree = (fn_qfree)GetProcAddress(crt, "free");
+    }
+    flog("Qt4 dtor syms: qstr=%p qba=%p qlist_disp=%p qfree=%p qlist_null=%p",
+         (void *)g_qt.qstring_dtor, (void *)g_qt.qbytearray_dtor,
+         (void *)g_qt.qlist_dispose, (void *)g_qt.qfree,
+         g_qt.qlist_shared_null);
+
     g_qt.fromUtf8   = (fn_fromUtf8)P(g_qt.core, "?fromUtf8@QString@@SA?AV1@PEBDH@Z");
     g_qt.fromLatin1 = (fn_fromLatin1)P(g_qt.core, "?fromLatin1@QString@@SA?AV1@PEBDH@Z");
     g_qt.fromLatin1 = (fn_fromLatin1)P(g_qt.core, "?fromLatin1@QString@@SA?AV1@PEBDH@Z");

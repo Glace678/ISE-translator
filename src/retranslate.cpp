@@ -10,6 +10,7 @@
 
 extern "C" int iseln_lang_idx(void);
 void set_current_language(int idx);
+extern "C" void translator_unload_inactive(void);
 extern "C" void uihook_rerender_html(void);
 extern "C" void uihook_rerender_appends(void);
 extern "C" void uihook_rerender_sciconsole(void);
@@ -197,6 +198,8 @@ static VOID CALLBACK followup_timer_proc(HWND h, UINT m, UINT_PTR id, DWORD t)
                  followup_timer_proc);
     livetrans_followup_sweep();
     flog("FOLLOWUP sweep step=%d", step);
+    if (g_followup_step >= 2)
+        translator_unload_inactive();
 }
 
 static VOID CALLBACK switch_timer_proc(HWND h, UINT m, UINT_PTR id, DWORD t)

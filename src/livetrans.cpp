@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <intrin.h>
+#include <limits.h>
 #include <setjmp.h>
 #include <map>
 #include <vector>
@@ -23,6 +24,7 @@ extern "C" const char *objreg_lookup_en(void *obj, int kind, int col);
 extern "C" int tcllang_apply_exact(const char *in, char *out, int cap);
 extern "C" void iseln_capture(const char *ctx, const char *src);
 extern "C" int iseln_lang_idx(void);
+extern "C" void objreg_watch_object(void *qobj);
 
 /* ------------------------------------------------------------------ */
 /* Live full-tree translation (v135): universal property sweep.       */
@@ -147,7 +149,11 @@ static int in_range(unsigned long long a, unsigned long long lo,
 
 static int current_thread_stack_contains(unsigned long long a)
 {
+#ifdef _WIN64
     unsigned long long base = (unsigned long long)__readgsqword(0x08); /* StackBase */
+#else
+    unsigned long long base = (unsigned long long)__readfsdword(0x04); /* StackBase */
+#endif
     if (!base) return 0;
     unsigned long long lo = base - 0x100000;   /* 1 MiB default reserve */
     MEMORY_BASIC_INFORMATION mbi;
@@ -173,7 +179,11 @@ static void refresh_stack_ranges(void)
     if (g_stack_n && now - g_stack_cached_at < 1500) return;
     g_stack_cached_at = now;
     g_stack_n = 0;
+#ifdef _WIN64
     unsigned long long cur = (unsigned long long)__readgsqword(0x08);
+#else
+    unsigned long long cur = (unsigned long long)__readfsdword(0x04);
+#endif
     if (cur) {
         unsigned long long lo = cur - 0x100000;
         MEMORY_BASIC_INFORMATION mbi;
@@ -527,11 +537,18 @@ static int resolve(void *obj, char *out, int outn, const char *cur, const char *
                Anti-degrade: an existing accelerator form ("&View") is never
                overwritten by its plain twin ("View") re-sent by ISE. */
             std::map<void*,std::string>::iterator old = g_en.find(obj);
-            if (old != g_en.end() && old->second.find('&') != std::string::npos &&
+            bool is_new = (old == g_en.end());
+            if (!is_new && old->second.find('&') != std::string::npos &&
                 norm == normalize_en(old->second.c_str())) {
                 /* keep the richer accelerator form */
             } else {
                 g_en[obj] = std::string(cur);
+                if (is_new && cls &&
+                    strcmp(cls, "QTreeWidgetItem") != 0 &&
+                    strcmp(cls, "QTableWidgetItem") != 0 &&
+                    strcmp(cls, "QListWidgetItem") != 0) {
+                    objreg_watch_object(obj);
+                }
             }
             capture_ascii(cls, cur);
         }
@@ -605,6 +622,18 @@ static int resolve(void *obj, char *out, int outn, const char *cur, const char *
    row; here we key by (object,index) to remember every row. */
 static std::map<std::pair<void*,int>, std::string> g_en_idx;
 
+/* Prune destroyed QObject entries from g_en and g_en_idx on QEvent::Destroy. */
+extern "C" void livetrans_on_object_destroyed(void *qobj)
+{
+    if (!qobj) return;
+    g_en.erase(qobj);
+    std::map<std::pair<void*,int>, std::string>::iterator it =
+        g_en_idx.lower_bound(std::pair<void*,int>(qobj, INT_MIN));
+    while (it != g_en_idx.end() && it->first.first == qobj) {
+        it = g_en_idx.erase(it);
+    }
+}
+
 static int resolve_indexed(void *obj, int idx, char *out, int outn,
                            const char *cur, const char *cls)
 {
@@ -633,8 +662,10 @@ static int resolve_indexed(void *obj, int idx, char *out, int outn,
         std::string norm = normalize_en(cur);
         if (norm.size() >= 2) {
             /* capture-once VERBATIM (accelerators preserved) */
-            if (g_en_idx.find(key) == g_en_idx.end())
+            if (g_en_idx.find(key) == g_en_idx.end()) {
                 g_en_idx[key] = std::string(cur);
+                objreg_watch_object(obj);
+            }
             capture_ascii(cls, cur);
         }
         if (li == 0) {
@@ -703,8 +734,10 @@ extern "C" void livetrans_learn_indexed(void *obj, int idx, const char *utf8)
     const char *san = dict_sanitize_en(utf8);
     if (san && strcmp(san, utf8) != 0) utf8 = san;
     std::pair<void*,int> key(obj, idx);
-    if (g_en_idx.find(key) == g_en_idx.end())
+    if (g_en_idx.find(key) == g_en_idx.end()) {
         g_en_idx[key] = std::string(utf8);  /* verbatim, "&" preserved */
+        objreg_watch_object(obj);
+    }
 }
 
 /* Public: translate a tab/combo item text using the per-index source logic.
@@ -1393,7 +1426,10 @@ static void process_tabs_impl(void *obj,
         if (console) {
             /* Seed the authoritative English source; also repairs a capture
                that already stored the uppercase severity token. */
-            g_en_idx[std::pair<void*,int>(obj, i)] = std::string(g_console_en[i]);
+            std::pair<void*,int> ckey(obj, i);
+            bool cnew = (g_en_idx.find(ckey) == g_en_idx.end());
+            g_en_idx[ckey] = std::string(g_console_en[i]);
+            if (cnew) objreg_watch_object(obj);
             int li = iseln_lang_idx();
             if (li == 0) {
                 lstrcpynA(target, g_console_en[i], (int)sizeof(target));
