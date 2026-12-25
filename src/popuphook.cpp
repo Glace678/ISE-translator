@@ -1,19 +1,46 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
+#include "objreg.h"
 
 extern "C" int iseln_lang_idx(void);
 extern const char *dict_lookup(const char *s);
+extern "C" const char *dict_reverse_to_en_any(const char *src);
+extern "C" int tcllang_apply_exact(const char *in, char *out, int cap);
 
-/* Before a menu shows, walk its actions and translate any that are still
-   English but have a dictionary entry. This covers actions created before
-   the translator/hooks were installed (e.g. the report viewer's Go Back /
-   Go Forward), and is idempotent: already-Chinese text never matches. */
+/* Reverse-lookup a possibly localized action caption back to English while
+   preserving any embedded Qt shortcut suffix (e.g. "\tCtrl+C"). */
+static const char *resolve_en_with_tab(const char *u, char *buf, size_t cap)
+{
+    const char *tab = strchr(u, '\t');
+    if (tab && cap > 0) {
+        char pbuf[512];
+        size_t plen = (size_t)(tab - u);
+        if (plen >= sizeof(pbuf)) plen = sizeof(pbuf) - 1;
+        memcpy(pbuf, u, plen);
+        pbuf[plen] = '\0';
+        const char *rev = dict_reverse_to_en_any(pbuf);
+        if (rev && *rev) {
+            snprintf(buf, cap, "%s%s", rev, tab);
+            buf[cap - 1] = '\0';
+            return buf;
+        }
+    }
+    return dict_reverse_to_en_any(u);
+}
+
+/* Before a menu shows, walk its actions and synchronize each caption to the
+   current language (including reverting to English at lang 0, cross-language
+   hot-switching, preserving "\t" shortcuts, and falling back to dynamic Tcl
+   items). Already-matching captions are left untouched. */
 static void retranslate_menu(void *self)
 {
+    if (!self) return;
     /* POPUPDIAG: log every menu action list at popup time (temporary). */
     if (g_qt.widget_actions && g_qt.text_QAction && g_qt.menu_title) {
         QList<void *> d0;
@@ -32,10 +59,10 @@ static void retranslate_menu(void *self)
             flog("POPUPDIAG   i=%d text=[%s]", di, dbu.constData());
         }
     }
-    if (iseln_lang_idx() == 0) return;
     if (!g_qt.widget_actions || !g_qt.text_QAction ||
         !g_qt.setText_QAction) return;
 
+    int lang = iseln_lang_idx();
     QList<void *> acts;
     g_qt.widget_actions(self, &acts);
     int n = acts.size();
@@ -49,9 +76,24 @@ static void retranslate_menu(void *self)
         const char *u = ba.constData();
         if (!u || !*u) continue;
 
-        const char *tr = dict_lookup(u);
-        if (tr) {
-            QString r = QString::fromUtf8(tr);
+        char en_buf[1024];
+        const char *en = objreg_lookup_en(action, OBJ_ACTION, -1);
+        if (!en || !*en)
+            en = resolve_en_with_tab(u, en_buf, sizeof(en_buf));
+
+        const char *dst = NULL;
+        char tbuf[4096];
+        if (lang == 0) {
+            dst = en;
+        } else {
+            const char *base = (en && *en) ? en : u;
+            dst = dict_lookup(base);
+            if (!dst && tcllang_apply_exact(base, tbuf, sizeof(tbuf)))
+                dst = tbuf;
+        }
+
+        if (dst && *dst && strcmp(dst, u) != 0) {
+            QString r = QString::fromUtf8(dst);
             g_qt.setText_QAction(action, &r);
         }
     }
@@ -81,18 +123,23 @@ static fn_popup g_orig_popup = NULL;
 
 static void __cdecl our_popup(void *self, const int *point, void *action)
 {
-    int x = point[0];
-    if (self == g_language_menu && g_help_menu) {
+    int adj[2];
+    const int *use_pt = point;
+    if (point && self && self == g_language_menu && g_help_menu &&
+        g_qt.widget_x && g_qt.widget_width) {
+        int x = point[0];
         int hx = g_qt.widget_x(g_help_menu);
         int hw = g_qt.widget_width(g_help_menu);
         int want = hx + hw - 6;
         if (x < hx / 2) {
-            int *mut = (int *)point;
-            mut[0] = want;
+            adj[0] = want;
+            adj[1] = point[1];
+            use_pt = adj;
         }
     }
-    retranslate_menu(self);
-    g_orig_popup(self, point, action);
+    if (self && self != g_language_menu)
+        retranslate_menu(self);
+    g_orig_popup(self, use_pt, action);
 }
 
 static void *alloc_near(unsigned char *want)
