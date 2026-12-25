@@ -19,6 +19,7 @@ extern void installer_perform(void);
 extern "C" void installer_sweep_all(void);
 extern "C" volatile LONG g_pending_sweep;
 extern "C" void installer_drain_sweep(void);
+extern "C" int resolve_orig(void);
 
 /* objreg replay crash-escapes: if an AV happens while replaying setters on
    registered (possibly freed) widgets, longjmp back into the replay loop to
@@ -275,14 +276,25 @@ static bool name_is_crt(wchar_t *name)
     return false;
 }
 
-static void patch_one_crt(HMODULE m, const wchar_t *name)
+static const int MAX_PATCHED_CRTS = 64;
+static HMODULE g_patched_crts[MAX_PATCHED_CRTS];
+static int g_patched_crt_count = 0;
+
+static bool patch_one_crt(HMODULE m, const wchar_t *name)
 {
+    if (!m) return false;
+    for (int i = 0; i < g_patched_crt_count; ++i) {
+        if (g_patched_crts[i] == m) return false;
+    }
     set_purecall_fn sp = (set_purecall_fn)
         GetProcAddress(m, "_set_purecall_handler");
-    if (sp) {
-        sp(iseln_purecall_handler);
-        flog("purecall handler installed in %ls", name);
+    if (!sp) return false;
+    sp(iseln_purecall_handler);
+    if (g_patched_crt_count < MAX_PATCHED_CRTS) {
+        g_patched_crts[g_patched_crt_count++] = m;
     }
+    flog("purecall handler installed in %ls", name);
+    return true;
 }
 
 static void install_purecall_handlers(void)
@@ -299,10 +311,8 @@ static void install_purecall_handlers(void)
         if (Module32FirstW(snap, &me32)) {
             do {
                 if (name_is_crt(me32.szModule)) {
-                    set_purecall_fn sp = (set_purecall_fn)
-                        GetProcAddress(me32.hModule, "_set_purecall_handler");
-                    if (sp) { sp(iseln_purecall_handler); ++n;
-                        flog("purecall handler installed in %ls", me32.szModule); }
+                    if (patch_one_crt(me32.hModule, me32.szModule))
+                        ++n;
                 }
             } while (Module32NextW(snap, &me32));
         }
@@ -310,7 +320,8 @@ static void install_purecall_handlers(void)
     }
     for (int i = 0; known[i]; ++i) {
         HMODULE m = GetModuleHandleW(known[i]);
-        if (m) { patch_one_crt(m, known[i]); }
+        if (m && patch_one_crt(m, known[i]))
+            ++n;
     }
     flog("install_purecall_handlers: %d CRT module(s) patched", n);
 }
@@ -453,12 +464,78 @@ static void install_termproc_hook(void)
     FlushInstructionCache(GetCurrentProcess(), p, 14);
     flog("termproc: TerminateProcess hooked at %p", p);
 }
+static volatile LONG g_bootstrap_stop = 0;
+static HANDLE volatile g_shutdown_event = NULL;
+static PVOID volatile g_veh_handle = NULL;
+static LPTOP_LEVEL_EXCEPTION_FILTER g_prev_uef = NULL;
+static volatile LONG g_uef_installed = 0;
+
+static void uninstall_uef_once(void)
+{
+    if (InterlockedExchange(&g_uef_installed, 0) != 0) {
+        LPTOP_LEVEL_EXCEPTION_FILTER prior = g_prev_uef;
+        LPTOP_LEVEL_EXCEPTION_FILTER cur = SetUnhandledExceptionFilter(prior);
+        if (cur != last_chance) {
+            /* Another module installed a newer UEF after us; leave its chain intact. */
+            SetUnhandledExceptionFilter(cur);
+        }
+    }
+}
+
+/* Wait up to ms milliseconds unless shutdown is requested.
+   Returns true if the wait completed normally, false if shutdown was signaled. */
+static bool bootstrap_wait_ms(DWORD ms)
+{
+    if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) != 0)
+        return false;
+    HANDLE ev = (HANDLE)InterlockedCompareExchangePointer((PVOID volatile *)&g_shutdown_event, NULL, NULL);
+    if (ev) {
+        DWORD wr = WaitForSingleObject(ev, ms);
+        if (wr == WAIT_OBJECT_0)
+            return false;
+        return InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) == 0;
+    }
+    Sleep(ms);
+    return InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) == 0;
+}
+
+extern "C" void iseln_bootstrap_shutdown(void)
+{
+    InterlockedExchange(&g_bootstrap_stop, 1);
+    HANDLE ev = (HANDLE)InterlockedCompareExchangePointer((PVOID volatile *)&g_shutdown_event, NULL, NULL);
+    if (ev) {
+        SetEvent(ev);
+    }
+    PVOID vh = InterlockedExchangePointer(&g_veh_handle, NULL);
+    if (vh) {
+        RemoveVectoredExceptionHandler(vh);
+    }
+    uninstall_uef_once();
+}
+
 extern "C" void iseln_bootstrap(void)
 {
     /* Load the original libPortability_orig.dll OUTSIDE loader lock.
        Must happen before any Qt symbol resolution / hooking. */
-    extern int resolve_orig(void);
-    resolve_orig();
+    if (!resolve_orig()) {
+        flog_err("bootstrap aborted: resolve_orig() failed to load libPortability_orig.dll");
+        return;
+    }
+    if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) != 0)
+        return;
+
+    HANDLE ev = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (ev) {
+        if (InterlockedCompareExchangePointer((PVOID volatile *)&g_shutdown_event, ev, NULL) != NULL) {
+            CloseHandle(ev);
+        }
+        if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) != 0) {
+            HANDLE cur = (HANDLE)InterlockedCompareExchangePointer((PVOID volatile *)&g_shutdown_event, NULL, NULL);
+            if (cur) SetEvent(cur);
+            return;
+        }
+    }
+
     install_purecall_handlers();
     /* The termhook / termproc traps rewrite NtTerminateProcess / TerminateProcess
        prologues and route them through a heap trampoline. They are purely
@@ -478,55 +555,34 @@ extern "C" void iseln_bootstrap(void)
         }
     }
 
-    AddVectoredExceptionHandler(0, veh);
-    SetUnhandledExceptionFilter(last_chance);
+    if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) == 0) {
+        PVOID vh = AddVectoredExceptionHandler(0, veh);
+        if (vh) {
+            InterlockedExchangePointer(&g_veh_handle, vh);
+            if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) != 0) {
+                PVOID old_vh = InterlockedExchangePointer(&g_veh_handle, NULL);
+                if (old_vh) RemoveVectoredExceptionHandler(old_vh);
+                return;
+            }
+        }
+    }
+    if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) == 0) {
+        g_prev_uef = SetUnhandledExceptionFilter(last_chance);
+        InterlockedExchange(&g_uef_installed, 1);
+        if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) != 0) {
+            uninstall_uef_once();
+            return;
+        }
+    }
+    if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) != 0)
+        return;
+
     flog("bootstrap thread started pid=%lu", GetCurrentProcessId());
-    /* ---- Job-object diagnosis: is the process in a KILL_ON_JOB_CLOSE job? ---- */
-    {
+    /* ---- Job-object diagnosis (debug only) ---- */
+    if (lang_debug()) {
         BOOL inJobAny = FALSE;
         if (IsProcessInJob(GetCurrentProcess(), NULL, &inJobAny)) {
             flog("JOBCHK pid=%lu inAnyJob=%d", GetCurrentProcessId(), (int)inJobAny);
-        }
-        typedef LONG (NTAPI *pfnNtQueryInfoProc)(HANDLE, ULONG, PVOID, ULONG, PULONG);
-        HMODULE hnt = GetModuleHandleW(L"ntdll.dll");
-        pfnNtQueryInfoProc pQ = hnt ? (pfnNtQueryInfoProc)GetProcAddress(hnt, "NtQueryInformationProcess") : NULL;
-        if (pQ) {
-            HANDLE hJob = NULL; ULONG ret = 0;
-            /* ProcessJobInformation = 7 */
-            LONG st = pQ(GetCurrentProcess(), 7, &hJob, sizeof(hJob), &ret);
-            flog("JOBCHK NtQuery ProcessJobInformation st=0x%lx hJob=%p ret=%lu",
-                 (unsigned long)st, (void*)hJob, ret);
-            if (st == 0 && hJob) {
-                struct IseBasicLimits {
-                    LARGE_INTEGER PerProcessUserTimeLimit;
-                    LARGE_INTEGER PerJobUserTimeLimit;
-                    DWORD LimitFlags;
-                    SIZE_T MinimumWorkingSetSize;
-                    SIZE_T MaximumWorkingSetSize;
-                    DWORD ActiveProcessLimit;
-                    ULONG_PTR Affinity;
-                    DWORD PriorityClass;
-                    DWORD SchedulingClass;
-                } bl; ZeroMemory(&bl, sizeof(bl));
-                DWORD got = 0;
-                if (QueryInformationJobObject(hJob, (JOBOBJECTINFOCLASS)2, &bl, sizeof(bl), &got)) {
-                    flog("JOBCHK BasicLimitFlags=0x%08lx KILL_ON_CLOSE=%d ACTIVE_PROC_LIMIT=%d",
-                         bl.LimitFlags, (int)((bl.LimitFlags & 0x2000) != 0),
-                         (int)((bl.LimitFlags & 0x0008) != 0));
-                }
-                struct IseExtLimits {
-                    struct IseBasicLimits Basic;
-                    IO_COUNTERS IoInfo;
-                    SIZE_T ProcessMemoryLimit;
-                    SIZE_T JobMemoryLimit;
-                    SIZE_T PeakProcessMemoryUsed;
-                    SIZE_T PeakJobMemoryUsed;
-                } el; ZeroMemory(&el, sizeof(el));
-                if (QueryInformationJobObject(hJob, (JOBOBJECTINFOCLASS)9, &el, sizeof(el), &got)) {
-                    flog("JOBCHK ExtLimitFlags=0x%08lx KILL_ON_CLOSE=%d",
-                         el.Basic.LimitFlags, (int)((el.Basic.LimitFlags & 0x2000) != 0));
-                }
-            }
         }
     }
     mojibake_init();   /* Win32 MessageBox IAT hooks (no Qt dependency) */
@@ -537,6 +593,7 @@ extern "C" void iseln_bootstrap(void)
        window is destroyed. The bootstrap thread is cheap, so timing must not
        gate installation. */
     for (int i = 0; i < 1500; ++i) {
+        if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) != 0) break;
         HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
         HMODULE base = GetModuleHandleW(L"libQt_Core.dll");
         if (gui && base) {
@@ -562,20 +619,22 @@ extern "C" void iseln_bootstrap(void)
                 if (installer_is_done()) break;    /* GUI thread finished */
             }
         }
-        Sleep(200);
+        if (!bootstrap_wait_ms(200)) break;
     }
-    if (installer_is_done()) {
+    if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) == 0 && installer_is_done()) {
         /* Re-sweep the whole menu tree after late plugins (report viewer,
            editors) have registered their actions. H-1: this background thread
            must NOT touch QMenuBar/QAction directly. We only raise a flag; the
            GUI thread (hook.cpp getmsg_proc) drains it via installer_drain_sweep. */
-        static const int waits[] = { 2000, 6000, 12000, 25000, 45000 };
+        static const DWORD waits[] = { 2000, 6000, 12000, 25000, 45000 };
         for (int k = 0; k < 5; ++k) {
-            Sleep(waits[k]);
+            if (!bootstrap_wait_ms(waits[k])) break;
             InterlockedExchange(&g_pending_sweep, 1);
             flog("menu sweep %d flagged for GUI thread", k);
         }
     }
-    install_purecall_handlers();
+    if (InterlockedCompareExchange(&g_bootstrap_stop, 0, 0) == 0 && symbols_ok) {
+        install_purecall_handlers();
+    }
     flog("bootstrap finished");
 }
