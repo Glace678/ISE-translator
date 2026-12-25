@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 static HMODULE g_orig = NULL;
+static HMODULE g_self = NULL;
 static volatile LONG g_loader_done = 0;
 
 /* Windows 11 + WSL2 (p9np.dll) Loader-Lock Deadlock Fix:
@@ -17,6 +18,7 @@ static volatile LONG g_loader_done = 0;
    held (!g_loader_done), and forwards verbatim once iseln_bootstrap() starts. */
 typedef DWORD (WINAPI *fn_WNetOpenEnumA)(DWORD, DWORD, DWORD, void *, LPHANDLE);
 static fn_WNetOpenEnumA g_real_WNetOpenEnumA = NULL;
+static ULONG_PTR *g_patched_mpr_slot = NULL;
 
 static DWORD WINAPI safe_WNetOpenEnumA(DWORD scope, DWORD type, DWORD usage,
                                        void *netres, LPHANDLE henum)
@@ -53,6 +55,7 @@ static void patch_mpr_iat(HMODULE mod)
                     if (!g_real_WNetOpenEnumA)
                         g_real_WNetOpenEnumA = (fn_WNetOpenEnumA)(ULONG_PTR)iat_t->u1.Function;
                     iat_t->u1.Function = (ULONG_PTR)safe_WNetOpenEnumA;
+                    g_patched_mpr_slot = (ULONG_PTR *)&iat_t->u1.Function;
                     VirtualProtect(&iat_t->u1.Function, sizeof(void *), oldp, &oldp);
                 }
                 break;
@@ -65,6 +68,13 @@ static void patch_mpr_iat(HMODULE mod)
 extern "C"
 #endif
 void iseln_bootstrap(void);
+
+static DWORD WINAPI bootstrap_thread_proc(LPVOID param)
+{
+    (void)param;
+    iseln_bootstrap();
+    return 0;
+}
 
 static void log_line(const char *msg)
 {
@@ -81,11 +91,12 @@ static void log_line(const char *msg)
     if (!s_on) return;   /* production: no proxy log */
     int n = _snprintf(buf, sizeof(buf) - 2,
         "%s\r\n", msg);
-    if (n < 0) n = sizeof(buf) - 2;
+    if (n < 0 || n > (int)(sizeof(buf) - 2))
+        n = (int)(sizeof(buf) - 2);
     h = CreateFileA("ISELang_proxy.log", FILE_APPEND_DATA, FILE_SHARE_READ,
                     NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h != INVALID_HANDLE_VALUE) {
-        WriteFile(h, buf, n, &written, NULL);
+        WriteFile(h, buf, (DWORD)n, &written, NULL);
         CloseHandle(h);
     }
 }
@@ -96,14 +107,16 @@ static void log_line(const char *msg)
       -> ...\ISE\lib\{nt64|nt}\libPortability_orig.dll
    Falls back to libPortabilityNOSH.dll (SmartHeap-free Win8/10/11 fix) if
    libPortability_orig.dll is absent. */
-extern "C" int resolve_orig(void)
+#ifdef __cplusplus
+extern "C"
+#endif
+int resolve_orig(void)
 {
     /* Bootstrap thread can only execute after the OS releases the Loader Lock,
        so normal MPR network enumeration is now safe again. */
     InterlockedExchange(&g_loader_done, 1);
 
     wchar_t *p;
-    HMODULE self;
     DWORD n;
     wchar_t path[MAX_PATH];
     wchar_t fallback[MAX_PATH];
@@ -118,8 +131,8 @@ extern "C" int resolve_orig(void)
         return 1;
     }
 
-    self = GetModuleHandleW(L"libPortability.dll");
-    n = GetModuleFileNameW(self, path, MAX_PATH);
+    if (!g_self) return 0;
+    n = GetModuleFileNameW(g_self, path, MAX_PATH);
     if (n == 0 || n >= MAX_PATH) return 0;
 
     p = wcsrchr(path, L'\\');
@@ -145,17 +158,22 @@ extern "C" int resolve_orig(void)
     }
 
     for (int attempt = 0; attempt < 5 && !g_orig; ++attempt) {
+        DWORD err_orig = 0;
+        DWORD err_fb = 0;
         g_orig = LoadLibraryW(path);
         if (g_orig) break;
+        err_orig = GetLastError();
         g_orig = LoadLibraryW(fallback);
         if (g_orig) {
             log_line("[ISELang] loaded fallback libPortabilityNOSH.dll");
             break;
         }
+        err_fb = GetLastError();
         char ebuf[256];
-        _snprintf(ebuf, sizeof(ebuf)-1,
-                  "resolve_orig: attempt %d LoadLibraryW err=%lu path=%S",
-                  attempt, GetLastError(), path);
+        _snprintf(ebuf, sizeof(ebuf) - 1,
+                  "resolve_orig: attempt %d LoadLibraryW err=%lu fb_err=%lu path=%S",
+                  attempt, err_orig, err_fb, path);
+        ebuf[sizeof(ebuf) - 1] = '\0';
         log_line(ebuf);
         Sleep(500);
     }
@@ -166,12 +184,15 @@ extern "C" int resolve_orig(void)
     return g_orig != NULL;
 }
 
+#ifdef __cplusplus
+extern "C"
+#endif
 BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved)
 {
-    (void)hinst;
     (void)reserved;
     switch (reason) {
     case DLL_PROCESS_ATTACH:
+        g_self = (HMODULE)hinst;
         DisableThreadLibraryCalls(hinst);
         log_line("[ISELang] proxy attached");
         /* Guard against Win11+WSL2 (p9np.dll) MPR loader-lock deadlock in
@@ -185,8 +206,12 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved)
         }
         /* Start bootstrap thread which loads orig OUTSIDE loader lock.
            Return TRUE immediately so the host process can finish loading. */
-        CreateThread(NULL, 0, (LPTHREAD_START_ROUTINE)iseln_bootstrap,
-                     NULL, 0, NULL);
+        {
+            HANDLE hThread = CreateThread(NULL, 0, bootstrap_thread_proc,
+                                          NULL, 0, NULL);
+            if (hThread)
+                CloseHandle(hThread);
+        }
         break;
     case DLL_PROCESS_DETACH: {
         /* Diagnostic: DLL_PROCESS_DETACH fires only for a graceful
@@ -203,6 +228,16 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved)
             off += _snprintf(dmsg + off, sizeof(dmsg) - 1 - off,
                              " %p", bt[i]);
         log_line(dmsg);
+        }
+        if (reserved == NULL && g_patched_mpr_slot && g_real_WNetOpenEnumA &&
+            GetModuleHandleW(L"libPortability_orig.dll") != NULL) {
+            DWORD oldp = 0;
+            if (VirtualProtect(g_patched_mpr_slot, sizeof(void *), PAGE_READWRITE, &oldp)) {
+                if (*g_patched_mpr_slot == (ULONG_PTR)safe_WNetOpenEnumA)
+                    *g_patched_mpr_slot = (ULONG_PTR)g_real_WNetOpenEnumA;
+                VirtualProtect(g_patched_mpr_slot, sizeof(void *), oldp, &oldp);
+            }
+            g_patched_mpr_slot = NULL;
         }
         if (g_orig) {
             FreeLibrary(g_orig);
