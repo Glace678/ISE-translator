@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdlib.h>
+#include <string.h>
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
@@ -14,8 +15,8 @@ extern const char *dict_lookup(const char *s);
    Go Forward), and is idempotent: already-Chinese text never matches. */
 static void retranslate_menu(void *self)
 {
-    /* POPUPDIAG: log every menu action list at popup time (temporary). */
-    if (g_qt.widget_actions && g_qt.text_QAction && g_qt.menu_title) {
+    /* POPUPDIAG: log every menu action list at popup time (debug only). */
+    if (lang_debug() && g_qt.widget_actions && g_qt.text_QAction && g_qt.menu_title) {
         QList<void *> d0;
         g_qt.widget_actions(self, &d0);
         int dn = d0.size();
@@ -23,13 +24,15 @@ static void retranslate_menu(void *self)
         g_qt.menu_title(self, &dtt);
         QByteArray dtu = dtt.toUtf8();
         flog("POPUPDIAG title=[%s] n=%d self=%p", dtu.constData(), dn, self);
-        for (int di = 0; di < dn && di < 40; ++di) {
-            void *da = d0.at(di);
-            if (!da) continue;
-            QString dts;
-            g_qt.text_QAction(da, &dts);
-            QByteArray dbu = dts.toUtf8();
-            flog("POPUPDIAG   i=%d text=[%s]", di, dbu.constData());
+        if (dn > 0 && dn <= 400) {
+            for (int di = 0; di < dn && di < 40; ++di) {
+                void *da = d0.at(di);
+                if (!da) continue;
+                QString dts;
+                g_qt.text_QAction(da, &dts);
+                QByteArray dbu = dts.toUtf8();
+                flog("POPUPDIAG   i=%d text=[%s]", di, dbu.constData());
+            }
         }
     }
     if (iseln_lang_idx() == 0) return;
@@ -39,6 +42,7 @@ static void retranslate_menu(void *self)
     QList<void *> acts;
     g_qt.widget_actions(self, &acts);
     int n = acts.size();
+    if (n <= 0 || n > 400) return;
     for (int i = 0; i < n; ++i) {
         void *action = acts.at(i);
         if (!action) continue;
@@ -50,7 +54,7 @@ static void retranslate_menu(void *self)
         if (!u || !*u) continue;
 
         const char *tr = dict_lookup(u);
-        if (tr) {
+        if (tr && strcmp(tr, u) != 0) {
             QString r = QString::fromUtf8(tr);
             g_qt.setText_QAction(action, &r);
         }
