@@ -146,11 +146,14 @@ struct QtSym {
     void *(*twi_tableWidget)(const void *self);
     /* QMetaProperty scan (Phase A) */
     int (*mo_propertyCount)(const void *mo);
-    void *(*mo_property)(const void *mo, int i);
+    /* QMetaObject::property(int) const returns QMetaProperty (16 bytes) by value
+       via hidden return buffer in RDX; retbuf must point to >= 16 bytes of
+       caller-owned storage (RAX returns retbuf). */
+    void *(*mo_property)(const void *mo, void *retbuf, int i);
     const char *(*mp_name)(const void *mp);
     int (*mp_type)(const void *mp);
     void (*obj_property)(const void *self, void *retbuf, const char *name);
-    int (*obj_setProperty)(void *self, const char *name, const void *variant);
+    bool (*obj_setProperty)(void *self, const char *name, const void *variant);
     void (*qvariant_fromQString)(void *retbuf, const void *qstring);
     const unsigned short *(*qstring_unicode)(const void *self);
     /* static QFont::insertSubstitution(const QString& family, const QString& sub) */
@@ -170,7 +173,7 @@ struct QtSym {
     void *(*tv_horizontalHeader)(const void *self); /* QTableView::horizontalHeader */
     int (*hv_count)(const void *self);              /* QHeaderView::count */
     void (*aim_headerData)(void *ret, const void *self, int section, int orient, int role);
-    int (*aim_setHeaderData)(void *self, int section, int orient, const void *variant, int role);
+    bool (*aim_setHeaderData)(void *self, int section, int orient, const void *variant, int role);
     void (*qsim_headerData)(void *ret, const void *self, int section, int orient, int role);
     void (*widget_update)(void *self);              /* QWidget::update() */
     int (*lw_count)(const void *self);
@@ -195,13 +198,16 @@ struct QtSym {
     void (*qti_setData)(void *self, int col, int role, const void *variant); /* QTableWidgetItem::setData */
     /* QMetaObject property access (for custom widget translation) */
     int (*metaobj_propertyCount)(const void *metaobj);
-    void *(*metaobj_property)(const void *metaobj, int index);  /* returns QMetaProperty* */
+    /* QMetaObject::property(int) const returns QMetaProperty (16 bytes) by value
+       via hidden return buffer in RDX; retbuf must point to >= 16 bytes of
+       caller-owned storage (RAX returns retbuf). */
+    void *(*metaobj_property)(const void *metaobj, void *retbuf, int index);
     const char *(*metaprop_name)(const void *prop);
     int (*metaprop_type)(const void *prop);  /* QVariant::Type enum */
     void *(*qobject_metaObject)(const void *self);  /* returns QMetaObject* */
     /* QObject::property/setProperty */
     void (*qobject_property)(const void *self, void *retbuf, const char *name);  /* returns QVariant by value */
-    void (*qobject_setProperty)(void *self, const char *name, const void *variant);
+    bool (*qobject_setProperty)(void *self, const char *name, const void *variant);
     /* Full-dialog coverage (v135): widget identity, tabs, groupbox title */
     bool (*widget_isWindow)(const void *self);
     void *(*widget_window)(const void *self);

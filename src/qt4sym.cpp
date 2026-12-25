@@ -152,11 +152,11 @@ int qt4_symbols_load(void)
 
     /* Phase A: QMetaProperty scan */
     g_qt.mo_propertyCount = (int(*)(const void*))P(g_qt.core, "?propertyCount@QMetaObject@@QEBAHXZ");
-    g_qt.mo_property = (void*(*)(const void*,int))P(g_qt.core, "?property@QMetaObject@@QEBAPEBVQMetaProperty@@H@Z");
+    g_qt.mo_property = (void*(*)(const void*,void*,int))P(g_qt.core, "?property@QMetaObject@@QEBA?AVQMetaProperty@@H@Z");
     g_qt.mp_name = (const char*(*)(const void*))P(g_qt.core, "?name@QMetaProperty@@QEBAPEBDXZ");
     g_qt.mp_type = (int(*)(const void*))P(g_qt.core, "?type@QMetaProperty@@QEBA?AW4Type@QVariant@@XZ");
     g_qt.obj_property = (void(*)(const void*,void*,const char*))P(g_qt.core, "?property@QObject@@QEBA?AVQVariant@@PEBD@Z");
-    g_qt.obj_setProperty = (int(*)(void*,const char*,const void*))P(g_qt.core, "?setProperty@QObject@@QEAA_NPEBDAEBVQVariant@@@Z");
+    g_qt.obj_setProperty = (bool(*)(void*,const char*,const void*))P(g_qt.core, "?setProperty@QObject@@QEAA_NPEBDAEBVQVariant@@@Z");
     g_qt.qvariant_fromQString = (void(*)(void*,const void*))P(g_qt.core, "??0QVariant@@QEAA@AEBVQString@@@Z");
     if (!g_qt.mo_propertyCount) flog("MISSING symbol: mo_propertyCount");
     if (!g_qt.mo_property) flog("MISSING symbol: mo_property");
@@ -182,7 +182,7 @@ int qt4_symbols_load(void)
     g_qt.tv_horizontalHeader = (void*(*)(const void*))P(g_qt.gui, "?horizontalHeader@QTableView@@QEBAPEAVQHeaderView@@XZ");
     g_qt.hv_count = (int(*)(const void*))P(g_qt.gui, "?count@QHeaderView@@QEBAHXZ");
     g_qt.aim_headerData = (void(*)(void*,const void*,int,int,int))P(g_qt.core, "?headerData@QAbstractItemModel@@UEBA?AVQVariant@@HW4Orientation@Qt@@H@Z");
-    g_qt.aim_setHeaderData = (int(*)(void*,int,int,const void*,int))P(g_qt.core, "?setHeaderData@QAbstractItemModel@@UEAA_NHW4Orientation@Qt@@AEBVQVariant@@H@Z");
+    g_qt.aim_setHeaderData = (bool(*)(void*,int,int,const void*,int))P(g_qt.core, "?setHeaderData@QAbstractItemModel@@UEAA_NHW4Orientation@Qt@@AEBVQVariant@@H@Z");
     g_qt.qsim_headerData = (void(*)(void*,const void*,int,int,int))Pfind(g_qt.gui, "?headerData@QStandardItemModel@@");
     g_qt.widget_update = (void(*)(void*))P(g_qt.gui, "?update@QWidget@@QEAAXXZ");
     if (!g_qt.tv_horizontalHeader) flog("MISSING symbol: tv_horizontalHeader");
@@ -208,12 +208,12 @@ int qt4_symbols_load(void)
     g_qt.qti_setData = (void(*)(void*,int,int,const void*))Pfind(g_qt.gui, "?setData@QTableWidgetItem@@");
     /* QMetaObject property access symbols */
     g_qt.metaobj_propertyCount = (int(*)(const void*))Pfind(g_qt.core, "?propertyCount@QMetaObject@@");
-    g_qt.metaobj_property = (void*(*)(const void*,int))Pfind(g_qt.core, "?property@QMetaObject@@");
+    g_qt.metaobj_property = (void*(*)(const void*,void*,int))P(g_qt.core, "?property@QMetaObject@@QEBA?AVQMetaProperty@@H@Z");
     g_qt.metaprop_name = (const char*(*)(const void*))Pfind(g_qt.core, "?name@QMetaProperty@@");
     g_qt.metaprop_type = (int(*)(const void*))Pfind(g_qt.core, "?type@QMetaProperty@@");
     g_qt.qobject_metaObject = (void*(*)(const void*))Pfind(g_qt.core, "?metaObject@QObject@@");
     g_qt.qobject_property = (void(*)(const void*,void*,const char*))Pfind(g_qt.core, "?property@QObject@@");
-    g_qt.qobject_setProperty = (void(*)(void*,const char*,const void*))Pfind(g_qt.core, "?setProperty@QObject@@");
+    g_qt.qobject_setProperty = (bool(*)(void*,const char*,const void*))P(g_qt.core, "?setProperty@QObject@@QEAA_NPEBDAEBVQVariant@@@Z");
     flog("property symbols: propCount=%p prop=%p name=%p type=%p metaObj=%p get=%p set=%p",
          g_qt.metaobj_propertyCount, g_qt.metaobj_property, g_qt.metaprop_name,
          g_qt.metaprop_type, g_qt.qobject_metaObject, g_qt.qobject_property, g_qt.qobject_setProperty);
