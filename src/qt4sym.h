@@ -226,8 +226,22 @@ struct QtSym {
     void (*dbb_buttons)(const void *self, void *retbuf);
 };
 
+struct QtSymDiag {
+    int required_ok;
+    int required_total;
+    int optional_ok;
+    int optional_total;
+    WORD core_machine;
+    WORD gui_machine;
+    WORD expected_machine;
+    char qt_version[64];
+    int missing_required_count;
+    const char *missing_required[32];
+};
+
 extern QtSym g_qt;
 int qt4_symbols_load(void);
+const QtSymDiag *qt4_symbols_diag(void);
 
 /* QListData::at(i) returns a pointer to the item SLOT (array+i), NOT the
    item value. QObject and QWidget pointers are pointer-sized and stored
@@ -235,6 +249,7 @@ int qt4_symbols_load(void);
    of Qt's internal children() lists must use this helper. */
 static inline void *qt_list_child(void *lst, int i)
 {
+    if (!lst || !g_qt.list_at) return 0;
     void *slot = g_qt.list_at(lst, i);
     if (!slot) return 0;
     return *(void **)slot;
