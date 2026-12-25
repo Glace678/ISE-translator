@@ -55,11 +55,10 @@ int qt4_symbols_load(void)
 
     g_qt.fromUtf8   = (fn_fromUtf8)P(g_qt.core, "?fromUtf8@QString@@SA?AV1@PEBDH@Z");
     g_qt.fromLatin1 = (fn_fromLatin1)P(g_qt.core, "?fromLatin1@QString@@SA?AV1@PEBDH@Z");
-    g_qt.fromLatin1 = (fn_fromLatin1)P(g_qt.core, "?fromLatin1@QString@@SA?AV1@PEBDH@Z");
     g_qt.toUtf8     = (fn_toUtf8)P(g_qt.core, "?toUtf8@QString@@QEBA?AVQByteArray@@XZ");
     g_qt.toLocal8Bit= (fn_toLocal8Bit)P(g_qt.core, "?toLocal8Bit@QString@@QEBA?AVQByteArray@@XZ");
     g_qt.qstring_eq = (fn_qstring_eq)P(g_qt.core, "??8QString@@QEBA_NAEBV0@@Z");
-    g_qt.qstring_assign = (fn_qstring_assign)P(g_qt.core, "??4QString@@QEAAAEAV0AEBV0@@Z");
+    g_qt.qstring_assign = (fn_qstring_assign)P(g_qt.core, "??4QString@@QEAAAEAV0@AEBV0@@Z");
     g_qt.ba_constData = (fn_ba_constData)P(g_qt.core, "?constData@QByteArray@@QEBAPEBDXZ");
     g_qt.ba_size    = (fn_ba_size)P(g_qt.core, "?size@QByteArray@@QEBAHXZ");
     g_qt.list_size  = (fn_list_size)P(g_qt.core, "?size@QListData@@QEBAHXZ");
@@ -99,11 +98,9 @@ int qt4_symbols_load(void)
     g_qt.menu_insertMenu = (fn_menu_insertMenu)P(g_qt.gui, "?insertMenu@QMenu@@QEAAPEAVQAction@@PEAV2@PEAV1@@Z");
     g_qt.menu_insertSeparator = (fn_menu_insertSeparator)P(g_qt.gui, "?insertSeparator@QMenu@@QEAAPEAVQAction@@PEAV2@@Z");
 
-    g_qt.menu_addMenu_str = (fn_menu_addMenu_str)P(g_qt.gui, "?addMenu@QMenu@@QEAAPEAV1@AEBVQString@@Z");
-    if (!g_qt.menu_addMenu_str) g_qt.menu_addMenu_str = (fn_menu_addMenu_str)PO(g_qt.gui, 147);
+    g_qt.menu_addMenu_str = (fn_menu_addMenu_str)P(g_qt.gui, "?addMenu@QMenu@@QEAAPEAV1@AEBVQString@@@Z");
 
-    g_qt.menu_addAction_str = (fn_menu_addAction_str)P(g_qt.gui, "?addAction@QMenu@@QEAAPEAVQAction@@AEBVQString@@Z");
-    if (!g_qt.menu_addAction_str) g_qt.menu_addAction_str = (fn_menu_addAction_str)PO(g_qt.gui, 78);
+    g_qt.menu_addAction_str = (fn_menu_addAction_str)P(g_qt.gui, "?addAction@QMenu@@QEAAPEAVQAction@@AEBVQString@@@Z");
 
     g_qt.menu_addSeparator = (fn_menu_addSeparator)P(g_qt.gui, "?addSeparator@QMenu@@QEAAPEAVQAction@@XZ");
     if (!g_qt.menu_addSeparator) g_qt.menu_addSeparator = (fn_menu_addSeparator)PO(g_qt.gui, 2999);
@@ -112,8 +109,7 @@ int qt4_symbols_load(void)
     g_qt.menu_title   = (fn_menu_title)P(g_qt.gui, "?title@QMenu@@QEBA?AVQString@@XZ");
     g_qt.menu_setTitle = (fn_menu_setTitle)P(g_qt.gui, "?setTitle@QMenu@@QEAAXAEBVQString@@@Z");
 
-    g_qt.menubar_addMenu = (fn_menubar_addMenu)P(g_qt.gui, "?addMenu@QMenuBar@@QEAAPEAVQAction@@PEAVQMenu@@Z");
-    if (!g_qt.menubar_addMenu) g_qt.menubar_addMenu = (fn_menubar_addMenu)PO(g_qt.gui, 2965);
+    g_qt.menubar_addMenu = (fn_menubar_addMenu)P(g_qt.gui, "?addMenu@QMenuBar@@QEAAPEAVQAction@@PEAVQMenu@@@Z");
     g_qt.widget_x = (fn_widget_x)P(g_qt.gui, "?x@QWidget@@QEBAHXZ");
     g_qt.widget_y = (fn_widget_y)P(g_qt.gui, "?y@QWidget@@QEBAHXZ");
     g_qt.widget_width = (fn_widget_width)P(g_qt.gui, "?width@QWidget@@QEBAHXZ");
@@ -126,7 +122,7 @@ int qt4_symbols_load(void)
     g_qt.ctor_QObject = (fn_ctor_QObject)P(g_qt.core, "??0QObject@@QEAA@PEAV0@@Z");
     g_qt.widget_actions = (fn_widget_actions)P(g_qt.gui, "?actions@QWidget@@QEBA?AV?$QList@PEAVQAction@@@@XZ");
 
-    g_qt.widget_setVisible = (fn_widget_setVisible)P(g_qt.gui, "?setVisible@QWidget@@QEAAX_N@Z");
+    g_qt.widget_setVisible = (fn_widget_setVisible)P(g_qt.gui, "?setVisible@QWidget@@UEAAX_N@Z");
     g_qt.widget_show = (fn_widget_show)P(g_qt.gui, "?show@QWidget@@QEAAXXZ");
     g_qt.widget_hide = (fn_widget_hide)P(g_qt.gui, "?hide@QWidget@@QEAAXXZ");
     if (!g_qt.widget_setVisible) flog("MISSING symbol: widget_setVisible");
@@ -152,7 +148,7 @@ int qt4_symbols_load(void)
 
     /* Phase A: QMetaProperty scan */
     g_qt.mo_propertyCount = (int(*)(const void*))P(g_qt.core, "?propertyCount@QMetaObject@@QEBAHXZ");
-    g_qt.mo_property = (void*(*)(const void*,int))P(g_qt.core, "?property@QMetaObject@@QEBAPEBVQMetaProperty@@H@Z");
+    g_qt.mo_property = (void*(*)(const void*,int))P(g_qt.core, "?property@QMetaObject@@QEBA?AVQMetaProperty@@H@Z");
     g_qt.mp_name = (const char*(*)(const void*))P(g_qt.core, "?name@QMetaProperty@@QEBAPEBDXZ");
     g_qt.mp_type = (int(*)(const void*))P(g_qt.core, "?type@QMetaProperty@@QEBA?AW4Type@QVariant@@XZ");
     g_qt.obj_property = (void(*)(const void*,void*,const char*))P(g_qt.core, "?property@QObject@@QEBA?AVQVariant@@PEBD@Z");
@@ -163,7 +159,7 @@ int qt4_symbols_load(void)
     if (!g_qt.mp_name) flog("MISSING symbol: mp_name");
     if (!g_qt.obj_property) flog("MISSING symbol: obj_property");
     if (!g_qt.obj_setProperty) flog("MISSING symbol: obj_setProperty");
-    g_qt.qstring_unicode = (const unsigned short*(*)(const void*))P(g_qt.core, "?unicode@QString@@QEBAPEBQChar@@XZ");
+    g_qt.qstring_unicode = (const unsigned short*(*)(const void*))P(g_qt.core, "?unicode@QString@@QEBAPEBVQChar@@XZ");
     g_qt.font_insertSubstitution = (void(*)(const QString*,const QString*))P(g_qt.gui, "?insertSubstitution@QFont@@SAXAEBVQString@@0@Z");
     if (!g_qt.font_insertSubstitution) flog("MISSING symbol: font_insertSubstitution");
 
