@@ -408,8 +408,12 @@ static void __cdecl our_lbl_setText(void *self, const QString *s)
             if (iseln_lang_idx() != 0) {
                 frags_load(iseln_lang_idx());
                 int ol = 0; char *wb = apply_frags(wu, &ol);
-                QString rr; g_qt.fromUtf8(&rr, wb, -1); free(wb);
-                orig_lbl_setText(self, &rr);
+                if (wb) {
+                    QString rr; g_qt.fromUtf8(&rr, wb, -1); free(wb);
+                    orig_lbl_setText(self, &rr);
+                } else {
+                    orig_lbl_setText(self, s);
+                }
             } else {
                 orig_lbl_setText(self, s);
             }
@@ -799,8 +803,10 @@ static void __cdecl our_append(void *self, const QString *s)
         if (lang != 0 && g_qt.fromUtf8) {
             frags_load(lang);
             int ol = 0; char *buf = apply_frags(u ? u : "", &ol);
-            QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
-            orig_append(self, &r); return;
+            if (buf) {
+                QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
+                orig_append(self, &r); return;
+            }
         }
         orig_append(self, s); return;
     }
@@ -840,7 +846,7 @@ extern "C" void uihook_rerender_appends(void)
                 orig_append(a->te, &r);
             } else {
                 int ol = 0; char *buf = apply_frags(a->ch[k], &ol);
-                QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
+                QString r; g_qt.fromUtf8(&r, buf ? buf : a->ch[k], -1); free(buf);
                 orig_append(a->te, &r);
             }
         }
@@ -1009,33 +1015,86 @@ static const Frag g_frag[] = {
   {"<TD>Aborted</TD>",          "<TD>已中止</TD>"},
 };
 
-static void replace_all(char **buf, int *cap, int *len,
+static int span_is_locked(const unsigned char *locked, int pos, int len)
+{
+    if (!locked) return 0;
+    for (int k = 0; k < len; ++k) {
+        if (locked[pos + k]) return 1;
+    }
+    return 0;
+}
+
+static void replace_all(char **buf, unsigned char **locked, int *cap, int *len,
                         const char *a, const char *b)
 {
+    if (!buf || !*buf || !a || !*a || !b) return;
     int la = (int)strlen(a), lb = (int)strlen(b);
-    int cnt = 0; const char *p = *buf, *e = *buf + *len;
-    while (p < e) {
-        const char *q = (const char *)memchr(p, a[0], e - p);
+    int n = *len;
+    if (n < la) return;
+    int cnt = 0;
+    int i = 0;
+    const char *s = *buf;
+    const unsigned char *lk = locked ? *locked : NULL;
+    while (i < n) {
+        const char *q = (const char *)memchr(s + i, a[0], n - i);
         if (!q) break;
-        if ((e - q) >= la && memcmp(q, a, la) == 0) { cnt++; p = q + la; }
-        else p = q + 1;
+        int pos = (int)(q - s);
+        if ((n - pos) >= la && memcmp(s + pos, a, la) == 0 &&
+            !span_is_locked(lk, pos, la)) {
+            cnt++;
+            i = pos + la;
+        } else {
+            i = pos + 1;
+        }
     }
     if (!cnt) return;
-    int need = *len + cnt * (lb - la) + 1;
+    int need = n + cnt * (lb - la) + 1;
+    char *out = (char *)malloc(need);
+    if (!out) return;
+    unsigned char *out_lk = NULL;
+    if (locked && *locked) {
+        out_lk = (unsigned char *)malloc(need);
+        if (!out_lk) { free(out); return; }
+    }
     if (need > *cap) {
         int nc = *cap ? *cap : 16;
         while (nc < need) nc *= 2;
-        *buf = (char *)realloc(*buf, nc); *cap = nc;
+        char *nbuf = (char *)realloc(*buf, nc);
+        if (!nbuf) { free(out_lk); free(out); return; }
+        *buf = nbuf;
+        if (locked && *locked) {
+            unsigned char *nlk = (unsigned char *)realloc(*locked, nc);
+            if (!nlk) { free(out_lk); free(out); return; }
+            *locked = nlk;
+        }
+        *cap = nc;
     }
-    char *out = (char *)malloc(need);
-    int o = 0, i = 0;
-    while (i < *len) {
-        if (*len - i >= la && memcmp(*buf + i, a, la) == 0) {
-            memcpy(out + o, b, lb); o += lb; i += la;
-        } else out[o++] = (*buf)[i++];
+    s = *buf;
+    lk = locked ? *locked : NULL;
+    int o = 0;
+    i = 0;
+    while (i < n) {
+        if ((n - i) >= la && memcmp(s + i, a, la) == 0 &&
+            !span_is_locked(lk, i, la)) {
+            memcpy(out + o, b, lb);
+            if (out_lk) memset(out_lk + o, 1, lb);
+            o += lb;
+            i += la;
+        } else {
+            out[o] = s[i];
+            if (out_lk) out_lk[o] = lk ? lk[i] : 0;
+            o++;
+            i++;
+        }
     }
     out[o] = 0;
-    memcpy(*buf, out, o + 1); *len = o;
+    memcpy(*buf, out, o + 1);
+    if (out_lk) {
+        out_lk[o] = 0;
+        memcpy(*locked, out_lk, o + 1);
+    }
+    *len = o;
+    free(out_lk);
     free(out);
 }
 
@@ -1149,12 +1208,12 @@ static int is_ascii_alnum(unsigned char c)
    nodes outside <...> tags and outside <style>/<script> blocks, with ASCII
    word-boundary checks so HTML tags, attributes, href/src URLs, CSS, and
    embedded identifiers are NEVER corrupted. */
-static void replace_html_safe(char **buf, int *cap, int *len,
+static void replace_html_safe(char **buf, unsigned char **locked, int *cap, int *len,
                               const char *a, const char *b)
 {
-    if (!a || !*a || !b) return;
+    if (!buf || !*buf || !a || !*a || !b) return;
     if (strchr(a, '<') || strchr(a, '>')) {
-        replace_all(buf, cap, len, a, b);
+        replace_all(buf, locked, cap, len, a, b);
         return;
     }
     int la = (int)strlen(a), lb = (int)strlen(b);
@@ -1166,11 +1225,12 @@ static void replace_html_safe(char **buf, int *cap, int *len,
     int a_start_alnum = is_ascii_alnum((unsigned char)a[0]);
     int a_end_alnum   = is_ascii_alnum((unsigned char)a[la - 1]);
 
-    /* First pass: collect match positions outside tags/style/script. */
+    /* First pass: collect unlocked match positions outside tags/style/script. */
     int mcap = 16, mcnt = 0;
     int *mpos = (int *)malloc(mcap * sizeof(int));
     if (!mpos) return;
     const char *s = *buf;
+    const unsigned char *lk = locked ? *locked : NULL;
     int in_tag = 0, in_style = 0, in_script = 0;
     int i = 0;
     while (i < n) {
@@ -1196,7 +1256,8 @@ static void replace_html_safe(char **buf, int *cap, int *len,
             continue;
         }
         if (!in_style && !in_script && (n - i) >= la &&
-            s[i] == a[0] && memcmp(s + i, a, la) == 0) {
+            s[i] == a[0] && memcmp(s + i, a, la) == 0 &&
+            !span_is_locked(lk, i, la)) {
             int ok_l = 1, ok_r = 1;
             if (a_start_alnum && i > 0) {
                 unsigned char pc = (unsigned char)s[i - 1];
@@ -1204,7 +1265,7 @@ static void replace_html_safe(char **buf, int *cap, int *len,
             }
             if (a_end_alnum && i + la < n) {
                 unsigned char nc = (unsigned char)s[i + la];
-                if (is_ascii_alnum(nc) || nc == '_' || nc == '/') ok_r = 0;
+                if (is_ascii_alnum(nc) || nc == '_' || nc == '/' || nc == '\\') ok_r = 0;
             }
             if (ok_l && ok_r) {
                 if (mcnt == mcap) {
@@ -1222,24 +1283,52 @@ static void replace_html_safe(char **buf, int *cap, int *len,
     }
     if (!mcnt) { free(mpos); return; }
     int need = n + mcnt * (lb - la) + 1;
+    char *out = (char *)malloc(need);
+    if (!out) { free(mpos); return; }
+    unsigned char *out_lk = NULL;
+    if (locked && *locked) {
+        out_lk = (unsigned char *)malloc(need);
+        if (!out_lk) { free(out); free(mpos); return; }
+    }
     if (need > *cap) {
         int nc = *cap ? *cap : 16;
         while (nc < need) nc *= 2;
-        *buf = (char *)realloc(*buf, nc); *cap = nc;
+        char *nbuf = (char *)realloc(*buf, nc);
+        if (!nbuf) { free(out_lk); free(out); free(mpos); return; }
+        *buf = nbuf;
+        if (locked && *locked) {
+            unsigned char *nlk = (unsigned char *)realloc(*locked, nc);
+            if (!nlk) { free(out_lk); free(out); free(mpos); return; }
+            *locked = nlk;
+        }
+        *cap = nc;
     }
-    char *out = (char *)malloc(need);
-    if (!out) { free(mpos); return; }
     int o = 0, prev = 0;
     for (int k = 0; k < mcnt; ++k) {
         int p = mpos[k];
-        if (p > prev) { memcpy(out + o, *buf + prev, p - prev); o += p - prev; }
-        memcpy(out + o, b, lb); o += lb;
+        if (p > prev) {
+            memcpy(out + o, *buf + prev, p - prev);
+            if (out_lk) memcpy(out_lk + o, *locked + prev, p - prev);
+            o += p - prev;
+        }
+        memcpy(out + o, b, lb);
+        if (out_lk) memset(out_lk + o, 1, lb);
+        o += lb;
         prev = p + la;
     }
-    if (n > prev) { memcpy(out + o, *buf + prev, n - prev); o += n - prev; }
+    if (n > prev) {
+        memcpy(out + o, *buf + prev, n - prev);
+        if (out_lk) memcpy(out_lk + o, *locked + prev, n - prev);
+        o += n - prev;
+    }
     out[o] = 0;
     memcpy(*buf, out, o + 1);
+    if (out_lk) {
+        out_lk[o] = 0;
+        memcpy(*locked, out_lk, o + 1);
+    }
     *len = o;
+    free(out_lk);
     free(out);
     free(mpos);
 }
@@ -1250,14 +1339,24 @@ static char *apply_frags(const char *u, int *out_len)
     int len = u ? (int)strlen(u) : 0;
     int cap = len + 4096;
     char *buf = (char *)malloc(cap);
+    if (!buf) {
+        if (out_len) *out_len = 0;
+        return NULL;
+    }
     memcpy(buf, u ? u : "", len + 1);
+    unsigned char *locked = (unsigned char *)calloc(cap, 1);
+    if (!locked) {
+        if (out_len) *out_len = len;
+        return buf;
+    }
     for (int i = 0; i < g_efrag_n; ++i)
-        replace_html_safe(&buf, &cap, &len, g_efrag[i].en, g_efrag[i].tr);
+        replace_html_safe(&buf, &locked, &cap, &len, g_efrag[i].en, g_efrag[i].tr);
     if (iseln_lang_idx() == 1) {   /* Chinese: built-in fallback */
         for (unsigned i = 0; i < sizeof(g_frag) / sizeof(g_frag[0]); ++i)
-            replace_html_safe(&buf, &cap, &len, g_frag[i].en, g_frag[i].zh);
+            replace_html_safe(&buf, &locked, &cap, &len, g_frag[i].en, g_frag[i].zh);
     }
-    *out_len = len;
+    free(locked);
+    if (out_len) *out_len = len;
     return buf;
 }
 
@@ -1325,11 +1424,12 @@ static void __cdecl our_setHtml(void *self, const QString *s)
         /* English UI: still normalise dates (ISE emits Chinese-locale dates
            regardless of our language, so convert them back to English). */
         buf = _strdup(u ? u : "");
-        outlen = (int)strlen(buf);
+        outlen = buf ? (int)strlen(buf) : 0;
     } else {
         frags_load(lang);
         buf = apply_frags(u, &outlen);
     }
+    if (!buf) { orig_setHtml(self, s); return; }
     datetime_rewrite(&buf, &outlen);       /* localize date/time strings */
     count_rewrite(&buf, &outlen);           /* localize N Warnings/Infos (M new) */
     emptypanel_rewrite(&buf, &outlen);     /* localize empty-panel sentence */
@@ -1365,10 +1465,11 @@ extern "C" void uihook_rerender_html(void)
         char *buf;
         if (lang == 0) {
             buf = _strdup(g_html[i].raw);
-            outlen = (int)strlen(buf);
+            outlen = buf ? (int)strlen(buf) : 0;
         } else {
             buf = apply_frags(g_html[i].raw, &outlen);
         }
+        if (!buf) continue;
         datetime_rewrite(&buf, &outlen);
         count_rewrite(&buf, &outlen);
         emptypanel_rewrite(&buf, &outlen);
@@ -1427,8 +1528,10 @@ static void __cdecl our_teSetText(void *self, const QString *s)
         if (lang != 0 && g_qt.fromUtf8) {
             frags_load(lang);
             int ol = 0; char *buf = apply_frags(u ? u : "", &ol);
-            QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
-            orig_teSetText(self, &r); return;
+            if (buf) {
+                QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
+                orig_teSetText(self, &r); return;
+            }
         }
         orig_teSetText(self, s); return;
     }
@@ -1680,6 +1783,7 @@ extern "C" void uihook_rerender_wset(void)
             w->last_lang = lang;
         } else {
             int ol = 0; char *buf = apply_frags(w->raw, &ol);
+            if (!buf) continue;
             flog("WSET-RESULT te=%p : %s", w->te, buf);
             QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
             orig_teSetText(w->te, &r);
@@ -1702,6 +1806,7 @@ extern "C" void uihook_rerender_wlab(void)
             orig_lbl_setText(g_wlab[i].lab, &r);
         } else {
             int ol = 0; char *buf = apply_frags(g_wlab[i].raw, &ol);
+            if (!buf) continue;
             flog("WLAB-RESULT lab=%p : %s", g_wlab[i].lab, buf);
             QString r; g_qt.fromUtf8(&r, buf, -1); free(buf);
             orig_lbl_setText(g_wlab[i].lab, &r);
