@@ -44,6 +44,28 @@ static void *module_of(void *addr)
     return m;
 }
 
+static const char *format_module_name(void *mod, char *out, size_t out_cap)
+{
+    if (!out || out_cap == 0) return "<unknown>";
+    out[0] = '\0';
+    if (!mod || out_cap < 2) return "<unknown>";
+    wchar_t mn[MAX_PATH] = {0};
+    DWORD wlen = GetModuleFileNameW((HMODULE)mod, mn, MAX_PATH);
+    if (wlen == 0) return "<unknown>";
+    if (wlen >= MAX_PATH) wlen = MAX_PATH - 1;
+    mn[wlen] = L'\0';
+    int n = WideCharToMultiByte(CP_UTF8, 0, mn, (int)wlen,
+                                out, (int)(out_cap - 1), NULL, NULL);
+    if (n <= 0) {
+        out[0] = '\0';
+        return "<unknown>";
+    }
+    if ((size_t)n >= out_cap) n = (int)(out_cap - 1);
+    out[n] = '\0';
+    const char *base = strrchr(out, '\\');
+    return base ? base + 1 : out;
+}
+
 static void dump_bt(unsigned short maxn, void *rip)
 {
     (void)rip;
@@ -51,11 +73,10 @@ static void dump_bt(unsigned short maxn, void *rip)
     unsigned short n = CaptureStackBackTrace(0, maxn, bt, NULL);
     for (unsigned short i = 0; i < n; ++i) {
         void *m = module_of(bt[i]);
-        wchar_t mn[260]; if (m) GetModuleFileNameW((HMODULE)m, mn, 260);
-        char a[260]; if (m) wcstombs(a, mn, 260); else a[0] = 0;
         if (m) {
-            const char *base = strrchr(a, '\\');
-            flog("    bt[%d]=%p %s+0x%Ix", i, bt[i], base ? base+1 : a,
+            char a[MAX_PATH * 3];
+            const char *base = format_module_name(m, a, sizeof(a));
+            flog("    bt[%d]=%p %s+0x%Ix", i, bt[i], base,
                  (char*)bt[i]-(char*)m);
         } else {
             flog("    bt[%d]=%p <no-module>", i, bt[i]);
@@ -63,21 +84,31 @@ static void dump_bt(unsigned short maxn, void *rip)
     }
 }
 
+static LPTOP_LEVEL_EXCEPTION_FILTER g_prev_uef = NULL;
+
 static LONG WINAPI last_chance(struct _EXCEPTION_POINTERS *ep)
 {
-    DWORD code = ep->ExceptionRecord->ExceptionCode;
-    void *fa = ep->ExceptionRecord->ExceptionAddress;
-    void *mod = module_of(fa);
-    wchar_t mn[260]; if (mod) GetModuleFileNameW((HMODULE)mod, mn, 260);
-    char a[260]; if (mod) wcstombs(a, mn, 260); else a[0] = 0;
+    DWORD code = 0;
+    void *fa = NULL;
+    if (ep && ep->ExceptionRecord) {
+        code = ep->ExceptionRecord->ExceptionCode;
+        fa = ep->ExceptionRecord->ExceptionAddress;
+    }
+    void *mod = fa ? module_of(fa) : NULL;
+    char a[MAX_PATH * 3];
+    const char *mod_name = mod ? format_module_name(mod, a, sizeof(a)) : "<none>";
     flog("=== LASTCHANCE code=%08x rip=%p mod=%s off=+0x%Ix ===",
-         code, fa, mod ? (strrchr(a,'\\')?strrchr(a,'\\')+1:a) : "<none>",
+         code, fa, mod_name,
          mod ? ((char*)fa-(char*)mod) : 0);
-    flog("    rcx=%p rdx=%p r8=%p r9=%p rsp=%p",
-         (void*)ep->ContextRecord->Rcx, (void*)ep->ContextRecord->Rdx,
-         (void*)ep->ContextRecord->R8, (void*)ep->ContextRecord->R9,
-         (void*)ep->ContextRecord->Rsp);
+    if (ep && ep->ContextRecord) {
+        flog("    rcx=%p rdx=%p r8=%p r9=%p rsp=%p",
+             (void*)ep->ContextRecord->Rcx, (void*)ep->ContextRecord->Rdx,
+             (void*)ep->ContextRecord->R8, (void*)ep->ContextRecord->R9,
+             (void*)ep->ContextRecord->Rsp);
+    }
     dump_bt(22, fa);
+    if (g_prev_uef && g_prev_uef != last_chance)
+        return g_prev_uef(ep);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -335,11 +366,10 @@ static void th_log(unsigned long st)
     unsigned short n = CaptureStackBackTrace(0, 32, bt, NULL);
     for (unsigned short i = 0; i < n; ++i) {
         void *m = module_of(bt[i]);
-        wchar_t mn[260]; if (m) GetModuleFileNameW((HMODULE)m, mn, 260);
-        char a[260]; if (m) wcstombs(a, mn, 260); else a[0] = 0;
         if (m) {
-            const char *base = strrchr(a, '\\');
-            flog("    T[%d]=%p %s+0x%Ix", i, bt[i], base ? base+1 : a,
+            char a[MAX_PATH * 3];
+            const char *base = format_module_name(m, a, sizeof(a));
+            flog("    T[%d]=%p %s+0x%Ix", i, bt[i], base,
                  (char*)bt[i]-(char*)m);
         } else {
             flog("    T[%d]=%p <no-module>", i, bt[i]);
@@ -407,12 +437,14 @@ static long __stdcall my_TerminateProcess(void *h, unsigned int st)
         unsigned short n = CaptureStackBackTrace(0, 24, bt, NULL);
         for (unsigned short i = 0; i < n; ++i) {
             void *m = module_of(bt[i]);
-            wchar_t mn[260]; if (m) GetModuleFileNameW((HMODULE)m, mn, 260);
-            char a[260]; if (m) wcstombs(a, mn, 260); else a[0] = 0;
-            if (m) { const char *base = strrchr(a,'\\');
-                flog("    K[%d]=%p %s+0x%Ix", i, bt[i], base?base+1:a,
-                     (char*)bt[i]-(char*)m); }
-            else flog("    K[%d]=%p <no-module>", i, bt[i]);
+            if (m) {
+                char a[MAX_PATH * 3];
+                const char *base = format_module_name(m, a, sizeof(a));
+                flog("    K[%d]=%p %s+0x%Ix", i, bt[i], base,
+                     (char*)bt[i]-(char*)m);
+            } else {
+                flog("    K[%d]=%p <no-module>", i, bt[i]);
+            }
         }
     }
     return g_termproc_orig(h, st);
@@ -465,10 +497,13 @@ extern "C" void iseln_bootstrap(void)
        diagnostic and only enabled when ISELANG_DEBUG=1 (and never in simulator
        processes whose worker threads terminate asynchronously). */
     if (lang_debug()) {
-        wchar_t exe[MAX_PATH];
+        wchar_t exe[MAX_PATH] = {0};
         DWORD en = GetModuleFileNameW(NULL, exe, MAX_PATH);
-        const wchar_t *be = en ? wcsrchr(exe, L'\\') : NULL;
-        be = be ? be + 1 : exe;
+        const wchar_t *be = NULL;
+        if (en > 0 && en < MAX_PATH) {
+            const wchar_t *slash = wcsrchr(exe, L'\\');
+            be = slash ? slash + 1 : exe;
+        }
         if (be && (wcsstr(be, L"isimgui") || wcsstr(be, L"fuse") ||
                    wcsstr(be, L"top_tb") || wcsstr(be, L"sim"))) {
             flog("termhook: skipped (simulator host)");
@@ -479,7 +514,9 @@ extern "C" void iseln_bootstrap(void)
     }
 
     AddVectoredExceptionHandler(0, veh);
-    SetUnhandledExceptionFilter(last_chance);
+    LPTOP_LEVEL_EXCEPTION_FILTER prev_uef = SetUnhandledExceptionFilter(last_chance);
+    if (prev_uef != last_chance)
+        g_prev_uef = prev_uef;
     flog("bootstrap thread started pid=%lu", GetCurrentProcessId());
     /* ---- Job-object diagnosis: is the process in a KILL_ON_JOB_CLOSE job? ---- */
     {
