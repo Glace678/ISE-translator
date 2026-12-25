@@ -65,6 +65,7 @@ static bool help_text_is_help(const char *s)
         "\xD9\x85\xD8\xB3\xD8\xA7\xD8\xB9\xD8\xAF\xD8\xA9",     /* ar: مساعدة */
         "Aide",                                                  /* fr */
         "\xE0\xA4\xB8\xE0\xA4\xB9\xE0\xA4\xBE\xE0\xA4\xAF\xE0\xA4\xA4\xE0\xA4\xBE", /* hi: सहायता */
+        "\xE0\xA4\xAE\xE0\xA4\xA6\xE0\xA4\xA6",                 /* hi: मदद */
         "\xE0\xA6\xB8\xE0\xA6\xBE\xE0\xA6\xB9\xE0\xA6\xBE\xE0\xA6\xAF\xE0\xA7\x8D\xE0\xA6\xAF", /* bn: সাহায্য */
         "\xD0\xA1\xD0\xBF\xD1\x80\xD0\xB0\xD0\xB2\xD0\xBA\xD0\xB0", /* ru: Справка */
         "Ajuda",                                                 /* pt */
@@ -213,7 +214,7 @@ static void sweep_menu(void *menu, int depth)
     }
 }
 
-static void build_language_menu(void *helpMenu);
+static bool build_language_menu(void *helpMenu);
 static void *help_menu_from_menubar(void *mb);
 
 extern "C" void installer_sweep_all(void)
@@ -277,7 +278,7 @@ extern "C" void installer_drain_sweep(void)
 /* Force the native Win32 menubar (HMENU) to rebuild after a language switch. */
 extern "C" void installer_refresh_menubar(void)
 {
-    if (!g_main_mb) return;
+    if (!g_main_mb || !qt_is_live_widget(g_main_mb)) return;
     if (g_qt.widget_hide) g_qt.widget_hide(g_main_mb);
     if (g_qt.widget_show) g_qt.widget_show(g_main_mb);
 }
@@ -388,7 +389,10 @@ void installer_perform(void)
     }
     g_top_n = an;
 
-    build_language_menu(help);
+    if (!build_language_menu(help)) {
+        flog("Language menu build failed; will retry");
+        return;
+    }
     g_installed = true;
 
     /* Force the native Win32 menubar (HMENU) to rebuild so the inserted
@@ -404,16 +408,21 @@ void installer_perform(void)
 }
 
 void triggerhook_init(void);
-int prefs_language(void);
 
-static void build_language_menu(void *helpMenu)
+static bool build_language_menu(void *helpMenu)
 {
+    if (!helpMenu) return false;
     QString langTitle = QString::fromUtf8("Language");
     void *langMenu = qt_new_menu(langTitle, helpMenu);
+    if (!langMenu) {
+        flog("Language menu allocation failed");
+        return false;
+    }
     g_help_menu = helpMenu;
     g_language_menu = langMenu;
+    int cur = iseln_lang_idx();
     /* Non-English startup: localize the injected menu's title. */
-    if (prefs_language() != 0 && g_qt.menu_setTitle) {
+    if (cur != 0 && g_qt.menu_setTitle) {
         const char *d = dict_lookup("Language");
         if (d) {
             QString lt = QString::fromUtf8(d);
@@ -421,14 +430,14 @@ static void build_language_menu(void *helpMenu)
         }
     }
 
-    int cur = prefs_language();
     for (int i = 0; i < LANG_COUNT; ++i) {
         QString label = QString::fromUtf8(g_lang_label[i]);
         void *act = qt_new_action(label, langMenu);
-        g_qt.addAction_QWidget(langMenu, act);
-        g_qt.setCheckable(act, true);
-        g_qt.setChecked(act, (i == cur));
         g_language_action[i] = act;
+        if (!act) continue;
+        if (g_qt.addAction_QWidget) g_qt.addAction_QWidget(langMenu, act);
+        if (g_qt.setCheckable) g_qt.setCheckable(act, true);
+        if (g_qt.setChecked) g_qt.setChecked(act, (i == cur));
     }
 
     /* Insert at the top of Help: Language, separator, existing items. */
@@ -440,12 +449,13 @@ static void build_language_menu(void *helpMenu)
         g_qt.menu_insertMenu(helpMenu, before, langMenu);
         g_qt.menu_insertSeparator(helpMenu, before);
     } else {
-        g_qt.menu_addSeparator(helpMenu);
-        g_qt.menu_addMenu_menu(helpMenu, langMenu);
+        if (g_qt.menu_addSeparator) g_qt.menu_addSeparator(helpMenu);
+        if (g_qt.menu_addMenu_menu) g_qt.menu_addMenu_menu(helpMenu, langMenu);
     }
 
     triggerhook_init();   /* GUI thread, Qt fully ready */
     flog("Language menu built");
+    return true;
 }
 
 void installer_try(void)
