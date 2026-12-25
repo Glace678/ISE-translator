@@ -37,6 +37,7 @@ static bool g_installed = false;
 
 const char *dict_lookup(const char *src);
 extern "C" const char *dict_reverse_to_en_any(const char *src);
+extern "C" const char *dict_sanitize_en(const char *s);
 extern "C" int iseln_lang_idx(void);
 
 /* True if the UTF-8 byte buffer contains any non-ASCII byte. */
@@ -94,7 +95,7 @@ void installer_retranslate(void)
 {
     for (int i = 0; i < g_top_n; ++i) {
         QByteArray key = g_top_orig[i].toUtf8();
-        const char *dst = dict_lookup(key.constData());
+        const char *dst = (iseln_lang_idx() != 0) ? dict_lookup(key.constData()) : NULL;
         flog("MENUTRACE installer i=%d act=%p orig=[%s] dst=[%s]", i,
              g_top_act[i], key.constData(), dst ? dst : "<null>");
         if (dst) set_action_text_utf8(g_top_act[i], dst);
@@ -381,9 +382,17 @@ void installer_perform(void)
                     QString re = QString::fromUtf8(en);
                     g_top_orig[a] = re;
                 }
+            } else {
+                const char *u = utf.constData();
+                const char *san = dict_sanitize_en(u);
+                if (san && *san && lstrcmpA(san, u) != 0) {
+                    g_top_orig[a] = QString::fromUtf8(san);
+                }
             }
         }
-        const char *dst = dict_lookup(g_top_orig[a].toUtf8().constData());
+        const char *dst = (iseln_lang_idx() != 0)
+            ? dict_lookup(g_top_orig[a].toUtf8().constData())
+            : NULL;
         if (dst) set_action_text_utf8(act, dst);
     }
     g_top_n = an;
