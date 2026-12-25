@@ -1139,64 +1139,182 @@ static void html_store(void *te, const char *raw, int rendered_lang)
     }
 }
 
+/* HTML_SCANNER_BEGIN */
 static int is_ascii_alnum(unsigned char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
 }
 
-/* HTML-tag-safe replacement: keys containing '<' or '>' are explicit markup
-   rules (matched verbatim). Plain-text keys are replaced ONLY in visible text
-   nodes outside <...> tags and outside <style>/<script> blocks, with ASCII
-   word-boundary checks so HTML tags, attributes, href/src URLs, CSS, and
-   embedded identifiers are NEVER corrupted. */
+static int is_html_space(unsigned char c)
+{
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f';
+}
+
+static int is_html_tag_delim(unsigned char c)
+{
+    return is_html_space(c) || c == '>' || c == '/';
+}
+
+static int ascii_ieq(const char *s, const char *lit, int n)
+{
+    for (int k = 0; k < n; ++k) {
+        unsigned char a = (unsigned char)s[k];
+        unsigned char b = (unsigned char)lit[k];
+        if (a >= 'A' && a <= 'Z') a = (unsigned char)(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = (unsigned char)(b - 'A' + 'a');
+        if (a != b) return 0;
+    }
+    return 1;
+}
+
+struct HtmlScanState {
+    int in_tag;
+    char quote;      /* 0, '\'' or '"' while inside <...> */
+    int in_comment;
+    int in_style;
+    int in_script;
+};
+
+static int html_scan_advance(const char *s, int n, int i, HtmlScanState *st)
+{
+    if (st->in_comment) {
+        if (i + 3 <= n && s[i] == '-' && s[i + 1] == '-' && s[i + 2] == '>') {
+            st->in_comment = 0;
+            return i + 3;
+        }
+        return i + 1;
+    }
+    if (st->in_tag) {
+        if (st->quote) {
+            if (s[i] == st->quote) st->quote = 0;
+        } else if (s[i] == '"' || s[i] == '\'') {
+            st->quote = s[i];
+        } else if (s[i] == '>') {
+            st->in_tag = 0;
+        }
+        return i + 1;
+    }
+    if (st->in_style) {
+        if (s[i] == '<' && i + 7 < n &&
+            ascii_ieq(s + i, "</style", 7) &&
+            is_html_tag_delim((unsigned char)s[i + 7])) {
+            st->in_style = 0;
+            st->in_tag = 1;
+            st->quote = 0;
+            return i + 7;
+        }
+        return i + 1;
+    }
+    if (st->in_script) {
+        if (s[i] == '<' && i + 8 < n &&
+            ascii_ieq(s + i, "</script", 8) &&
+            is_html_tag_delim((unsigned char)s[i + 8])) {
+            st->in_script = 0;
+            st->in_tag = 1;
+            st->quote = 0;
+            return i + 8;
+        }
+        return i + 1;
+    }
+    if (s[i] == '<') {
+        if (i + 4 <= n && memcmp(s + i, "<!--", 4) == 0) {
+            st->in_comment = 1;
+            return i + 4;
+        }
+        if (i + 6 < n && ascii_ieq(s + i, "<style", 6) &&
+            is_html_tag_delim((unsigned char)s[i + 6])) {
+            st->in_style = 1;
+            st->in_tag = 1;
+            st->quote = 0;
+            return i + 6;
+        }
+        if (i + 7 < n && ascii_ieq(s + i, "<script", 7) &&
+            is_html_tag_delim((unsigned char)s[i + 7])) {
+            st->in_script = 1;
+            st->in_tag = 1;
+            st->quote = 0;
+            return i + 7;
+        }
+        st->in_tag = 1;
+        st->quote = 0;
+        return i + 1;
+    }
+    return i + 1;
+}
+
+/* Stateful HTML-tag-safe replacement: tracks tag quotes ('/"), HTML comments
+   (<!-- ... -->), and raw-text <style>/<script> boundaries with closing-tag
+   delimiter checks. Markup keys containing '<' or '>' are guarded by the same
+   scanner so they only match live document markup outside comments, raw-text
+   blocks, and quoted attributes. Plain-text keys are replaced ONLY in visible
+   text nodes with ASCII word-boundary checks so HTML tags, attributes,
+   href/src URLs, CSS, scripts, and embedded identifiers are NEVER corrupted. */
 static void replace_html_safe(char **buf, int *cap, int *len,
                               const char *a, const char *b)
 {
     if (!a || !*a || !b) return;
-    if (strchr(a, '<') || strchr(a, '>')) {
-        replace_all(buf, cap, len, a, b);
-        return;
-    }
     int la = (int)strlen(a), lb = (int)strlen(b);
     int n = *len;
     if (n < la) return;
     /* Fast reject if substring does not occur anywhere in buffer. */
     if (!strstr(*buf, a)) return;
 
+    int is_markup = (strchr(a, '<') != NULL || strchr(a, '>') != NULL);
     int a_start_alnum = is_ascii_alnum((unsigned char)a[0]);
     int a_end_alnum   = is_ascii_alnum((unsigned char)a[la - 1]);
 
-    /* First pass: collect match positions outside tags/style/script. */
+    /* First pass: collect valid match positions via stateful HTML scan. */
     int mcap = 16, mcnt = 0;
     int *mpos = (int *)malloc(mcap * sizeof(int));
     if (!mpos) return;
     const char *s = *buf;
-    int in_tag = 0, in_style = 0, in_script = 0;
+    HtmlScanState st = {0, 0, 0, 0, 0};
     int i = 0;
     while (i < n) {
-        if (!in_tag && s[i] == '<') {
-            /* Check for <style / </style / <script / </script (case-insensitive) */
-            if (i + 6 < n && _strnicmp(s + i, "<style", 6) == 0 &&
-                !is_ascii_alnum((unsigned char)s[i + 6]))
-                in_style = 1;
-            else if (i + 7 < n && _strnicmp(s + i, "</style", 7) == 0)
-                in_style = 0;
-            else if (i + 7 < n && _strnicmp(s + i, "<script", 7) == 0 &&
-                     !is_ascii_alnum((unsigned char)s[i + 7]))
-                in_script = 1;
-            else if (i + 8 < n && _strnicmp(s + i, "</script", 8) == 0)
-                in_script = 0;
-            in_tag = 1;
-            i++;
-            continue;
-        }
-        if (in_tag) {
-            if (s[i] == '>') in_tag = 0;
-            i++;
-            continue;
-        }
-        if (!in_style && !in_script && (n - i) >= la &&
-            s[i] == a[0] && memcmp(s + i, a, la) == 0) {
+        if (is_markup) {
+            int can_match = 0;
+            if (a[0] == '>') {
+                /* Tag-closing boundary key (e.g. ">Current<", ">New<"):
+                   match only at an unquoted tag-closing '>' outside comments
+                   and raw-text <style>/<script> blocks. */
+                if (st.in_tag && !st.quote && !st.in_comment &&
+                    !st.in_style && !st.in_script && s[i] == '>') {
+                    can_match = 1;
+                }
+            } else if (!st.in_tag && !st.in_comment &&
+                       !st.in_style && !st.in_script) {
+                int is_special_open = 0;
+                if (s[i] == '<') {
+                    if (i + 4 <= n && memcmp(s + i, "<!--", 4) == 0)
+                        is_special_open = 1;
+                    else if (i + 6 < n && ascii_ieq(s + i, "<style", 6) &&
+                             is_html_tag_delim((unsigned char)s[i + 6]))
+                        is_special_open = 1;
+                    else if (i + 7 < n && ascii_ieq(s + i, "<script", 7) &&
+                             is_html_tag_delim((unsigned char)s[i + 7]))
+                        is_special_open = 1;
+                }
+                if (!is_special_open) can_match = 1;
+            }
+            if (can_match && (n - i) >= la &&
+                s[i] == a[0] && memcmp(s + i, a, la) == 0) {
+                if (mcnt == mcap) {
+                    mcap *= 2;
+                    int *nm = (int *)realloc(mpos, mcap * sizeof(int));
+                    if (!nm) { free(mpos); return; }
+                    mpos = nm;
+                }
+                mpos[mcnt++] = i;
+                int target = i + la;
+                while (i < target) {
+                    i = html_scan_advance(s, n, i, &st);
+                }
+                continue;
+            }
+        } else if (!st.in_tag && !st.in_comment &&
+                   !st.in_style && !st.in_script && s[i] != '<' &&
+                   (n - i) >= la &&
+                   s[i] == a[0] && memcmp(s + i, a, la) == 0) {
             int ok_l = 1, ok_r = 1;
             if (a_start_alnum && i > 0) {
                 unsigned char pc = (unsigned char)s[i - 1];
@@ -1218,14 +1336,16 @@ static void replace_html_safe(char **buf, int *cap, int *len,
                 continue;
             }
         }
-        i++;
+        i = html_scan_advance(s, n, i, &st);
     }
     if (!mcnt) { free(mpos); return; }
     int need = n + mcnt * (lb - la) + 1;
     if (need > *cap) {
         int nc = *cap ? *cap : 16;
         while (nc < need) nc *= 2;
-        *buf = (char *)realloc(*buf, nc); *cap = nc;
+        char *nb = (char *)realloc(*buf, nc);
+        if (!nb) { free(mpos); return; }
+        *buf = nb; *cap = nc;
     }
     char *out = (char *)malloc(need);
     if (!out) { free(mpos); return; }
@@ -1243,6 +1363,7 @@ static void replace_html_safe(char **buf, int *cap, int *len,
     free(out);
     free(mpos);
 }
+/* HTML_SCANNER_END */
 
 /* Apply external frags, then (Chinese only) the built-in g_frag fallback. */
 static char *apply_frags(const char *u, int *out_len)
