@@ -2,12 +2,12 @@
 setlocal EnableExtensions EnableDelayedExpansion
 chcp 65001 >nul 2>&1
 rem ============================================================================
-rem  Xilinx ISE 14.7 Hot-Switching Multi-Language Plugin - Installer (v2.0)
+rem  Xilinx ISE 14.7 Hot-Switching Multi-Language Plugin - Installer (v2.1.0)
 rem  Xilinx ISE 14.7 热切换全语种翻译插件 + Win10/11 兼容修复 - 安装程序
 rem ----------------------------------------------------------------------------
 rem  Usage:
 rem    install.bat [ISE_DS_PATH] [/lang=zh|en|es|ar|fr|hi|bn|ru|pt|ja]
-rem                [/nowin10fix] [/drivers] [/quiet]
+rem                [/nt64|/nt32] [/nowin10fix] [/drivers] [/quiet]
 rem
 rem  What this installer does:
 rem    1. Auto-detects Xilinx ISE 14.7 (or uses ISE_DS_PATH).
@@ -58,7 +58,7 @@ set "LIB=lib\%ARCH%"
 if not defined ISEDS call :detect_ise
 
 echo ========================================================================
-echo   ISE 14.7 Multi-Language Hot-Switch Plugin + Win10/11 Fix (v2.0)
+echo   ISE 14.7 Multi-Language Hot-Switch Plugin + Win10/11 Fix (v2.1.0)
 echo   ISE 14.7 热切换全语种翻译插件 + Win10/11 兼容修复安装程序
 echo ========================================================================
 
@@ -68,9 +68,56 @@ if not defined ISEDS (
     echo           install.bat "C:\Xilinx\14.7\ISE_DS"
     goto :fail
 )
+if "!ISEDS:~-1!"=="\" set "ISEDS=!ISEDS:~0,-1!"
+
+rem Pre-install layout and Qt4 preflight (non-destructive, before modifying any DLL)
+if not exist "%ISEDS%\ISE\" (
+    if exist "!ISEDS!\bin\%ARCH%\_pn.exe" (
+        echo [ERROR] Detected pre-11.x flat ISE layout under "!ISEDS!\bin\%ARCH%".
+        echo         Pre-11.x flat layouts ^(Qt 3.x^) are unsupported.
+        echo         This plugin requires an ISE_DS ^(Qt 4.x^) installation such as ISE 14.7.
+        goto :fail
+    )
+    if exist "!ISEDS!\bin\nt\_pn.exe" (
+        echo [ERROR] Detected pre-11.x flat ISE layout under "!ISEDS!\bin\nt".
+        echo         Pre-11.x flat layouts ^(Qt 3.x^) are unsupported.
+        echo         This plugin requires an ISE_DS ^(Qt 4.x^) installation such as ISE 14.7.
+        goto :fail
+    )
+)
 if not exist "%ISEDS%\ISE\%BIN%\_pn.exe" if not exist "%ISEDS%\ISE\%BIN%\ise.exe" (
-    echo [ERROR] ISE binary not found under "%ISEDS%\ISE\%BIN%".
+    echo [ERROR] ISE binary not found under "!ISEDS!\ISE\%BIN%".
     goto :fail
+)
+
+set "QT4_DLL="
+if exist "%ISEDS%\ISE\%LIB%\libQt_Core.dll" set "QT4_DLL=%ISEDS%\ISE\%LIB%\libQt_Core.dll"
+if not defined QT4_DLL if exist "%ISEDS%\ISE\%BIN%\libQt_Core.dll" set "QT4_DLL=%ISEDS%\ISE\%BIN%\libQt_Core.dll"
+if not defined QT4_DLL (
+    echo [ERROR] Qt4 runtime library ^(libQt_Core.dll^) not found under "!ISEDS!\ISE\%LIB%" or "!ISEDS!\ISE\%BIN%".
+    echo         This plugin requires a Qt 4.x ISE installation ^(ISE 11.x - 14.7^).
+    goto :fail
+)
+
+set "ISE_VER="
+for %%I in ("%ISEDS%") do set "ISE_LEAF=%%~nxI"
+if /I "!ISE_LEAF!"=="ISE_DS" (
+    for %%I in ("!ISEDS!\..") do set "ISE_VER=%%~nxI"
+) else (
+    set "ISE_VER=!ISE_LEAF!"
+)
+if not defined ISE_VER set "ISE_VER=unknown"
+
+set "UNVERIFIED_TARGET=0"
+if /I not "!ISE_VER!"=="14.7" set "UNVERIFIED_TARGET=1"
+if /I not "%ARCH%"=="nt64" set "UNVERIFIED_TARGET=1"
+if "!UNVERIFIED_TARGET!"=="1" (
+    echo [WARN] Detected ISE version folder "!ISE_VER!" ^(%ARCH%^).
+    echo        Only Xilinx ISE 14.7 ^(nt64^) is verified; other versions and 32-bit ^(nt^) targets are UNVERIFIED.
+)
+if not exist "%ISEDS%\ISE\%LIB%\libPortabilityNOSH.dll" (
+    echo [WARN] "!ISEDS!\ISE\%LIB%\libPortabilityNOSH.dll" not found ^(detected folder: "!ISE_VER!", %ARCH%^).
+    echo        SmartHeap NOSH backend ^(AR# 62380^) is unavailable; installer will fall back to stock libPortability.dll.
 )
 
 rem Locate proxy DLL (supports both release layout and source repo layout)
@@ -90,7 +137,9 @@ if exist "%ROOT%overlay\langs" set "OVL=%ROOT%overlay\"
 if exist "%ROOT%pkg\overlay\langs" set "OVL=%ROOT%pkg\overlay\"
 
 echo   ISE_DS : %ISEDS%
+echo   Version: %ISE_VER%
 echo   Arch   : %ARCH%  ^(%BIN% + %LIB%^)
+echo   Qt4    : %QT4_DLL%
 echo   Proxy  : %PROXY%
 echo.
 
@@ -264,7 +313,7 @@ if defined XILINX (
     )
 )
 for /f "usebackq delims=" %%P in (`powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-    "$roots=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'); foreach($r in $roots){ if(Test-Path $r){ Get-ChildItem $r -ErrorAction SilentlyContinue | ForEach-Object { $dn=(Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName; if($dn -and $dn -match 'ISE Design Suite.*14\.7.*\(([^)]+)\)'){ $cand=$Matches[1].Trim(); if(Test-Path (Join-Path $cand 'ISE\bin\nt64\_pn.exe')){ Write-Output $cand; exit 0 } } } } }"`) do (
+    "$roots=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'); foreach($r in $roots){ if(Test-Path $r){ Get-ChildItem $r -ErrorAction SilentlyContinue | ForEach-Object { $dn=(Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName; if($dn -and $dn -match 'ISE Design Suite.*14\.7.*\(([^)]+)\)'){ $cand=$Matches[1].Trim(); if(Test-Path (Join-Path $cand ('ISE\' + $env:BIN + '\_pn.exe'))){ Write-Output $cand; exit 0 } } } } }"`) do (
     if not defined ISEDS if exist "%%P\ISE\%BIN%\_pn.exe" set "ISEDS=%%P"
 )
 if defined ISEDS exit /b 0
@@ -274,7 +323,7 @@ for %%P in ("C:\Xilinx\14.7\ISE_DS" "D:\Xilinx\14.7\ISE_DS" "E:\Xilinx\14.7\ISE_
 exit /b 0
 
 :usage
-echo Usage: install.bat [ISE_DS_PATH] [/lang=zh^|en^|es^|ar^|fr^|hi^|bn^|ru^|pt^|ja] [/nowin10fix] [/drivers] [/quiet]
+echo Usage: install.bat [ISE_DS_PATH] [/lang=zh^|en^|es^|ar^|fr^|hi^|bn^|ru^|pt^|ja] [/nt64^|/nt32] [/nowin10fix] [/drivers] [/quiet]
 goto :end
 
 :abort
