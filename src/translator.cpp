@@ -499,10 +499,11 @@ static const char *dict_pattern_lookup(const char *s, int li)
     for (int i = 0; i < ex_n[li]; ++i) {
         const char *k = ex_src[li][i];
         if (!k || !strchr(k, '%')) continue;
+        const char *v = ex_dst[li][i];
+        if (!v || strcmp(k, v) == 0) continue;
         if (pat_match(k, s, caps, &nc)) {
-            const char *v = ex_dst[li][i];
-            if (v && strchr(v, '%')) return pat_rebuild(v, s, caps, nc);
-            if (v) return v;
+            if (strchr(v, '%')) return pat_rebuild(v, s, caps, nc);
+            return v;
         }
     }
     return NULL;
@@ -515,6 +516,7 @@ static const char *dict_reverse_pattern(const char *native, int li)
         const char *v = ex_dst[li][i];
         const char *k = ex_src[li][i];
         if (!v || !k || !strchr(v, '%')) continue;
+        if (strcmp(k, v) == 0) continue;
         if (pat_match(v, native, caps, &nc)) {
             if (strchr(k, '%')) return pat_rebuild(k, native, caps, nc);
             return k;
