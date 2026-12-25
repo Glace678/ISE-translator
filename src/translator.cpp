@@ -365,8 +365,23 @@ static void load_language_file(int li)
                     }
                 }
             } else {
-                int eq = -1;
-                for (int k = 0; k < len; ++k) if (data[i + k] == '=') { eq = k; break; }
+                int eq = -1, first_eq = -1, tag_depth = 0;
+                bool in_quote = false;
+                for (int k = 0; k < len; ++k) {
+                    char c = data[i + k];
+                    if (c == '=' && first_eq < 0) first_eq = k;
+                    if (tag_depth > 0 && c == '"') {
+                        in_quote = !in_quote;
+                    } else if (!in_quote && c == '<') {
+                        tag_depth++;
+                    } else if (!in_quote && c == '>' && tag_depth > 0) {
+                        tag_depth--;
+                    } else if (c == '=' && tag_depth == 0 && !in_quote) {
+                        eq = k;
+                        break;
+                    }
+                }
+                if (eq < 0) eq = first_eq;
                 if (eq > 0 && eq < len - 1) {
                     ks = dup_n(data + i, eq);
                     vs = dup_n(data + i + eq + 1, len - eq - 1);
