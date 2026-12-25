@@ -1099,9 +1099,11 @@ extern "C" const char *dict_sanitize_en(const char *s)
     return s;
 }
 
-/* Build the exact-lookup hash indexes. External files take precedence over the
-   built-in table (same as dict_lookup): insert external entries with assignment
-   (override) and built-in entries with emplace (keep first). */
+/* Build the exact-lookup hash indexes with explicit source precedence:
+   langs/lang_*.txt > tcl_mc/msgs/*.msg > g_dict. Because load_language_file()
+   populates ex_src/ex_dst before load_msgcat_file() appends msgcat entries,
+   inserting with emplace (first-wins) preserves authoritative lang_*.txt
+   translations and prevents skipped entries from polluting normalized indexes. */
 static void build_indexes(void)
 {
     auto add_norm_pair = [](int li, const char *k, const char *v) {
@@ -1111,7 +1113,7 @@ static void build_indexes(void)
         norm_match(kb, sizeof(kb));
         if (kb[0]) {
             FwdNormRec &fr = g_fwd_norm[li][std::string(kb)];
-            int is_plain = (strchr(k, '&') == NULL && strstr(k, "...") == NULL);
+            int is_plain = (strcmp(kb, k) == 0);
             if (is_plain) { if (!fr.plain) fr.plain = v; fr.plain_hits++; }
             if (!fr.anyval) fr.anyval = v;
             else if (lstrcmpA(fr.anyval, v) != 0) fr.conflict = 1;
@@ -1155,20 +1157,26 @@ static void build_indexes(void)
         g_rev_norm[li][1].clear();
         g_rev_prefix[li].clear();
         for (int i = 0; i < ex_n[li]; ++i) {
-            if (ex_src[li][i] && ex_dst[li][i]) {
-                g_fwd[li][std::string(ex_src[li][i])] = ex_dst[li][i];
-                g_rev[li][std::string(ex_dst[li][i])] = ex_src[li][i];
-                if (ex_src[li][i][0]) g_en_keys.insert(std::string(ex_src[li][i]));
-                add_norm_pair(li, ex_src[li][i], ex_dst[li][i]);
+            const char *src = ex_src[li][i];
+            const char *dst = ex_dst[li][i];
+            if (src && dst) {
+                if (src[0]) g_en_keys.insert(std::string(src));
+                auto ins = g_fwd[li].emplace(std::string(src), dst);
+                if (ins.second) {
+                    g_rev[li].emplace(std::string(dst), src);
+                    add_norm_pair(li, src, dst);
+                }
             }
         }
         for (unsigned i = 0; i < DICT_N; ++i) {
             const char *src = g_dict[i].src;
             const char *dst = g_dict[i].dst[li];
             if (src && dst) {
-                g_fwd[li].emplace(std::string(src), dst);
-                g_rev[li].emplace(std::string(dst), src);
-                add_norm_pair(li, src, dst);
+                auto ins = g_fwd[li].emplace(std::string(src), dst);
+                if (ins.second) {
+                    g_rev[li].emplace(std::string(dst), src);
+                    add_norm_pair(li, src, dst);
+                }
             }
             if (src && src[0]) g_en_keys.insert(std::string(src));
         }
