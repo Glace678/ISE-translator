@@ -204,10 +204,15 @@ static int g_switch_from_lang = 0;
 
 /* O(1) exact translation indexes, built once after all language files load:
    g_fwd[li]  English source -> translated target for language li;
-   g_rev[li]  translated target -> English source. Pattern/normalized
-   matching remains as the linear fallback only on an exact miss. */
+   g_rev[li]  translated target -> canonical English source + ambiguity flag.
+   Pattern/normalized matching remains as the linear fallback only on an exact
+   miss. */
+struct RevRec {
+    const char *src;
+    int ambiguous;
+};
 static std::unordered_map<std::string, const char*> g_fwd[10];
-static std::unordered_map<std::string, const char*> g_rev[10];
+static std::unordered_map<std::string, RevRec> g_rev[10];
 static void build_indexes(void);
 static void load_msgcat_file(int li);
 
@@ -900,9 +905,9 @@ extern "C" const char *dict_reverse_to_en(const char *native, int from_lang)
     if (!native) return NULL;
     if (from_lang < 1 || from_lang >= 10) return NULL;
     {
-        std::unordered_map<std::string, const char*>::const_iterator rit =
+        std::unordered_map<std::string, RevRec>::const_iterator rit =
             g_rev[from_lang].find(std::string(native));
-        if (rit != g_rev[from_lang].end()) return rit->second;
+        if (rit != g_rev[from_lang].end()) return rit->second.src;
     }
     /* placeholder-template (runtime-substituted) messages */
     {
@@ -920,12 +925,34 @@ extern "C" const char *dict_reverse_to_en(const char *native, int from_lang)
     return NULL;
 }
 
-/* Current UI is in some unknown non-English language; try every language. */
+/* Build a 9-element non-English language scan order: g_switch_from_lang first
+   (when in 1..9), then g_lang (when in 1..9 and distinct), then remaining
+   languages in 1..9. */
+static int build_lang_scan_order(int order[9])
+{
+    int n = 0;
+    int from = g_switch_from_lang;
+    int cur = g_lang;
+    if (from >= 1 && from < 10)
+        order[n++] = from;
+    if (cur >= 1 && cur < 10 && cur != from)
+        order[n++] = cur;
+    for (int li = 1; li < 10; ++li) {
+        if (li == from || li == cur) continue;
+        order[n++] = li;
+    }
+    return n;
+}
+
+/* Current UI is in some unknown non-English language; try languages in
+   priority order (g_switch_from_lang, g_lang, then remaining 1..9). */
 extern "C" const char *dict_reverse_to_en_any(const char *native)
 {
     if (!native || !*native) return NULL;
-    for (int li = 1; li < 10; ++li) {
-        const char *en = dict_reverse_to_en(native, li);
+    int order[9];
+    int n = build_lang_scan_order(order);
+    for (int i = 0; i < n; ++i) {
+        const char *en = dict_reverse_to_en(native, order[i]);
         if (en) return en;
     }
     return NULL;
@@ -1072,14 +1099,19 @@ static void load_msgcat_file(int li)
     if (added) flog("msgcat %s: merged %d entries", g_code[li], added);
 }
 
-/* Exact-only reverse across all non-English languages (O(1), no fuzzy). */
+/* Exact-only reverse across all non-English languages (O(1), no fuzzy),
+   scanning in priority order (g_switch_from_lang, g_lang, then remaining). */
 static const char *dict_reverse_exact_any(const char *native)
 {
     if (!native || !*native) return NULL;
-    for (int li = 1; li < 10; ++li) {
-        std::unordered_map<std::string, const char*>::const_iterator it =
-            g_rev[li].find(std::string(native));
-        if (it != g_rev[li].end()) return it->second;
+    int order[9];
+    int n = build_lang_scan_order(order);
+    std::string key(native);
+    for (int i = 0; i < n; ++i) {
+        int li = order[i];
+        std::unordered_map<std::string, RevRec>::const_iterator it =
+            g_rev[li].find(key);
+        if (it != g_rev[li].end()) return it->second.src;
     }
     return NULL;
 }
@@ -1099,9 +1131,58 @@ extern "C" const char *dict_sanitize_en(const char *s)
     return s;
 }
 
+static int rev_has_trailing_ws(const char *s)
+{
+    size_t n = strlen(s);
+    if (n == 0) return 0;
+    unsigned char c = (unsigned char)s[n - 1];
+    return (c == ' ' || c == '\t' || c == '\r' || c == '\n') ? 1 : 0;
+}
+
+static int rev_is_plain(const char *s)
+{
+    return (strchr(s, '&') == NULL && strstr(s, "...") == NULL) ? 1 : 0;
+}
+
+/* Prefer keys without trailing whitespace over keys with trailing whitespace,
+   and prefer plain keys (no '&' or '...') over decorated variants; otherwise
+   keep the first-definition key. */
+static int rev_prefer_candidate(const char *cur, const char *cand)
+{
+    int cur_ws = rev_has_trailing_ws(cur);
+    int cand_ws = rev_has_trailing_ws(cand);
+    if (cur_ws != cand_ws) return cur_ws && !cand_ws;
+    int cur_plain = rev_is_plain(cur);
+    int cand_plain = rev_is_plain(cand);
+    if (cur_plain != cand_plain) return !cur_plain && cand_plain;
+    return 0;
+}
+
+/* Insert (dst -> src) into g_rev[li] with canonical key selection and
+   ambiguity tracking. External dictionary entries take precedence over
+   built-in g_dict entries. */
+static void add_rev_entry(int li, const char *src, const char *dst, int from_builtin)
+{
+    if (!src || !dst || !*src || !*dst) return;
+    std::string key(dst);
+    std::unordered_map<std::string, RevRec>::iterator it = g_rev[li].find(key);
+    if (it == g_rev[li].end()) {
+        RevRec rec;
+        rec.src = src;
+        rec.ambiguous = 0;
+        g_rev[li][key] = rec;
+        return;
+    }
+    if (from_builtin) return;
+    if (strcmp(it->second.src, src) == 0) return;
+    it->second.ambiguous = 1;
+    if (rev_prefer_candidate(it->second.src, src))
+        it->second.src = src;
+}
+
 /* Build the exact-lookup hash indexes. External files take precedence over the
-   built-in table (same as dict_lookup): insert external entries with assignment
-   (override) and built-in entries with emplace (keep first). */
+   built-in table (same as dict_lookup): insert external entries first and
+   built-in entries only if absent. */
 static void build_indexes(void)
 {
     auto add_norm_pair = [](int li, const char *k, const char *v) {
@@ -1157,7 +1238,7 @@ static void build_indexes(void)
         for (int i = 0; i < ex_n[li]; ++i) {
             if (ex_src[li][i] && ex_dst[li][i]) {
                 g_fwd[li][std::string(ex_src[li][i])] = ex_dst[li][i];
-                g_rev[li][std::string(ex_dst[li][i])] = ex_src[li][i];
+                add_rev_entry(li, ex_src[li][i], ex_dst[li][i], 0);
                 if (ex_src[li][i][0]) g_en_keys.insert(std::string(ex_src[li][i]));
                 add_norm_pair(li, ex_src[li][i], ex_dst[li][i]);
             }
@@ -1167,7 +1248,7 @@ static void build_indexes(void)
             const char *dst = g_dict[i].dst[li];
             if (src && dst) {
                 g_fwd[li].emplace(std::string(src), dst);
-                g_rev[li].emplace(std::string(dst), src);
+                add_rev_entry(li, src, dst, 1);
                 add_norm_pair(li, src, dst);
             }
             if (src && src[0]) g_en_keys.insert(std::string(src));
@@ -1177,19 +1258,16 @@ static void build_indexes(void)
          (unsigned)DICT_N, ex_n[0], ex_n[1], ex_n[9], (unsigned)g_en_keys.size());
 }
 
-/* English revert that first tries the language we just switched away from, then
-   the remaining languages. Exact hits are O(1); the linear pattern/norm
-   fallback is only reached on an exact miss. */
+/* English revert that tries g_switch_from_lang first, then g_lang, then the
+   remaining languages. Exact hits are O(1); the linear pattern/norm fallback
+   is only reached on an exact miss. */
 extern "C" const char *dict_reverse_to_en_smart(const char *native)
 {
     if (!native || !*native) return NULL;
-    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10) {
-        const char *e = dict_reverse_to_en(native, g_switch_from_lang);
-        if (e) return e;
-    }
-    for (int li = 1; li < 10; ++li) {
-        if (li == g_switch_from_lang) continue;
-        const char *e = dict_reverse_to_en(native, li);
+    int order[9];
+    int n = build_lang_scan_order(order);
+    for (int i = 0; i < n; ++i) {
+        const char *e = dict_reverse_to_en(native, order[i]);
         if (e) return e;
     }
     return NULL;
@@ -1198,29 +1276,34 @@ extern "C" const char *dict_reverse_to_en_smart(const char *native)
 /* Round-trip-verified English revert for an enumerated item (combo row /
    tab) whose English source was never captured per-index: it was localized at
    construction through QTranslator::translate (addItem(tr(...))) before any
-   sweep could record it. Return the English key ONLY when forward-translating
-   it back through the language we switched FROM reproduces the exact native
-   text now on screen. The check uses the strict exact-match hash (no
-   pattern/norm/composite) and the source language, so short or shared labels
+   sweep could record it. Return the English key ONLY when exact reverse lookup
+   in the matched language is unambiguous and forward-translating it back
+   through that same language reproduces the exact native text now on screen.
+   The check uses the strict exact-match hash (no pattern/norm/composite) and
+   the matched language, so short, ambiguous, or cross-language shared labels
    cannot be mis-restored, and it is independent of the global target language
    (which is already English during a revert and would otherwise make the
    forward check an identity). */
 extern "C" const char *dict_reverse_verified(const char *native)
 {
     if (!native || !*native) return NULL;
-    const char *en = dict_reverse_to_en_smart(native);
-    if (!en || !*en) return NULL;
-    int order[10], k = 0;
-    if (g_switch_from_lang >= 1 && g_switch_from_lang < 10) order[k++] = g_switch_from_lang;
-    for (int li = 1; li < 10; ++li)
-        if (li != g_switch_from_lang) order[k++] = li;
-    std::string enKey(en);
-    for (int j = 0; j < k; ++j) {
+    int order[9];
+    int n = build_lang_scan_order(order);
+    std::string natKey(native);
+    for (int i = 0; i < n; ++i) {
+        int li = order[i];
+        std::unordered_map<std::string, RevRec>::const_iterator rit =
+            g_rev[li].find(natKey);
+        if (rit == g_rev[li].end()) continue;
+        if (rit->second.ambiguous) return NULL;
+        const char *en = rit->second.src;
+        if (!en || !*en) return NULL;
         std::unordered_map<std::string, const char*>::const_iterator fit =
-            g_fwd[order[j]].find(enKey);
-        if (fit != g_fwd[order[j]].end() && fit->second &&
+            g_fwd[li].find(std::string(en));
+        if (fit != g_fwd[li].end() && fit->second &&
             strcmp(fit->second, native) == 0)
             return en;
+        return NULL;
     }
     return NULL;
 }
@@ -1254,12 +1337,14 @@ static const char *dict_reverse_prefix_lang(const char *native, int from_lang)
     return s_hold.c_str();
 }
 
-/* Reverse a composite label across every loaded language. */
+/* Reverse a composite label across loaded languages in priority order. */
 extern "C" const char *dict_reverse_prefix(const char *native)
 {
     if (!native) return NULL;
-    for (int li = 1; li < 10; ++li) {
-        const char *en = dict_reverse_prefix_lang(native, li);
+    int order[9];
+    int n = build_lang_scan_order(order);
+    for (int i = 0; i < n; ++i) {
+        const char *en = dict_reverse_prefix_lang(native, order[i]);
         if (en) return en;
     }
     return NULL;
