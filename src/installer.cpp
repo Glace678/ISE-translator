@@ -155,7 +155,7 @@ static void *g_main_mb = NULL;
    is idempotent: already-Chinese text never matches. */
 static void sweep_menu(void *menu, int depth)
 {
-    if (!menu || depth > 8) return;
+    if (!menu || menu == g_language_menu || depth > 8) return;
     QList<void *> acts;
     g_qt.widget_actions(menu, &acts);
     int n = acts.size();
@@ -188,6 +188,9 @@ static void sweep_menu(void *menu, int depth)
         void *act = acts.at(i);
         if (!act) continue;
 
+        void *sub = g_qt.menu_QAction(act);
+        if (sub && sub == g_language_menu) continue;
+
         QString t;
         g_qt.text_QAction(act, &t);
         QByteArray utf = t.toUtf8();
@@ -208,7 +211,6 @@ static void sweep_menu(void *menu, int depth)
             if (dst && lstrcmpA(dst, u) != 0)
                 set_action_text_utf8(act, dst);
         }
-        void *sub = g_qt.menu_QAction(act);
         if (sub) sweep_menu(sub, depth + 1);
     }
 }
@@ -233,7 +235,7 @@ extern "C" void installer_sweep_all(void)
    Also translates the menu's own title (its action in the parent menu). */
 extern "C" void installer_sweep_one(void *menu)
 {
-    if (!menu) return;
+    if (!menu || menu == g_language_menu) return;
     sweep_menu(menu, 0);
     if (g_qt.menuAction && g_qt.menu_title && g_qt.setText_QAction) {
         void *act = g_qt.menuAction(menu);
