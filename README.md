@@ -68,9 +68,27 @@ Automatically applied during `install.bat` (skip with `/nowin10fix`, or run `win
 
 ---
 
+## Supported ISE Versions
+
+Only **native 64-bit Windows Xilinx ISE 14.7 (`nt64`)** is production-verified today. All other historical ISE versions, 32-bit builds, Linux distributions, and the Oracle Linux VirtualBox VM are either static/experimental build scripts or blocked awaiting official installers for verification.
+
+| ISE Version / Edition | OS & Architecture | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| **ISE 14.7 (`nt64`)** | Windows 7/8/10/11 x64 (native) | `LIVE-VERIFIED` | Full 10-language hot-switching (`1,862 / 1,862` PE exports, Qt 4.5.3 / MSVC 2008 x64) + `win10_fix.bat` compatibility suite. |
+| **ISE 14.7 (`nt64` XP/2003)** | Windows XP x64 / Server 2003 x64 | `STATIC/BUILD-ONLY` | `build_xp.bat` (MSVCRT subsystem `5.2`) exists; not live-tested on XP/2003. |
+| **ISE 14.7 (`nt`)** | Windows x86 (32-bit) | `STATIC/BUILD-ONLY` | Experimental `build_nt.bat` exists, but lacks a verified 32-bit `.def` export table and live testing. |
+| **ISE 14.7 (`lin64` / `lin`)** | Linux x86_64 / x86 (native) | `BLOCKED (NO OFFICIAL INSTALLER)` | Windows PE proxy DLL does not apply on Linux; official Linux installer required for ELF/Qt verification. |
+| **ISE 14.7 Win10 VM** | Oracle Linux VirtualBox VM | `BLOCKED (NO OFFICIAL INSTALLER)` | Runs Linux `lin64` inside a VM rather than native Windows `nt64`; official VM image required for verification. |
+| **ISE 11.1–14.6** | Windows & Linux | `BLOCKED (NO OFFICIAL INSTALLER)` | Exact Qt runtime, export table, and runtime behavior are unverified without official installers. |
+| **ISE 10.1** | Windows & Linux (pre-`ISE_DS`) | `BLOCKED (NO OFFICIAL INSTALLER)` | Pre-`ISE_DS` / Qt 3 architectural boundary; incompatible with the Qt 4.5.3 proxy and unverified without an official installer. |
+
+> For the complete engineering evidence matrix, ABI invariants, and environment blockers, see [HANDOFF.md §9](HANDOFF.md#9-historical-ise-version-compatibility-and-evidence-matrix).
+
+---
+
 ## Quick Installation
 
-1. Download and extract **`ISELangPlugin_v2.0.zip`** from Releases (or clone and build from source).
+1. Download and extract **`ISELangPlugin_v2.1.0.zip`** from Releases (or clone and build from source).
 2. Close all running Xilinx ISE tools (`_pn.exe`, `isehelpviewer.exe`, `isimgui.exe`, `_impact.exe`).
 3. Right-click **`install.bat`** → **Run as Administrator** (or run from an elevated Command Prompt):
    ```bat
@@ -147,7 +165,7 @@ ISE 14.7 loads `libPortability.dll` on startup. **ISELangPlugin** provides a dro
 ## Troubleshooting & FAQ
 
 - **Switching language doesn't take effect in ISim or Help Viewer?**
-  Make sure you installed with v2.0 `install.bat`, which deploys `libPortability.dll` and all language directories to **both** `ISE\bin\nt64` and `ISE\lib\nt64`.
+  Make sure you installed with v2.1.0 `install.bat`, which deploys `libPortability.dll` and all language directories to **both** `ISE\bin\nt64` and `ISE\lib\nt64`.
 - **iMPACT cannot detect my Xilinx Platform Cable USB on Windows 10/11?**
   Unplug the USB cable, open an Administrator Command Prompt, and run `win10_fix.bat /drivers`. Once finished, reconnect the cable.
 - **Where is the language preference stored?**

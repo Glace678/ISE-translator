@@ -172,3 +172,41 @@ When you take over this repository, tackle these in order:
 - **Contribution & ABI Notes**: [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Release History**: [CHANGELOG.md](CHANGELOG.md)
 - **Automated Verifiers**: [tools/qa_verify.py](tools/qa_verify.py) · [tools/verify_l10n/verify_all.py](tools/verify_l10n/verify_all.py)
+
+---
+
+## 9. Historical ISE Version Compatibility and Evidence Matrix
+
+This matrix records the auditable support status of official Xilinx ISE releases, operating systems, and architectures. Every row is tagged with one strict verification tier so maintainers and coding agents never confuse live-tested behavior with static build scripts or unverified historical targets:
+
+- **`LIVE-VERIFIED`**: Verified against a live official Xilinx ISE binary (`14.7` Windows x64 `nt64` only).
+- **`STATIC/BUILD-ONLY`**: Build script exists in this repository, but exact runtime behavior on a live ISE binary is unverified.
+- **`BLOCKED (NO OFFICIAL INSTALLER)`**: Official Xilinx installer is unavailable in this workspace; exact Qt patch number, PE/ELF export count, and runtime behavior are explicitly marked `UNVERIFIED / BLOCKED`.
+
+### Official ISE Version, OS & Architecture Matrix
+
+| ISE Family | OS / Arch Target | Layout / Build Artifact | Qt / CRT Runtime ABI | PE / ELF Export & Hook Surface | Verification Tier | Runtime Conditions & Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **14.7 `nt64`** | Windows 7/8/10/11 x64 (native) | `ISE_DS/ISE/{bin,lib}/nt64` (`build.bat`) | Qt 4.5.3 / MSVC 2008 (`msvcr90.dll`) x64 | `1,862 / 1,862` PE exports via `build/libPortability_fwd.def` | `LIVE-VERIFIED` | Production-verified baseline; dual-heap `qt_alloc()`, GUI-thread confinement, single WndProc, and 10-language index order (`0..9`) audited in §3. |
+| **14.7 `nt64` Win10/11** | Windows 10/11 x64 (native) | `ISE_DS/ISE/{bin,lib}/nt64` (`build.bat` + `win10_fix.bat`) | Qt 4.5.3 / MSVC 2008 (`msvcr90.dll`) x64 + `libPortabilityNOSH.dll` | `1,862 / 1,862` PE exports + `patch_mpr_iat()` WSL2 guard | `LIVE-VERIFIED` | Production-verified with AR# 62380 SmartHeap NOSH switch, PlanAhead `-m32` patch, `ISELauncher.exe` core-affinity guard, and Win11 + WSL2 `p9np.dll` loader-lock fix. |
+| **14.7 `nt64` XP/2003** | Windows XP x64 / Server 2003 x64 | `ISE_DS/ISE/{bin,lib}/nt64` (`build_xp.bat` → `build/nt64_xp/libPortability.dll`) | MSVCRT subsystem `5.2` build (`MINGW64_MSVCRT`); live OS runtime `UNVERIFIED / BLOCKED` | Links `build/libPortability_fwd.def` (`1,862` symbols); live XP/2003 binary `UNVERIFIED / BLOCKED` | `STATIC/BUILD-ONLY` | Build script exists (`build_xp.bat`), but no live Windows XP x64 / Server 2003 x64 ISE 14.7 runtime test has been executed. |
+| **14.7 `nt`** | Windows x86 (32-bit) | `ISE_DS/ISE/{bin,lib}/nt` (`build_nt.bat` → `build/nt/libPortability.dll`) | Subsystem `5.1` (`i686-w64-mingw32`); exact 32-bit Qt/CRT ABI `UNVERIFIED / BLOCKED` | Missing 32-bit `.def` export forwarder table; exact PE export count `UNVERIFIED / BLOCKED` | `STATIC/BUILD-ONLY` | Experimental script exists (`build_nt.bat`), but lacks a verified 32-bit `.def` table and live 32-bit ISE 14.7 runtime verification. |
+| **14.7 `lin64`** | Linux x86_64 (native) | `ISE_DS/ISE/{bin,lib}/lin64` (`UNVERIFIED / BLOCKED`) | `UNVERIFIED / BLOCKED` | `UNVERIFIED / BLOCKED` (ELF `libPortability.so` exports & `LD_PRELOAD` surface unverified) | `BLOCKED (NO OFFICIAL INSTALLER)` | Windows PE proxy DLL does not apply on Linux; requires official Linux x86_64 ISE 14.7 installer for ELF/Qt ABI verification. |
+| **14.7 `lin`** | Linux x86 (32-bit, native) | `ISE_DS/ISE/{bin,lib}/lin` (`UNVERIFIED / BLOCKED`) | `UNVERIFIED / BLOCKED` | `UNVERIFIED / BLOCKED` (32-bit ELF exports & `LD_PRELOAD` surface unverified) | `BLOCKED (NO OFFICIAL INSTALLER)` | Requires official Linux 32-bit ISE 14.7 installer for ELF/Qt ABI verification. |
+| **14.7 Win10 VM (Oracle Linux)** | Windows 10/11 host running official Xilinx VirtualBox Oracle Linux VM | Linux guest `ISE_DS/ISE/{bin,lib}/lin64` (`UNVERIFIED / BLOCKED`) | `UNVERIFIED / BLOCKED` | `UNVERIFIED / BLOCKED` (runs Linux ISE inside VM; Windows `libPortability.dll` does not load in guest) | `BLOCKED (NO OFFICIAL INSTALLER)` | Official AMD/Xilinx "ISE 14.7 Windows 10" distribution is an Oracle Linux VirtualBox appliance, not native Windows `nt64`; requires the official VM/Linux image to inspect guest binaries. |
+| **14.1–14.6** | Windows (`nt64`/`nt`) & Linux (`lin64`/`lin`) | `ISE_DS` layout (`UNVERIFIED / BLOCKED`) | `UNVERIFIED / BLOCKED` | `UNVERIFIED / BLOCKED` | `BLOCKED (NO OFFICIAL INSTALLER)` | Exact Qt patch version, CRT linkage, PE/ELF export count, and `.msg`/dictionary parity are unverified without official installers. |
+| **13.1–13.4** | Windows (`nt64`/`nt`) & Linux (`lin64`/`lin`) | `ISE_DS` layout (`UNVERIFIED / BLOCKED`) | `UNVERIFIED / BLOCKED` | `UNVERIFIED / BLOCKED` | `BLOCKED (NO OFFICIAL INSTALLER)` | Exact Qt version/patch, CRT linkage, export table, and hook compatibility are unverified without official installers. |
+| **12.1–12.4** | Windows (`nt64`/`nt`) & Linux (`lin64`/`lin`) | `ISE_DS` layout (`UNVERIFIED / BLOCKED`) | `UNVERIFIED / BLOCKED` | `UNVERIFIED / BLOCKED` | `BLOCKED (NO OFFICIAL INSTALLER)` | Exact Qt version/patch, CRT linkage, export table, and hook compatibility are unverified without official installers. |
+| **11.1–11.5** | Windows (`nt64`/`nt`) & Linux (`lin64`/`lin`) | Early `ISE_DS` transition (`UNVERIFIED / BLOCKED`) | `UNVERIFIED / BLOCKED` | `UNVERIFIED / BLOCKED` | `BLOCKED (NO OFFICIAL INSTALLER)` | Exact directory layout, Qt version/patch, export table, and runtime behavior are unverified without official installers. |
+| **10.1** | Windows & Linux (legacy) | Pre-`ISE_DS` directory layout (`UNVERIFIED / BLOCKED`) | Pre-`ISE_DS` Qt 3 architectural boundary (`UNVERIFIED / BLOCKED` — exact Qt patch & CRT unverified) | `UNVERIFIED / BLOCKED` (incompatible with Qt 4.5.3 `qt4sym`/`libQt_Core` symbol surface) | `BLOCKED (NO OFFICIAL INSTALLER)` | Major architectural boundary prior to `ISE_DS` and Qt 4; requires an official ISE 10.1 installer before any porting feasibility can be verified. |
+
+### Environment Blockers
+
+1. **Missing Official Historical ISE Installers**: No legally obtained official Xilinx ISE installers for versions `10.1`–`14.6`, 32-bit Windows `14.7 nt`, Linux `14.7 lin`/`lin64`, or the `14.7` Windows 10 Oracle Linux VM are present in this workspace. Per repository policy, proprietary Xilinx binaries, installers, licenses, and keys are never committed to git. All unverified Qt patch versions, PE/ELF export counts, and runtime results remain explicitly marked `UNVERIFIED / BLOCKED` until verified against legally obtained official installations.
+2. **External Backup Integration Unavailable**: Google Drive integration is unavailable in this environment, so external backup/archival of artifacts to Google Drive is blocked and cannot be automated from this workspace.
+
+### Cross-References to Open Specialist Work (Do Not Duplicate)
+
+- **Runtime Version-Probing Adapters**: Tracked under insight `acc75dad-b517-465c-b1a2-498f27445040` and **PR #7**.
+- **Native Installer Work**: Tracked under **PR #5**.
+- **Linux `LD_PRELOAD` & 32-bit `nt32` `.def` Work**: Tracked under **PR #10**.
