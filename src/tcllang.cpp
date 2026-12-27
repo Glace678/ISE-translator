@@ -388,33 +388,36 @@ static std::string splice(const std::string &target,
     while (i < n) {
         if (target[i] == '$' && i + 1 < n) {
             int j = i + 1;
-            if (j < n && target[j] == '{') {
+            std::string name;
+            int next_i = i + 1;
+            bool has_name = false;
+            if (target[j] == '{') {
                 int e = j + 1;
                 while (e < n && target[e] != '}') e++;
-                std::string b = target.substr(j + 1, e - j - 1);
-                std::unordered_map<std::string,std::string>::iterator it = cap.find(b);
-                if (it != cap.end()) {
-                    std::string val = it->second;
-                    if (depth > 0) { std::string tv; if (tcllang_apply_core(val, tv, depth - 1)) val = tv; }
-                    o += val;
-                    i = (e < n ? e + 1 : n);
-                    continue;
+                name = target.substr(j + 1, e - j - 1);
+                next_i = (e < n ? e + 1 : n);
+                has_name = true;
+            } else {
+                int b0 = j;
+                while (j < n && is_idchar(target[j])) j++;
+                if (j > b0) {
+                    name = target.substr(b0, j - b0);
+                    next_i = j;
+                    has_name = true;
                 }
-                o.push_back(target[i]); i++; continue;
             }
-            int b0 = j;
-            while (j < n && is_idchar(target[j])) j++;
-            if (j > b0) {
-                std::string b = target.substr(b0, j - b0);
-                std::unordered_map<std::string,std::string>::iterator it = cap.find(b);
+            if (has_name) {
+                std::unordered_map<std::string,std::string>::iterator it = cap.find(name);
                 if (it != cap.end()) {
-                    std::string val = it->second;
-                    if (depth > 0) { std::string tv; if (tcllang_apply_core(val, tv, depth - 1)) val = tv; }
-                    o += val;
-                    i = j;
+                    const std::string &val = it->second;
+                    std::string tv;
+                    if (depth > 0 && !val.empty() && tcllang_apply_core(val, tv, depth - 1))
+                        o += tv;
+                    else
+                        o += val;
+                    i = next_i;
                     continue;
                 }
-                o.push_back(target[i]); i++; continue;
             }
         }
         o.push_back(target[i]);
