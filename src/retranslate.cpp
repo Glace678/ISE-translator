@@ -380,6 +380,16 @@ extern "C" int iseln_lang_idx(void);
 extern "C" const char *dict_reverse_to_en_any(const char *native);
 extern "C" const char *dict_lookup(const char *s);
 
+static int rfind_wchar(const wchar_t *w, int from, wchar_t ch)
+{
+    for (int i = from; i >= 0; --i) {
+        if (w[i] == ch) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 /* During a language switch the main window momentarily composes the active
    document caption as two bracketed titles joined by " - ", e.g.
    "... - [Design Summary] - [设计摘要]". The old-language bracket must be
@@ -390,14 +400,22 @@ static void normalize_caption(wchar_t *w)
     if (!w || !w[0]) return;
     int n = lstrlenW(w);
     /* last two non-nested bracket spans */
-    int r2 = -1; for (int i = n - 1; i >= 0; --i) if (w[i] == L']') { r2 = i; break; }
-    if (r2 <= 0) return;
-    int l2 = -1; for (int i = r2 - 1; i >= 0; --i) if (w[i] == L'[') { l2 = i; break; }
-    if (l2 <= 0) return;
-    int r1 = -1; for (int i = l2 - 1; i >= 0; --i) if (w[i] == L']') { r1 = i; break; }
-    if (r1 <= 0) return;
-    int l1 = -1; for (int i = r1 - 1; i >= 0; --i) if (w[i] == L'[') { l1 = i; break; }
-    if (l1 < 0) return;
+    int r2 = rfind_wchar(w, n - 1, L']');
+    if (r2 <= 0) {
+        return;
+    }
+    int l2 = rfind_wchar(w, r2 - 1, L'[');
+    if (l2 <= 0) {
+        return;
+    }
+    int r1 = rfind_wchar(w, l2 - 1, L']');
+    if (r1 <= 0) {
+        return;
+    }
+    int l1 = rfind_wchar(w, r1 - 1, L'[');
+    if (l1 < 0) {
+        return;
+    }
 
     wchar_t b1[160], b2[160];
     int k1 = r1 - l1 - 1; if (k1 > 159) k1 = 159;
@@ -446,24 +464,27 @@ static void normalize_caption(wchar_t *w)
 
     /* Decide which to keep: target==0 English -> keep the English bracket;
        target!=0 native -> keep the native bracket. */
-    int keepB2 = (target == 0) ? (nativeIsB2 == 0) : (nativeIsB2 == 1);
+    bool want_native = (target != 0);
+    bool native_is_b2 = (nativeIsB2 == 1);
+    bool keep_b2 = (want_native == native_is_b2);
     /* If both brackets happen to be the same language, the pair check above
        already rejected it; here we only act on a confirmed EN<->native pair. */
     wchar_t out[600];
     int oi = 0;
     auto put = [&](int a, int bex) {
-        for (int i = a; i < bex && oi < 599; ++i) out[oi++] = w[i];
+        for (int i = a; i < bex && oi < 599; ++i) {
+            out[oi++] = w[i];
+        }
     };
-    if (keepB2) {
+    if (keep_b2) {
         /* drop b1 and the separator: prefix through l1, then b2..end */
         put(0, l1);
         put(l2, r2 + 1);
-        for (int i = r2 + 1; i < n && oi < 599; ++i) out[oi++] = w[i];
     } else {
         /* keep b1, drop separator and b2 */
         put(0, r1 + 1);
-        for (int i = r2 + 1; i < n && oi < 599; ++i) out[oi++] = w[i];
     }
+    put(r2 + 1, n);
     out[oi] = 0;
     if (oi > 0) {
         memcpy(w, out, (oi + 1) * sizeof(wchar_t));
