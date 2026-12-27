@@ -424,12 +424,14 @@ static int pat_tokenize(const char *t, PTok *tk, int maxt)
     return n;
 }
 
-static int pat_match(const char *tmpl, const char *text, PCap *caps, int *ncap)
+static int pat_match_prefix(const char *tmpl, const char *text, int start,
+                            PCap *caps, int *ncap, int *pend)
 {
     PTok tk[96];
     int nt = pat_tokenize(tmpl, tk, 96);
     if (!nt) return 0;
-    int pos = 0, tlen = (int)strlen(text);
+    int tlen = (int)strlen(text);
+    int pos = start;
     *ncap = 0;
     for (int ti = 0; ti < nt; ++ti) {
         if (!tk[ti].isph) {
@@ -465,7 +467,37 @@ static int pat_match(const char *tmpl, const char *text, PCap *caps, int *ncap)
             ti = r - 1;
         }
     }
-    return pos == tlen;
+    *pend = pos;
+    return 1;
+}
+
+static int pat_match(const char *tmpl, const char *text, PCap *caps, int *ncap)
+{
+    int endp = 0;
+    return pat_match_prefix(tmpl, text, 0, caps, ncap, &endp) && text[endp] == '\0';
+}
+
+static char *pat_rebuild_into(const char *out_tmpl, const char *text,
+                              const PCap *caps, int ncap, char *buf, int cap)
+{
+    int L = (int)strlen(out_tmpl), o = 0, i = 0;
+    while (i < L && o < cap - 1) {
+        if (out_tmpl[i] == '%' && i + 1 < L &&
+            isalnum((unsigned char)out_tmpl[i+1])) {
+            char ph = out_tmpl[i+1];
+            const PCap *cp = NULL;
+            for (int c = 0; c < ncap; ++c) if (caps[c].ph == ph) { cp = &caps[c]; break; }
+            if (cp) {
+                for (int z = 0; z < cp->len && o < cap - 1; ++z)
+                    buf[o++] = text[cp->off + z];
+                i += 2;
+                continue;
+            }
+        }
+        buf[o++] = out_tmpl[i++];
+    }
+    buf[o] = 0;
+    return buf;
 }
 
 static char g_pat_buf[2][2048];
@@ -474,23 +506,8 @@ static int  g_pat_slot = 0;
 static const char *pat_rebuild(const char *out_tmpl, const char *text,
                                const PCap *caps, int ncap)
 {
-    char *out = g_pat_buf[g_pat_slot & 1]; g_pat_slot++;
-    int L = (int)strlen(out_tmpl), o = 0, i = 0;
-    while (i < L && o < 2040) {
-        if (out_tmpl[i] == '%' && i + 1 < L &&
-            isalnum((unsigned char)out_tmpl[i+1])) {
-            char ph = out_tmpl[i+1];
-            const PCap *cp = NULL;
-            for (int c = 0; c < ncap; ++c) if (caps[c].ph == ph) { cp = &caps[c]; break; }
-            if (cp) {
-                for (int z = 0; z < cp->len && o < 2040; ++z) out[o++] = text[cp->off + z];
-                i += 2; continue;
-            }
-        }
-        out[o++] = out_tmpl[i++];
-    }
-    out[o] = 0;
-    return out;
+    char *out = g_pat_buf[(g_pat_slot++) & 1];
+    return pat_rebuild_into(out_tmpl, text, caps, ncap, out, 2041);
 }
 
 static const char *dict_pattern_lookup(const char *s, int li)
@@ -531,65 +548,6 @@ static const char *dict_reverse_pattern(const char *native, int li)
    fragments joined with the target language's typography (space for
    space-separated languages, nothing for Chinese/Japanese). ------------- */
 static int target_uses_space(int li) { return !(li == 1 || li == 9); }
-
-static int pat_match_prefix(const char *tmpl, const char *text, int start,
-                            PCap *caps, int *ncap, int *pend)
-{
-    PTok tk[96];
-    int nt = pat_tokenize(tmpl, tk, 96);
-    if (!nt) return 0;
-    int tlen = (int)strlen(text);
-    int pos = start;
-    *ncap = 0;
-    for (int ti = 0; ti < nt; ++ti) {
-        if (!tk[ti].isph) {
-            if (pos + tk[ti].len > tlen) return 0;
-            if (strncmp(text + pos, tmpl + tk[ti].off, tk[ti].len) != 0) return 0;
-            pos += tk[ti].len;
-        } else {
-            const char *nlit = NULL; int nlen = 0;
-            int r = ti;
-            while (r < nt && tk[r].isph) ++r;
-            if (r < nt) { nlit = tmpl + tk[r].off; nlen = tk[r].len; }
-            int span;
-            if (!nlit) {
-                span = tlen - pos;
-            } else {
-                const char *hit = NULL;
-                for (int k = pos; k + nlen <= tlen; ++k)
-                    if (strncmp(text + k, nlit, nlen) == 0) { hit = text + k; break; }
-                if (!hit) return 0;
-                span = (int)(hit - (text + pos));
-            }
-            if (span < 0) return 0;
-            for (int z = ti; z < r; ++z)
-                if (*ncap < 24) { caps[*ncap].ph = tk[z].ph;
-                    caps[*ncap].off = pos; caps[*ncap].len = span; ++(*ncap); }
-            pos += span;
-            ti = r - 1;
-        }
-    }
-    *pend = pos;
-    return 1;
-}
-
-static char *pat_rebuild_into(const char *out_tmpl, const char *text,
-                              const PCap *caps, int ncap, char *buf, int cap)
-{
-    int L = (int)strlen(out_tmpl), o = 0, i = 0;
-    while (i < L && o < cap - 1) {
-        if (out_tmpl[i] == '%' && i + 1 < L &&
-            isalnum((unsigned char)out_tmpl[i+1])) {
-            char ph = out_tmpl[i+1]; const PCap *cp = NULL;
-            for (int c = 0; c < ncap; ++c) if (caps[c].ph == ph) { cp = &caps[c]; break; }
-            if (cp) { for (int z = 0; z < cp->len && o < cap - 1; ++z)
-                        buf[o++] = text[cp->off + z]; i += 2; continue; }
-        }
-        buf[o++] = out_tmpl[i++];
-    }
-    buf[o] = 0;
-    return buf;
-}
 
 /* M[i] = templates to match (in the source language), T[i] = targets. */
 static const char *dict_composite_x(const char *text, int n,
