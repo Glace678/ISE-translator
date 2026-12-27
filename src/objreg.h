@@ -17,7 +17,7 @@ enum {
 
 /* Called from each setter detour with the incoming (English/ASCII) source. */
 void objreg_register(void *obj, int kind, int col,
-                     const char *en_utf8, void *parentQObj);
+                     const char *en_utf8);
 
 /* Remove every entry owned by a dying QObject (called from the event filter
    on QEvent::Destroy). Safe: touches only our own array. */
@@ -28,9 +28,6 @@ void objreg_on_object_destroyed(void *qobj);
    recorded ASCII source verbatim. Tree/table items are skipped here (restored
    by the livetrans live traversal). */
 void objreg_replay(void);
-
-/* Build the one-time event-filter QObject singleton (GUI thread, lazy). */
-void objreg_ensure_filter(void);
 
 /* Called once from the WH_GETMESSAGE callback: marks the GUI thread, creates
    the filter QObject on it and retrofits existing registrations. */
