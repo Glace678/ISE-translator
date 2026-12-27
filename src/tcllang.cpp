@@ -184,12 +184,21 @@ static void tokenize(const std::string &d, std::vector<Seg> &seg)
     if (!lit.empty()) { Seg s; s.var = false; s.text = lit; seg.push_back(s); }
 }
 
-static std::string strip_nls(const std::string &s)
+static void strip_nl(const std::string &s, std::string &core, size_t &lead, size_t &trail)
 {
-    int a = 0, b = (int)s.size();
+    size_t a = 0, b = s.size();
     while (a < b && (s[a] == '\n' || s[a] == '\r')) a++;
     while (b > a && (s[b-1] == '\n' || s[b-1] == '\r')) b--;
-    return s.substr(a, b - a);
+    lead = a; trail = s.size() - b;
+    core = s.substr(a, b - a);
+}
+
+static std::string strip_nls(const std::string &s)
+{
+    std::string core;
+    size_t lead = 0, trail = 0;
+    strip_nl(s, core, lead, trail);
+    return core;
 }
 
 static void clear_data(void)
@@ -423,14 +432,34 @@ static std::string splice(const std::string &target,
     return o;
 }
 
-static void strip_nl(const std::string &s, std::string &core, int &lead, int &trail)
+static bool lookup_exact_preserve_nl(
+    const std::unordered_map<std::string, std::string> &tbl,
+    const std::string &in,
+    std::string &out,
+    std::string *core_out = nullptr,
+    size_t *lead_out = nullptr,
+    size_t *trail_out = nullptr)
 {
-    lead = 0; trail = 0;
-    int a = 0, b = (int)s.size();
-    while (a < b && (s[a] == '\n' || s[a] == '\r')) a++;
-    while (b > a && (s[b-1] == '\n' || s[b-1] == '\r')) b--;
-    lead = a; trail = (int)s.size() - b;
-    core = s.substr(a, b - a);
+    std::unordered_map<std::string, std::string>::const_iterator it = tbl.find(in);
+    if (it != tbl.end()) {
+        out = it->second;
+        return true;
+    }
+
+    size_t lead = 0, trail = 0;
+    std::string core;
+    strip_nl(in, core, lead, trail);
+    if (core_out) *core_out = core;
+    if (lead_out) *lead_out = lead;
+    if (trail_out) *trail_out = trail;
+    if (core.empty()) return false;
+
+    it = tbl.find(core);
+    if (it != tbl.end()) {
+        out = std::string(lead, '\n') + it->second + std::string(trail, '\n');
+        return true;
+    }
+    return false;
 }
 
 static bool try_dynamic(const std::vector<int> &v, const std::string &core,
@@ -471,23 +500,11 @@ static bool tcllang_apply_core(const std::string &in, std::string &out, int dept
 {
     if (g_loaded_lang <= 0 || in.empty()) return false;
 
-    {
-        std::unordered_map<std::string,std::string>::const_iterator it = g_exact.find(in);
-        if (it != g_exact.end()) { out = it->second; return true; }
-    }
-
-    int lead = 0, trail = 0;
+    size_t lead = 0, trail = 0;
     std::string core;
-    strip_nl(in, core, lead, trail);
+    if (lookup_exact_preserve_nl(g_exact, in, out, &core, &lead, &trail))
+        return true;
     if (core.empty()) return false;
-
-    {
-        std::unordered_map<std::string,std::string>::const_iterator it = g_exact.find(core);
-        if (it != g_exact.end()) {
-            out = std::string(lead, '\n') + it->second + std::string(trail, '\n');
-            return true;
-        }
-    }
 
     std::string translated;
     bool hit = false;
@@ -545,19 +562,11 @@ extern "C" int tcllang_apply(const char *in, char *out, int cap)
 extern "C" int tcllang_apply_exact(const char *in, char *out, int cap)
 {
     if (!in || !out || cap <= 0 || g_loaded_lang <= 0) return 0;
-    std::string s(in);
-    std::unordered_map<std::string,std::string>::const_iterator it = g_exact.find(s);
-    if (it == g_exact.end()) {
-        int lead = 0, trail = 0; std::string core;
-        strip_nl(s, core, lead, trail);
-        it = g_exact.find(core);
-        if (it == g_exact.end()) return 0;
-        std::string o = std::string(lead,'\n') + it->second + std::string(trail,'\n');
-        if ((int)o.size()+1 > cap) return 0;
-        memcpy(out, o.data(), o.size()); out[o.size()]=0; return 1;
-    }
-    if ((int)it->second.size()+1 > cap) return 0;
-    memcpy(out, it->second.data(), it->second.size()); out[it->second.size()]=0;
+    std::string o;
+    if (!lookup_exact_preserve_nl(g_exact, std::string(in), o)) return 0;
+    if ((int)o.size() + 1 > cap) return 0;
+    memcpy(out, o.data(), o.size());
+    out[o.size()] = 0;
     return 1;
 }
 
@@ -571,18 +580,10 @@ extern "C" const char *tcllang_reverse_to_en(const char *native, int from_lang)
 {
     static std::string s_hold;
     if (!native || from_lang < 1 || from_lang >= 10) return NULL;
-    std::string s(native);
-    std::unordered_map<std::string,std::string>::const_iterator it =
-        g_rev_exact[from_lang].find(s);
-    if (it == g_rev_exact[from_lang].end()) {
-        int lead = 0, trail = 0; std::string core;
-        strip_nl(s, core, lead, trail);
-        it = g_rev_exact[from_lang].find(core);
-        if (it == g_rev_exact[from_lang].end()) return NULL;
-        s_hold = std::string(lead, '\n') + it->second + std::string(trail, '\n');
-        return s_hold.c_str();
-    }
-    s_hold = it->second;
+    std::string o;
+    if (!lookup_exact_preserve_nl(g_rev_exact[from_lang], std::string(native), o))
+        return NULL;
+    s_hold.swap(o);
     return s_hold.c_str();
 }
 
