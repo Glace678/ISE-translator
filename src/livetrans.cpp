@@ -298,6 +298,17 @@ static int chain_has(const ClassChain *ci, const char *cls)
     return 0;
 }
 
+static const char *chain_label(const ClassChain *ci, int ok)
+{
+    if (!ok) {
+        return "NOCHAIN";
+    }
+    if (ci->nm[0]) {
+        return ci->nm[0];
+    }
+    return "?";
+}
+
 
 /* Per-vtable caches. All live instances of the same dynamic class share one
    vtable pointer, so the expensive VirtualQuery / GetModuleHandleEx /
@@ -2166,7 +2177,7 @@ static void dump_tree(void *obj, int depth)
     if (!obj || depth > 30 || g_dump_lines > 20000) return;
     ClassChain ci;
     int okc = get_chain(obj, &ci);
-    const char *d = okc ? (ci.nm[0] ? ci.nm[0] : "?") : "NOCHAIN";
+    const char *d = chain_label(&ci, okc);
     char tbuf[300]; tbuf[0] = 0;
     if (okc) {
         const char *pp = (chain_has(&ci, "QGroupBox") || chain_has(&ci, "QMenu"))
@@ -2349,7 +2360,8 @@ static void livetrans_geom_find(long px, long py)
         geom_xywh(obj, x, y, w, h);
         ax += x; ay += y;
         ClassChain ci;
-        const char *cn = get_chain(obj, &ci) ? (ci.nm[0] ? ci.nm[0] : "?") : "NOCHAIN";
+        int okc = get_chain(obj, &ci);
+        const char *cn = chain_label(&ci, okc);
         std::string txt, ttl, tip;
         read_prop(obj, "text", txt);
         read_prop(obj, "title", ttl);
@@ -2379,7 +2391,6 @@ extern "C" void livetrans_geom_probe(void)
     if (buf[0] == 'F' && buf[1] == 'I' && buf[2] == 'N' && buf[3] == 'D') {
         DeleteFileA(gp);
         long fx = 0, fy = 0;
-        char seps[128];
         int got = sscanf(buf, "FIND %ld %ld", &fx, &fy);
         if (got == 2) {
             if (setjmp(g_twread_jmp) == 0) {
@@ -2391,7 +2402,6 @@ extern "C" void livetrans_geom_probe(void)
                 g_twread_active = 0;
             }
         }
-        (void)seps;
         return;
     }
     unsigned long long val = 0;
@@ -2441,8 +2451,8 @@ extern "C" void livetrans_request_dump(void)
             void *t2 = tops.at(ti);
             if (!t2) continue;
             ClassChain tci;
-            const char *tn = get_chain(t2, &tci) ? (tci.nm[0] ? tci.nm[0] : "?")
-                                                 : "NOCHAIN";
+            int okc = get_chain(t2, &tci);
+            const char *tn = chain_label(&tci, okc);
             flog("TREEDUMP top[%d] cls=%s obj=%p", ti, tn, t2);
             dump_tree(t2, 0);
         }
