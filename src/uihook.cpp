@@ -207,10 +207,10 @@ static void objreg_maybe_register(void *self, int kind, int col,
         if ((unsigned char)*p >= 0x80) return;       /* not English/ASCII */
     const char *real = dict_sanitize_en(u);
     if (real && *real && lstrcmpA(real, u) != 0) {
-        objreg_register(self, kind, col, real, self);
+        objreg_register(self, kind, col, real);
         return;
     }
-    objreg_register(self, kind, col, u, self);
+    objreg_register(self, kind, col, u);
 }
 
 /* Shape 1: (this, const QString*) */

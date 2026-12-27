@@ -109,7 +109,6 @@ static long __cdecl our_event_filter(void *self, void *watched, void *ev)
         }
         if (type == 16) {           /* QEvent::Destroy */
             ++g_destroy_count;
-            extern void objreg_on_object_destroyed(void *qobj);
             objreg_on_object_destroyed(watched);
         } else if (type == 17) {    /* QEvent::Show */
             ++g_show_count;
@@ -234,14 +233,6 @@ void objreg_attach_gui_thread(void)
     }
 }
 
-/* Legacy name: build the filter lazily, but only when on the GUI thread. */
-void objreg_ensure_filter(void)
-{
-    if (g_gui_tid && GetCurrentThreadId() != g_gui_tid) return;
-    if (!g_gui_tid) g_gui_tid = GetCurrentThreadId();
-    create_filter();
-}
-
 /* True when `b` equals `a` with all '&' removed (accelerator-stripped twin). */
 static int accel_twin(const char *a, const char *b)
 {
@@ -257,7 +248,7 @@ static int accel_twin(const char *a, const char *b)
 
 /* ---- registration ------------------------------------------------------- */
 void objreg_register(void *obj, int kind, int col,
-                     const char *en_utf8, void *parentQObj)
+                     const char *en_utf8)
 {
     if (!obj || !en_utf8 || !*en_utf8) return;
 
@@ -265,7 +256,6 @@ void objreg_register(void *obj, int kind, int col,
        late ISE re-render) is never the "original". */
     if (!is_ascii(en_utf8)) return;
 
-    (void)parentQObj;
     if (!g_ent) {
         g_cap = 4096;
         g_ent = (RegEnt *)malloc(sizeof(RegEnt) * g_cap);
@@ -318,13 +308,11 @@ void objreg_register(void *obj, int kind, int col,
 void objreg_on_object_destroyed(void *qobj)
 {
     if (!qobj || !g_ent) return;
-    int w = 0;
     for (int i = 0; i < g_n; ) {
         if (g_ent[i].obj == qobj) {
             free(g_ent[i].en);
             for (int j = i; j + 1 < g_n; ++j) g_ent[j] = g_ent[j + 1];
             --g_n;
-            ++w;
         } else {
             ++i;
         }
@@ -370,7 +358,6 @@ static const char *expect_class(int kind)
    Every Qt call is inside the VEH/setjmp guard. */
 static bool obj_alive(void *obj, int kind)
 {
-    if (kind == OBJ_TREEITEM || kind == OBJ_TABLEITEM) return false;
     if (!mem_readable(obj)) return false;
     /* vtable pointer check */
     void **vt = *(void ***)obj;
