@@ -725,7 +725,6 @@ void translator_ensure(void)
     }
 
     g_lang = iseln_lang_idx();
-    iseln_lang_refresh(g_lang);
     tcllang_set_lang(g_lang);
     flog("initial language=%d", g_lang);
 
@@ -1148,12 +1147,6 @@ static void build_indexes(void)
     };
 
     for (int li = 0; li < 10; ++li) {
-        g_fwd[li].clear();
-        g_rev[li].clear();
-        g_fwd_norm[li].clear();
-        g_rev_norm[li][0].clear();
-        g_rev_norm[li][1].clear();
-        g_rev_prefix[li].clear();
         for (int i = 0; i < ex_n[li]; ++i) {
             if (ex_src[li][i] && ex_dst[li][i]) {
                 g_fwd[li][std::string(ex_src[li][i])] = ex_dst[li][i];
