@@ -19,7 +19,6 @@ extern "C" void tiphook_rerender(void);
 extern "C" int livetrans_retranslate(void);
 extern "C" void livetrans_capture_sources(void);
 void installer_retranslate(void);
-extern "C" void installer_sweep_all(void);
 extern "C" void installer_refresh_menubar(void);
 
 /* Deferred live traversal: retranslate_all sets this flag; a 220ms timer
@@ -596,9 +595,6 @@ void retranslate_all(void)
         extern void installer_retranslate_language_menu(void);
         s_rt_step = 41;
         installer_retranslate_language_menu();
-        /* 4c. Recursive menu sweep, language-aware (restores English at 0). */
-        s_rt_step = 42;
-        installer_sweep_all();
     }
     ST("step4_installer"); trk(0x4004,0);
     flog("RT step5 refresh_menubar...");

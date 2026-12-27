@@ -216,16 +216,6 @@ static void sweep_menu(void *menu, int depth)
 static void build_language_menu(void *helpMenu);
 static void *help_menu_from_menubar(void *mb);
 
-extern "C" void installer_sweep_all(void)
-{
-    /* DIAGNOSTIC: periodic menubar sweep disabled to isolate silent kill. */
-    return;
-    /* Language-aware, including English: sweep_menu reverse-looks-up the
-       English source at lang 0. */
-    if (!g_main_mb) return;
-    sweep_menu(g_main_mb, 0);
-}
-
 /* Sweep one specific popup menu the moment it is shown (hooked from
    QMenu::popup). Covers lazily-populated menus whose items are only
    inserted on aboutToShow (e.g. MruFileListMenu "&Recent Files" and
@@ -260,20 +250,6 @@ extern "C" void installer_sweep_one(void *menu)
     }
 }
 
-/* H-1: background-thread sweep relay. The bootstrap thread must NOT touch Qt
-   objects; it only raises this flag. The GUI thread (getmsg_proc in hook.cpp)
-   drains it by calling installer_sweep_all() here. */
-extern "C" {
-volatile LONG g_pending_sweep = 0;
-}
-
-extern "C" void installer_drain_sweep(void)
-{
-    if (InterlockedExchange(&g_pending_sweep, 0) == 0) return;
-    flog("drain pending menu sweep on GUI thread");
-    installer_sweep_all();
-}
-
 /* Force the native Win32 menubar (HMENU) to rebuild after a language switch. */
 extern "C" void installer_refresh_menubar(void)
 {
@@ -281,17 +257,6 @@ extern "C" void installer_refresh_menubar(void)
     if (g_qt.widget_hide) g_qt.widget_hide(g_main_mb);
     if (g_qt.widget_show) g_qt.widget_show(g_main_mb);
 }
-
-/* R-02: sweep menu translations on ALL QMainWindow menubars (>=5 items),
-   including iMPACT and other tools. Language submenu injection remains
-   restricted to the PN main window (>=9 + Help) via qt_find_main_menubar. */
-extern "C" void installer_sweep_all_menus(void)
-{
-    /* Disabled: top-level QMenu title sweep caused crashes in iMPACT process.
-       Top-level Operations/Debug menu titles remain a known limitation (R-02). */
-    (void)0;
-}
-
 
 /* Qt-based main window location, class-name agnostic. The Project Navigator
    main window is a QMainWindow (the Clip hosting framework; its concrete
