@@ -218,12 +218,48 @@ extern "C" void tcllang_set_lang(int li)
 
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) { g_loaded_lang = li; return; }
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        flog_err("tcllang open failed lang=%d (%s) err=%lu",
+                 li, g_code[li], (unsigned long)err);
+        return;
+    }
     DWORD size = GetFileSize(h, NULL);
-    if (size == INVALID_FILE_SIZE || size > 8 * 1024 * 1024) { CloseHandle(h); g_loaded_lang = li; return; }
+    if (size == INVALID_FILE_SIZE || size > 8 * 1024 * 1024) {
+        DWORD err = (size == INVALID_FILE_SIZE) ? GetLastError() : 0;
+        CloseHandle(h);
+        flog_err("tcllang size check failed lang=%d (%s) size=%lu err=%lu",
+                 li, g_code[li], (unsigned long)size, (unsigned long)err);
+        return;
+    }
     char *data = (char *)malloc(size + 1);
+    if (!data) {
+        CloseHandle(h);
+        flog_err("tcllang alloc failed lang=%d (%s) bytes=%lu",
+                 li, g_code[li], (unsigned long)(size + 1));
+        return;
+    }
     DWORD rd = 0;
-    ReadFile(h, data, size, &rd, NULL);
+    BOOL read_ok = TRUE;
+    while (rd < size) {
+        DWORD chunk = 0;
+        if (!ReadFile(h, data + rd, size - rd, &chunk, NULL)) {
+            read_ok = FALSE;
+            break;
+        }
+        if (chunk == 0) {
+            break;
+        }
+        rd += chunk;
+    }
+    if (!read_ok || rd < size) {
+        DWORD err = read_ok ? 0 : GetLastError();
+        CloseHandle(h);
+        free(data);
+        flog_err("tcllang read failed lang=%d (%s) expected=%lu read=%lu err=%lu",
+                 li, g_code[li], (unsigned long)size, (unsigned long)rd, (unsigned long)err);
+        return;
+    }
     CloseHandle(h);
     data[rd] = 0;
 
