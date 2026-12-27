@@ -49,7 +49,6 @@ static bool s_ensured = false;
 static DWORD s_last_sweep = 0;
 static long s_msg_cnt = 0;
 static bool s_cit_reg = false;
-static bool s_cit_logged = false;
 
 /* forward decls for the heartbeat re-eval (defined further below) */
 struct FindCtx {
@@ -345,36 +344,26 @@ static DWORD WINAPI heartbeat_thread(LPVOID)
                 cur_area = (r.right - r.left) * (r.bottom - r.top);
                 if (cur_area > 20000) cur_bad = 0;   /* plausible main window */
             }
-            if (!cur_bad) {
-                /* Even if the current window is plausible, a clearly larger
-                   visible top-level (e.g. the real ISim main frame replacing
-                   a splash/placeholder) should take over so the heartbeat
-                   subclass and switch files target the right window. */
-                FindCtx ctx; ctx.pid = GetCurrentProcessId();
-                ctx.best = NULL; ctx.best_area = 0; ctx.best_tid = 0; ctx.candidates = 0;
-                EnumWindows(enum_top, (LPARAM)&ctx);
-                if (ctx.best && ctx.best != cur && ctx.best_area > cur_area + 40000) {
-                    flog("HB reeval: larger hwnd=%p area=%ld -> new hwnd=%p area=%ld tid=%lu",
-                         (void*)cur, cur_area, (void*)ctx.best, (long)ctx.best_area, ctx.best_tid);
-                    g_main_hwnd = ctx.best;
-                    g_main_tid  = ctx.best_tid;
-                    InterlockedExchange(&g_hb_subclassed, 0);
-                    hook_init();
-                }
-            }
-            if (cur_bad) {
-                FindCtx ctx; ctx.pid = GetCurrentProcessId();
-                ctx.best = NULL; ctx.best_area = 0; ctx.best_tid = 0; ctx.candidates = 0;
-                EnumWindows(enum_top, (LPARAM)&ctx);
-                if (ctx.best && ctx.best != cur) {
+            FindCtx ctx;
+            ctx.pid = GetCurrentProcessId();
+            ctx.best = NULL;
+            ctx.best_area = 0;
+            ctx.best_tid = 0;
+            ctx.candidates = 0;
+            EnumWindows(enum_top, (LPARAM)&ctx);
+            if (ctx.best && ctx.best != cur && (cur_bad || ctx.best_area > cur_area + 40000)) {
+                if (cur_bad) {
                     flog("HB reeval: old hwnd=%p -> new hwnd=%p tid=%lu",
                          (void*)cur, (void*)ctx.best, ctx.best_tid);
-                    g_main_hwnd = ctx.best;
-                    g_main_tid  = ctx.best_tid;
-                    /* re-install subclass on the new window; hooks re-hook via hook_init */
-                    InterlockedExchange(&g_hb_subclassed, 0);
-                    hook_init();
+                } else {
+                    flog("HB reeval: larger hwnd=%p area=%ld -> new hwnd=%p area=%ld tid=%lu",
+                         (void*)cur, cur_area, (void*)ctx.best, (long)ctx.best_area, ctx.best_tid);
                 }
+                g_main_hwnd = ctx.best;
+                g_main_tid  = ctx.best_tid;
+                /* re-install subclass on the new window; hooks re-hook via hook_init */
+                InterlockedExchange(&g_hb_subclassed, 0);
+                hook_init();
             }
         }
         HWND h = g_main_hwnd;
