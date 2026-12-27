@@ -48,50 +48,13 @@ static volatile int g_in_fullwalk = 0;
 
 static const char *cur_class(void *obj)
 {
-    if (!g_qt.qobject_metaObject || !g_qt.className || !g_qt.qobject_metaObject) return NULL;
+    if (!g_qt.qobject_metaObject || !g_qt.className) {
+        return NULL;
+    }
     g_tw_stage = "metaObject";
     void *mo = g_qt.qobject_metaObject(obj);
     if (!mo) return NULL;
     return g_qt.className(mo);
-}
-
-static int readable(const void *p, size_t n);
-static int is_code_ptr(const void *p);
-
-static int is_a(void *obj, const char *cls)
-{
-    g_tw_stage = cls;
-    if (!obj || !cls) return 0;
-    /* Resolve the metaObject pointer (vtable slot 0, validated to live in a
-       loaded module) then walk the static metaObject chain by READS only.
-       QObject::inherits() performs indirect calls through QMetaObject
-       function pointers; for objects whose metaObject is heap-allocated
-       (dynamics/3rd-party) that jumps into a heap address and crashes.
-       Manual superdata walk does the same class-name test with no calls. */
-    if (!readable(obj, sizeof(void*))) return 0;
-    void **vt = *(void***)obj;
-    if (!readable(vt, sizeof(void*))) return 0;
-    void *slot0 = vt[0];
-    if (!is_code_ptr(slot0)) return 0;
-    HMODULE m = NULL;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (wchar_t*)slot0, &m) || !m)
-        return 0;
-    /* slot0 is executable module code; the call is covered by the setjmp/VEH
-       guard around traverse_widgets. */
-    void *mo = ((void*(*)(void*))slot0)(obj);
-    for (int i = 0; i < 32 && mo; ++i) {
-        if (!readable(mo, 24)) return 0;
-        if (g_qt.className) {
-            const char *nm = g_qt.className(mo);
-            if (nm && readable(nm, 8)) {
-                if (strncmp(nm, cls, 64) == 0) return 1;
-            }
-        }
-        mo = *(void**)(mo);
-    }
-    return 0;
 }
 
 /* Validate that obj is a live C++ object whose vtable slot 0 (metaObject)
@@ -536,9 +499,7 @@ static int resolve(void *obj, char *out, int outn, const char *cur, const char *
             capture_ascii(cls, cur);
         }
         if (li == 0) {
-            if (strlen(cur) >= (size_t)outn) return 0;
-            strcpy(out, cur);
-            return strcmp(norm.c_str(), normalize_en(cur).c_str()) != 0; /* only & differs */
+            return 0;
         }
         const char *dst = dict_lookup(cur);
         if (dst && dst != cur) {
@@ -638,9 +599,7 @@ static int resolve_indexed(void *obj, int idx, char *out, int outn,
             capture_ascii(cls, cur);
         }
         if (li == 0) {
-            if (strlen(cur) >= (size_t)outn) return 0;
-            strcpy(out, cur);
-            return strcmp(norm.c_str(), normalize_en(cur).c_str()) != 0;
+            return 0;
         }
         const char *dst = dict_lookup(cur);
         if (dst && dst != cur) {
@@ -705,14 +664,6 @@ extern "C" void livetrans_learn_indexed(void *obj, int idx, const char *utf8)
     std::pair<void*,int> key(obj, idx);
     if (g_en_idx.find(key) == g_en_idx.end())
         g_en_idx[key] = std::string(utf8);  /* verbatim, "&" preserved */
-}
-
-/* Public: translate a tab/combo item text using the per-index source logic.
-   Returns 1 and writes the result into *out when it differs. */
-extern "C" int livetrans_resolve_indexed(void *obj, int idx,
-                                         const char *cur, char *out, int outn)
-{
-    return resolve_indexed(obj, idx, out, outn, cur, "Indexed") ? 1 : 0;
 }
 
 /* Translate one named property of obj. */
@@ -1607,10 +1558,9 @@ static void traverse_widgets(void *obj, int depth)
    state. Instead, enqueue the window and sweep it later from a GUI-thread
    ticker (paintEvent / message pump), when construction has settled. ----- */
 
-struct Pending { void *win; DWORD tick; int seq; };
+struct Pending { void *win; DWORD tick; };
 static Pending g_pending[24];
 static int g_pending_n = 0;
-static int g_pending_seq = 0;
 
 /* global re-sweep throttle: same window at most once per 300ms */
 struct Throttle { void *win; DWORD last; };
@@ -1649,13 +1599,11 @@ static void enqueue_window(void *w)
     for (int i = 0; i < g_pending_n; ++i)
         if (g_pending[i].win == w) {
             g_pending[i].tick = GetTickCount();
-            g_pending[i].seq = g_pending_seq++;
             return;
         }
     if (g_pending_n < 24) {
         g_pending[g_pending_n].win = w;
         g_pending[g_pending_n].tick = GetTickCount();
-        g_pending[g_pending_n].seq = g_pending_seq++;
         ++g_pending_n;
     }
 }
@@ -1821,10 +1769,6 @@ extern "C" void livetrans_notify_page(void *w)
    are rebuilt / re-shown *after* the main retranslate must still be reverted;
    deferred show/pump sweeps were previously hard-disabled at lang=0. */
 static volatile DWORD g_switch_revert_until = 0;
-extern "C" void livetrans_note_switch(void)
-{
-    g_switch_revert_until = GetTickCount() + 6000;
-}
 static int switch_revert_active(void)
 {
     DWORD d = g_switch_revert_until - GetTickCount();
