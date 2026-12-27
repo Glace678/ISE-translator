@@ -10,6 +10,7 @@
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
+#include "langcode.h"
 
 extern "C" int iseln_lang_idx(void);
 extern "C" void iseln_lang_refresh(int idx);
@@ -177,10 +178,6 @@ void prefs_save(int idx)
 /* Translation data                                                    */
 /* ------------------------------------------------------------------ */
 
-static const char *g_code[10] = {
-    "en","zh","es","ar","fr","hi","bn","ru","pt","ja"
-};
-
 /* Built-in seed dictionary. External files langs\lang_<code>.txt take
    precedence (UTF-8, one "source=translation" per line, '#' comments). */
 struct TEntry { const char *src; const char *dst[10]; };
@@ -287,7 +284,7 @@ static void load_language_file(int li)
     wchar_t *sl = wcsrchr(root, L'\\');
     if (sl) sl[1] = 0; else root[0] = 0;
     wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%slangs\\lang_%hs.txt", root, g_code[li]);
+    _snwprintf(path, MAX_PATH, L"%slangs\\lang_%hs.txt", root, iseln_short_code(li));
 
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -394,7 +391,7 @@ static void load_language_file(int li)
     ex_src[li] = src;
     ex_dst[li] = dst;
     ex_n[li] = cnt;
-    flog("loaded %d entries from lang_%s.txt", cnt, g_code[li]);
+    flog("loaded %d entries from lang_%s.txt", cnt, iseln_short_code(li));
 }
 
 /* Forward normalized fallback defined below (norm_match strips & / ellipsis). */
@@ -1019,7 +1016,7 @@ static void load_msgcat_file(int li)
     wchar_t *sl = wcsrchr(root, L'\\');
     if (sl) sl[1] = 0; else root[0] = 0;
     wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%stcl_mc\\msgs\\%hs.msg", root, g_code[li]);
+    _snwprintf(path, MAX_PATH, L"%stcl_mc\\msgs\\%hs.msg", root, iseln_short_code(li));
 
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -1046,7 +1043,7 @@ static void load_msgcat_file(int li)
         int len = j - i;
         if (len > 4) {
             char *ks = NULL, *vs = NULL;
-            if (mc_parse_line(data + i, len, g_code[li], &ks, &vs) &&
+            if (mc_parse_line(data + i, len, iseln_short_code(li), &ks, &vs) &&
                 ks && vs && *ks && *vs) {
                 if (cnt == cap) {
                     cap *= 2;
@@ -1069,7 +1066,7 @@ static void load_msgcat_file(int li)
     ex_src[li] = src;
     ex_dst[li] = dst;
     ex_n[li] = cnt;
-    if (added) flog("msgcat %s: merged %d entries", g_code[li], added);
+    if (added) flog("msgcat %s: merged %d entries", iseln_short_code(li), added);
 }
 
 /* Exact-only reverse across all non-English languages (O(1), no fuzzy). */

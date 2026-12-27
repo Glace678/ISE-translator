@@ -7,9 +7,9 @@
 #include "qt4.h"
 #include "qt4sym.h"
 #include "flog.h"
+#include "langcode.h"
 
 extern "C" int iseln_lang_idx(void);
-extern "C" const char *iseln_lang_code(int idx);
 
 /* Redirect QTextBrowser::setSource() for the "Tip of the Day" files so the
    translated overlay is loaded instead of the original:
@@ -70,9 +70,6 @@ static const char *istr(const char *h, const char *n)
     return NULL;
 }
 
-static const char *g_tip_short[10] =
-    {"en","zh","es","ar","fr","hi","bn","ru","pt","ja"};
-
 /* Build the localized tip file path for engpath (.../tips/tipN.html) and lang.
    The stock tips/ directory was overwritten in place by a previous Chinese
    localization, so English is served from tips_en/ and a missing language
@@ -84,12 +81,11 @@ static void tip_resolve(char *out, size_t outsz, const char *engpath, int lang)
     if (!seg) { _snprintf(out, outsz, "%s", engpath); return; }
     size_t pre = (size_t)(seg - engpath);
     char lslash = seg[0], tslash = seg[5];
-    int li = (lang < 0 || lang >= 10) ? 0 : lang;
 
     int n = (int)pre;                                  /* primary tips_<code> */
     memcpy(out, engpath, pre);
     n += _snprintf(out + n, outsz - n, "%ctips_%s%c",
-                   lslash, g_tip_short[li], tslash);
+                   lslash, iseln_short_code(lang), tslash);
     strcpy(out + n, seg + 6);
     if (GetFileAttributesA(out) != INVALID_FILE_ATTRIBUTES) return;
 
