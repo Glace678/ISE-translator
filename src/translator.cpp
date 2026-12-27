@@ -278,6 +278,40 @@ static char *dup_n(const char *s, int n)
     return p;
 }
 
+/* Unescape a quoted token: "" -> " , \" -> " , \\ -> \ , \n/\t/\r. */
+static char *unquote_escaped(const char *s, int n)
+{
+    char *o = (char *)malloc(n + 1);
+    int k = 0;
+    for (int i = 0; i < n; ++i) {
+        char c = s[i];
+        if (c == '\\' && i + 1 < n) {
+            char e = s[i + 1];
+            if (e == 'n') { o[k++] = '\n'; i++; }
+            else if (e == 't') { o[k++] = '\t'; i++; }
+            else if (e == 'r') { o[k++] = '\r'; i++; }
+            else { o[k++] = e; i++; }
+        }
+        else if (c == '"' && i + 1 < n && s[i + 1] == '"') { o[k++] = '"'; i++; }
+        else o[k++] = c;
+    }
+    o[k] = 0;
+    return o;
+}
+
+/* Scan to closing quote in lang_*.txt (supports \ escapes and CSV "" quotes). */
+static const char *scan_lang_quoted_end(const char *p, const char *end)
+{
+    while (p < end) {
+        if (*p == '\\' && p + 1 < end) p += 2;
+        else if (*p == '"') {
+            if (p + 1 < end && p[1] == '"') { p += 2; continue; }
+            break;
+        } else p++;
+    }
+    return p;
+}
+
 static void load_language_file(int li)
 {
     HMODULE self = GetModuleHandleW(L"libPortability.dll");
@@ -304,26 +338,6 @@ static void load_language_file(int li)
     char **src = (char **)malloc(cap * sizeof(char *));
     char **dst = (char **)malloc(cap * sizeof(char *));
 
-    /* Unescape a quoted token: "" -> " , \" -> " , \\ -> \ . */
-    auto unquote = [](const char *s, int n) -> char * {
-        char *o = (char *)malloc(n + 1);
-        int k = 0;
-        for (int i = 0; i < n; ++i) {
-            char c = s[i];
-            if (c == '\\' && i + 1 < n) {
-                char e = s[i + 1];
-                if (e == 'n') { o[k++] = '\n'; i++; }
-                else if (e == 't') { o[k++] = '\t'; i++; }
-                else if (e == 'r') { o[k++] = '\r'; i++; }
-                else { o[k++] = e; i++; }
-            }
-            else if (c == '"' && i + 1 < n && s[i + 1] == '"') { o[k++] = '"'; i++; }
-            else o[k++] = c;
-        }
-        o[k] = 0;
-        return o;
-    };
-
     int i = 0;
     while (i < (int)rd) {
         int j = i;
@@ -333,34 +347,22 @@ static void load_language_file(int li)
             char *ks = NULL, *vs = NULL;
             if (data[i] == '"') {
                 /* Quoted key: find closing quote (respect escapes) */
-                int p = i + 1;
-                while (p < i + len) {
-                    if (data[p] == '\\' && p + 1 < i + len) p += 2;
-                    else if (data[p] == '"') {
-                        if (p + 1 < i + len && data[p + 1] == '"') { p += 2; continue; }
-                        break;
-                    } else p++;
-                }
-                if (p < i + len && data[p] == '"') {
-                    ks = unquote(data + i + 1, p - (i + 1));
-                    int q = p + 1;
-                    while (q < i + len && (data[q] == ' ' || data[q] == '\t')) q++;
-                    if (q < i + len && data[q] == '=') {
+                const char *line = data + i;
+                const char *line_end = line + len;
+                const char *p = scan_lang_quoted_end(line + 1, line_end);
+                if (p < line_end && *p == '"') {
+                    ks = unquote_escaped(line + 1, (int)(p - (line + 1)));
+                    const char *q = p + 1;
+                    while (q < line_end && (*q == ' ' || *q == '\t')) q++;
+                    if (q < line_end && *q == '=') {
                         q++;
-                        while (q < i + len && (data[q] == ' ' || data[q] == '\t')) q++;
-                        if (q < i + len && data[q] == '"') {
-                            int r = q + 1;
-                            while (r < i + len) {
-                                if (data[r] == '\\' && r + 1 < i + len) r += 2;
-                                else if (data[r] == '"') {
-                                    if (r + 1 < i + len && data[r + 1] == '"') { r += 2; continue; }
-                                    break;
-                                } else r++;
-                            }
-                            if (r < i + len && data[r] == '"')
-                                vs = unquote(data + q + 1, r - (q + 1));
-                        } else if (q < i + len) {
-                            vs = dup_n(data + q, i + len - q);
+                        while (q < line_end && (*q == ' ' || *q == '\t')) q++;
+                        if (q < line_end && *q == '"') {
+                            const char *r = scan_lang_quoted_end(q + 1, line_end);
+                            if (r < line_end && *r == '"')
+                                vs = unquote_escaped(q + 1, (int)(r - (q + 1)));
+                        } else if (q < line_end) {
+                            vs = dup_n(q, (int)(line_end - q));
                         }
                     }
                 }
@@ -952,22 +954,15 @@ extern "C" int dict_is_english_key(const char *s)
 /*  2) accent-free foreign values reverse back to English instead of   */
 /*     being mistaken for English sources (hot-switch residual fix).   */
 /* ------------------------------------------------------------------ */
-static char *mc_unquote(const char *s, int n)
+/* Scan to closing quote in msgcat *.msg (supports \ escapes only). */
+static const char *scan_mc_quoted_end(const char *p, const char *end)
 {
-    char *o = (char *)malloc(n + 1);
-    int k = 0;
-    for (int i = 0; i < n; ++i) {
-        char c = s[i];
-        if (c == '\\' && i + 1 < n) {
-            char e = s[i + 1];
-            if (e == 'n') { o[k++] = '\n'; i++; }
-            else if (e == 't') { o[k++] = '\t'; i++; }
-            else if (e == 'r') { o[k++] = '\r'; i++; }
-            else { o[k++] = e; i++; }
-        } else o[k++] = c;
+    while (p < end) {
+        if (*p == '\\' && p + 1 < end) { p += 2; continue; }
+        if (*p == '"') break;
+        p++;
     }
-    o[k] = 0;
-    return o;
+    return p;
 }
 
 /* Parse one line: mcset <lc> "src" "dst"   (returns 1 and fills *ps/*pd) */
@@ -975,37 +970,30 @@ static int mc_parse_line(const char *line, int len, const char *lc,
                          char **ps, char **pd)
 {
     *ps = NULL; *pd = NULL;
-    int i = 0;
-    while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
-    if (i + 6 > len || memcmp(line + i, "mcset ", 6) != 0) return 0;
-    i += 6;
-    while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
+    const char *p = line;
+    const char *end = line + len;
+    while (p < end && (*p == ' ' || *p == '\t')) p++;
+    if (end - p < 6 || memcmp(p, "mcset ", 6) != 0) return 0;
+    p += 6;
+    while (p < end && (*p == ' ' || *p == '\t')) p++;
     /* locale token must match this file's language */
     int ll = (int)strlen(lc);
-    if (i + ll > len || memcmp(line + i, lc, ll) != 0) return 0;
-    i += ll;
-    while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
-    if (i >= len || line[i] != '"') return 0;
+    if (end - p < ll || memcmp(p, lc, ll) != 0) return 0;
+    p += ll;
+    while (p < end && (*p == ' ' || *p == '\t')) p++;
+    if (p >= end || *p != '"') return 0;
     /* src token */
-    int start = ++i;
-    while (i < len) {
-        if (line[i] == '\\' && i + 1 < len) { i += 2; continue; }
-        if (line[i] == '"') break;
-        i++;
-    }
-    if (i >= len) return 0;
-    *ps = mc_unquote(line + start, i - start);
-    i++;
-    while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
-    if (i >= len || line[i] != '"') { free(*ps); *ps = NULL; return 0; }
-    start = ++i;
-    while (i < len) {
-        if (line[i] == '\\' && i + 1 < len) { i += 2; continue; }
-        if (line[i] == '"') break;
-        i++;
-    }
-    if (i >= len) { free(*ps); *ps = NULL; return 0; }
-    *pd = mc_unquote(line + start, i - start);
+    const char *start = ++p;
+    p = scan_mc_quoted_end(p, end);
+    if (p >= end) return 0;
+    *ps = unquote_escaped(start, (int)(p - start));
+    p++;
+    while (p < end && (*p == ' ' || *p == '\t')) p++;
+    if (p >= end || *p != '"') { free(*ps); *ps = NULL; return 0; }
+    start = ++p;
+    p = scan_mc_quoted_end(p, end);
+    if (p >= end) { free(*ps); *ps = NULL; return 0; }
+    *pd = unquote_escaped(start, (int)(p - start));
     return 1;
 }
 
