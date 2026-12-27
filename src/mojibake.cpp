@@ -7,7 +7,6 @@
 #include "mojibake.h"
 
 extern "C" int iseln_lang_idx(void);
-extern "C" const char *iseln_lang_code(int idx);
 const char *dict_lookup(const char *s);
 
 typedef int (WINAPI *fn_MessageBoxW)(HWND, LPCWSTR, LPCWSTR, UINT);

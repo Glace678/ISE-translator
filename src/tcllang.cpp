@@ -24,12 +24,9 @@
 #include <stdio.h>
 #include <algorithm>
 #include "flog.h"
+#include "langcode.h"
 
 extern "C" int iseln_lang_idx(void);
-
-static const char *g_code[10] = {
-    "en","zh","es","ar","fr","hi","bn","ru","pt","ja"
-};
 
 /* ------------------------------------------------------------------ */
 /* Tcl quoted-string escape decoding (source = content inside quotes)  */
@@ -214,7 +211,7 @@ extern "C" void tcllang_set_lang(int li)
     wchar_t *sl = wcsrchr(root, L'\\');
     if (sl) sl[1] = 0; else root[0] = 0;
     wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%stcllang\\tcllang_%hs.txt", root, g_code[li]);
+    _snwprintf(path, MAX_PATH, L"%stcllang\\tcllang_%hs.txt", root, iseln_short_code(li));
 
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);

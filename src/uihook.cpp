@@ -11,6 +11,7 @@
 #include "objreg.h"
 #include "datetime.h"
 #include "retranslate.h"
+#include "langcode.h"
 
 extern "C" int iseln_lang_idx(void);
 extern "C" void retranslate_pump_livetrans(void);
@@ -29,7 +30,6 @@ extern "C" int installer_menu_managed_text(void *act, char *out, int outn);
 extern "C" void tcllang_set_lang(int idx);
 extern "C" int  tcllang_apply(const char *in, char *out, int cap);
 extern "C" int  tcllang_apply_exact(const char *in, char *out, int cap);
-extern "C" const char *iseln_lang_code(int idx);
 extern "C" void installer_sweep_one(void *menu);
 extern "C" void livetrans_sweep_window(void *w);
 extern "C" void livetrans_notify_show(void *w);
@@ -1053,8 +1053,6 @@ static void frags_load(int lang_idx)
     for (int i = 0; i < g_efrag_n; ++i) { free(g_efrag[i].en); free(g_efrag[i].tr); }
     free(g_efrag); g_efrag = NULL; g_efrag_n = 0; g_efrag_code = lang_idx;
     if (lang_idx == 0) return;
-    static const char *code[10] =
-        {"en","zh","es","ar","fr","hi","bn","ru","pt","ja"};
     HMODULE self = GetModuleHandleW(L"libPortability.dll");
     wchar_t root[MAX_PATH];
     DWORD n = GetModuleFileNameW(self, root, MAX_PATH);
@@ -1062,7 +1060,7 @@ static void frags_load(int lang_idx)
     wchar_t *sl = wcsrchr(root, L'\\');
     if (sl) sl[1] = 0; else root[0] = 0;
     wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%sfrags\\frags_%hs.txt", root, code[lang_idx]);
+    _snwprintf(path, MAX_PATH, L"%sfrags\\frags_%hs.txt", root, iseln_short_code(lang_idx));
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE) return;
