@@ -16,9 +16,6 @@ extern void uihook_init(void);
 extern void mojibake_init(void);
 extern bool installer_is_done(void);
 extern void installer_perform(void);
-extern "C" void installer_sweep_all(void);
-extern "C" volatile LONG g_pending_sweep;
-extern "C" void installer_drain_sweep(void);
 
 /* objreg replay crash-escapes: if an AV happens while replaying setters on
    registered (possibly freed) widgets, longjmp back into the replay loop to
@@ -563,18 +560,6 @@ extern "C" void iseln_bootstrap(void)
             }
         }
         Sleep(200);
-    }
-    if (installer_is_done()) {
-        /* Re-sweep the whole menu tree after late plugins (report viewer,
-           editors) have registered their actions. H-1: this background thread
-           must NOT touch QMenuBar/QAction directly. We only raise a flag; the
-           GUI thread (hook.cpp getmsg_proc) drains it via installer_drain_sweep. */
-        static const int waits[] = { 2000, 6000, 12000, 25000, 45000 };
-        for (int k = 0; k < 5; ++k) {
-            Sleep(waits[k]);
-            InterlockedExchange(&g_pending_sweep, 1);
-            flog("menu sweep %d flagged for GUI thread", k);
-        }
     }
     install_purecall_handlers();
     flog("bootstrap finished");

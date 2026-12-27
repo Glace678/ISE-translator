@@ -13,9 +13,6 @@ extern "C" void retranslate_watchdog_tick(void);
 
 extern void installer_try(void);
 extern bool installer_is_done(void);
-extern "C" void installer_sweep_all(void);
-extern "C" void installer_sweep_all_menus(void);
-extern "C" void installer_drain_sweep(void);
 extern "C" int iseln_lang_idx(void);
 extern "C" void livetrans_pump(void);
 extern "C" void cit_register_notify(void);
@@ -32,10 +29,8 @@ extern int g_nvt;
 void translator_ensure(void);
 
 /* The getmessage hook ensures the translator exists as a fallback, drives
-   menu injection, and -- once injection is done -- keeps re-sweeping the
-   whole menu tree (throttled) for the whole lifetime of the app so that
-   actions registered late (report viewer Go Back/Forward, editors) are
-   translated no matter when they appear. The sweep is idempotent. */
+   menu injection, and pumps deferred retranslation / switch requests on the
+   GUI thread. */
 static HHOOK g_msg_hook = NULL;
 static HHOOK g_call_hook = NULL;
 static DWORD g_hooked_tid = 0;
@@ -46,7 +41,6 @@ static HWND    g_hb_subclassed_hwnd = NULL;
 static volatile LONG g_hb_subclassed = 0;
 static volatile LONG g_hb_pumping = 0;
 static bool s_ensured = false;
-static DWORD s_last_sweep = 0;
 static long s_msg_cnt = 0;
 static bool s_cit_reg = false;
 static bool s_cit_logged = false;
@@ -470,8 +464,6 @@ static LRESULT CALLBACK getmsg_proc(int code, WPARAM wp, LPARAM lp)
                 retranslate_watchdog_tick();
             }
         }
-        /* H-1: drain background-thread sweep requests on this GUI thread. */
-        installer_drain_sweep();
         /* v135: deferred show-triggered window sweeps */
         livetrans_pump();
         /* Non-English cold start: wait 1.8 s after installer completion so the
@@ -486,22 +478,6 @@ static LRESULT CALLBACK getmsg_proc(int code, WPARAM wp, LPARAM lp)
         /* Arm a switch that the heartbeat thread detected (runs the timer
            on the GUI thread; primary path is the callwnd pump). */
         gui_consume_switch();
-        if (installer_is_done()) {
-            DWORD now = GetTickCount();
-            if (now - s_last_sweep >= 1500) {
-                s_last_sweep = now;
-                installer_sweep_all();   /* language-aware (incl. EN restore) */
-            }
-        }
-        /* R-02: menu sweep runs independently of language-menu injection,
-           so iMPACT (no PN main window, installer_is_done()==false) also
-           gets its menubar translated. */
-        if (iseln_lang_idx() != 0 && g_qt.ok) {
-            DWORD now2 = GetTickCount();
-            if (now2 - s_last_sweep >= 1500) {
-                installer_sweep_all_menus();
-            }
-        }
         /* CIT iMPACT message-box vtable hook (R-01). The periodic memory/PEB
            scan is ONLY meaningful while libGuiI_Stub.dll (the iMPACT CIT proxy)
            is loaded. In the Project Navigator / other tools it is never loaded
