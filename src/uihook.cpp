@@ -1304,6 +1304,32 @@ static void dump_html_proc(const char *u)
     CloseHandle(h);
 }
 
+/* Run the shared HTML localization pipeline on raw UTF-8 HTML:
+   apply_frags (non-English) -> datetime_rewrite -> count_rewrite -> emptypanel_rewrite.
+   Caller owns the returned heap buffer (free() when done); returns NULL on NULL input or OOM. */
+static char *localize_html_buf(const char *raw, int lang, int *outlen)
+{
+    int len = 0;
+    if (outlen) *outlen = 0;
+    if (!raw) return NULL;
+    char *buf;
+    if (lang == 0) {
+        /* English UI: still normalise dates (ISE emits Chinese-locale dates
+           regardless of our language, so convert them back to English). */
+        buf = _strdup(raw);
+        if (!buf) return NULL;
+        len = (int)strlen(buf);
+    } else {
+        buf = apply_frags(raw, &len);
+        if (!buf) return NULL;
+    }
+    datetime_rewrite(&buf, &len);       /* localize date/time strings */
+    count_rewrite(&buf, &len);          /* localize N Warnings/Infos (M new) */
+    emptypanel_rewrite(&buf, &len);     /* localize empty-panel sentence */
+    if (outlen) *outlen = len;
+    return buf;
+}
+
 static void __cdecl our_setHtml(void *self, const QString *s)
 {
     /* Tip of the Day QTextBrowser is owned exclusively by tiphook (which
@@ -1319,25 +1345,15 @@ static void __cdecl our_setHtml(void *self, const QString *s)
     int lang = iseln_lang_idx();
     html_store(self, u ? u : "", lang);
     dump_html(u ? u : "");
+    if (lang != 0) frags_load(lang);
     int outlen = 0;
-    char *buf;
-    if (lang == 0) {
-        /* English UI: still normalise dates (ISE emits Chinese-locale dates
-           regardless of our language, so convert them back to English). */
-        buf = _strdup(u ? u : "");
-        outlen = (int)strlen(buf);
-    } else {
-        frags_load(lang);
-        buf = apply_frags(u, &outlen);
-    }
-    datetime_rewrite(&buf, &outlen);       /* localize date/time strings */
-    count_rewrite(&buf, &outlen);           /* localize N Warnings/Infos (M new) */
-    emptypanel_rewrite(&buf, &outlen);     /* localize empty-panel sentence */
+    char *buf = localize_html_buf(u ? u : "", lang, &outlen);
+    if (!buf) { orig_setHtml(self, s); return; }
     /* Original HTML table/cell widths are preserved intact (do NOT strip width
        attributes — stripping them caused Design Summary and Help tables to
        overflow horizontally off-screen). */
     dump_html_proc(buf);
-    QString r; g_qt.fromUtf8(&r, buf, -1);
+    QString r; g_qt.fromUtf8(&r, buf, outlen);
     free(buf);
     orig_setHtml(self, &r);
 }
@@ -1362,17 +1378,9 @@ extern "C" void uihook_rerender_html(void)
         if (!g_html[i].raw || !*g_html[i].raw) continue;
         if (g_html[i].last_lang == lang) { live++; continue; }
         int outlen = 0;
-        char *buf;
-        if (lang == 0) {
-            buf = _strdup(g_html[i].raw);
-            outlen = (int)strlen(buf);
-        } else {
-            buf = apply_frags(g_html[i].raw, &outlen);
-        }
-        datetime_rewrite(&buf, &outlen);
-        count_rewrite(&buf, &outlen);
-        emptypanel_rewrite(&buf, &outlen);
-        QString r; g_qt.fromUtf8(&r, buf, -1);
+        char *buf = localize_html_buf(g_html[i].raw, lang, &outlen);
+        if (!buf) continue;
+        QString r; g_qt.fromUtf8(&r, buf, outlen);
         free(buf);
         orig_setHtml(g_html[i].te, &r);
         g_html[i].last_lang = lang;
