@@ -345,7 +345,6 @@ static BOOL CALLBACK fz_enum(HWND h, LPARAM lp)
 static void freeze_begin(void)
 {
     if (g_fz_n) return;
-    g_fz_n = 0;
     EnumWindows(fz_enum, 0);
     g_frozen = 1;
     g_freeze_begin_tick = GetTickCount();
@@ -376,9 +375,7 @@ static void freeze_begin(void)
     flog("freeze begin wins=%d", g_fz_n);
 }
 
-extern "C" int iseln_lang_idx(void);
 extern "C" const char *dict_reverse_to_en_any(const char *native);
-extern "C" const char *dict_lookup(const char *s);
 
 /* During a language switch the main window momentarily composes the active
    document caption as two bracketed titles joined by " - ", e.g.
