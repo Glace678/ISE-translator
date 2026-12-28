@@ -16,7 +16,6 @@ extern "C" const char *dict_reverse_to_en_any(const char *native);
 extern "C" const char *dict_reverse_to_en_smart(const char *native);
 extern "C" const char *dict_reverse_verified(const char *native);
 extern "C" void uihook_cb_set_text_raw(void *self, const QString *q);
-extern "C" const char *tcllang_reverse_to_en(const char *native, int from_lang);
 extern "C" const char *tcllang_reverse_to_en_any(const char *native);
 extern "C" const char *dict_reverse_prefix(const char *native);
 extern "C" const char *objreg_lookup_en(void *obj, int kind, int col);
