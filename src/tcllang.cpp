@@ -491,14 +491,12 @@ static bool tcllang_apply_core(const std::string &in, std::string &out, int dept
 
     std::string translated;
     bool hit = false;
-    if (!core.empty()) {
-        unsigned char k = (unsigned char)core[0];
-        std::unordered_map<char,std::vector<int> >::iterator bit = g_bucket.find((char)k);
-        if (bit != g_bucket.end())
-            hit = try_dynamic(bit->second, core, translated, depth);
-        if (!hit)
-            hit = try_leadvar(core, translated, depth);
-    }
+    unsigned char k = (unsigned char)core[0];
+    std::unordered_map<char,std::vector<int> >::iterator bit = g_bucket.find((char)k);
+    if (bit != g_bucket.end())
+        hit = try_dynamic(bit->second, core, translated, depth);
+    if (!hit)
+        hit = try_leadvar(core, translated, depth);
 
     if (hit) {
         out = std::string(lead, '\n') + translated + std::string(trail, '\n');
@@ -559,31 +557,6 @@ extern "C" int tcllang_apply_exact(const char *in, char *out, int cap)
     if ((int)it->second.size()+1 > cap) return 0;
     memcpy(out, it->second.data(), it->second.size()); out[it->second.size()]=0;
     return 1;
-}
-
-extern "C" int tcllang_ready(void) { return g_loaded_lang > 0 ? 1 : 0; }
-
-/* Reverse lookup for a native string produced by this catalog.
-   from_lang: the language the native string belongs to. Tolerates
-   leading/trailing newlines (console) like tcllang_apply_exact.
-   Returns the English source (static buffer) or NULL. */
-extern "C" const char *tcllang_reverse_to_en(const char *native, int from_lang)
-{
-    static std::string s_hold;
-    if (!native || from_lang < 1 || from_lang >= 10) return NULL;
-    std::string s(native);
-    std::unordered_map<std::string,std::string>::const_iterator it =
-        g_rev_exact[from_lang].find(s);
-    if (it == g_rev_exact[from_lang].end()) {
-        int lead = 0, trail = 0; std::string core;
-        strip_nl(s, core, lead, trail);
-        it = g_rev_exact[from_lang].find(core);
-        if (it == g_rev_exact[from_lang].end()) return NULL;
-        s_hold = std::string(lead, '\n') + it->second + std::string(trail, '\n');
-        return s_hold.c_str();
-    }
-    s_hold = it->second;
-    return s_hold.c_str();
 }
 
 /* Reverse lookup across every language whose catalog has been loaded. A
