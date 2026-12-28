@@ -115,7 +115,7 @@ def verify_msg(root: Path, entry: dict, mod_spec: dict, show_warnings: bool):
             while i < len(lines) and lines[i] != ";;":
                 body.append(lines[i])
                 i += 1
-            if i >= len(lines) or lines[i] != ";;":
+            if i >= len(lines):
                 fatals.append(f"Record ID {rid} (line {ln}) missing ';;'")
                 break
             records.append((rid, ln, body))
@@ -156,6 +156,7 @@ def verify_msg(root: Path, entry: dict, mod_spec: dict, show_warnings: bool):
         if got_bang != exp_bang:
             fatals.append(f"ID {rid} (line {ln+2}): Line 3 !%N! mismatch: expected {exp_bang}, got {got_bang}")
 
+        xline = None
         if rid in xml_specs:
             xline = body[2]
             if not xline.startswith("XML="):
@@ -170,15 +171,17 @@ def verify_msg(root: Path, entry: dict, mod_spec: dict, show_warnings: bool):
                     if not tval.isascii():
                         warns.append(f"ID {rid} (line {ln+3}): XML <type>{tval}</type> must be ASCII English enum")
 
-        if trailing_escaped_newlines(l2) != exp_nl2:
-            warns.append(f"ID {rid} L2: trailing \\n count expected {exp_nl2}, got {trailing_escaped_newlines(l2)}")
-        if trailing_escaped_newlines(l3) != exp_nl3:
-            warns.append(f"ID {rid} L3: trailing \\n count expected {exp_nl3}, got {trailing_escaped_newlines(l3)}")
+        got_nl2 = trailing_escaped_newlines(l2)
+        if got_nl2 != exp_nl2:
+            warns.append(f"ID {rid} L2: trailing \\n count expected {exp_nl2}, got {got_nl2}")
+        got_nl3 = trailing_escaped_newlines(l3)
+        if got_nl3 != exp_nl3:
+            warns.append(f"ID {rid} L3: trailing \\n count expected {exp_nl3}, got {got_nl3}")
 
         check_lang_purity(lang, l2, f"ID {rid} L2", fatals, warns, True)
         check_lang_purity(lang, l3, f"ID {rid} L3", fatals, warns, True)
-        if rid in xml_specs and len(body) >= 3:
-            check_lang_purity(lang, body[2], f"ID {rid} L4(XML)", fatals, warns, False)
+        if xline is not None:
+            check_lang_purity(lang, xline, f"ID {rid} L4(XML)", fatals, warns, False)
 
     return fatals, (warns if show_warnings else [])
 
