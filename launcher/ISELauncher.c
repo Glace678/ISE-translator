@@ -165,8 +165,8 @@ int WINAPI WinMain(HINSTANCE hI, HINSTANCE hP, LPSTR cmd, int show)
     if (liccfg[0]) {
         char l[MAX_PATH*2];
         snprintf(l, sizeof(l), "%s", liccfg);
-        if (exists(l)) {
-            DWORD fa = GetFileAttributesA(l);
+        DWORD fa = GetFileAttributesA(l);
+        if (fa != INVALID_FILE_ATTRIBUTES) {
             if (fa & FILE_ATTRIBUTE_DIRECTORY) {
                 char findpath[MAX_PATH];
                 snprintf(findpath, sizeof(findpath), "%s\\*.lic", l);
