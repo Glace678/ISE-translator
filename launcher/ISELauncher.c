@@ -149,8 +149,10 @@ int WINAPI WinMain(HINSTANCE hI, HINSTANCE hP, LPSTR cmd, int show)
     ini_value(ini, "license", liccfg, sizeof(liccfg));
     char corescfg[64];
     ini_value(ini, "cores", corescfg, sizeof(corescfg));
-    int startcores = corescfg[0] ? atoi(corescfg) : 4;
-    if (startcores < 1) startcores = 4;
+    int startcores = atoi(corescfg);
+    if (startcores < 1) {
+        startcores = 4;
+    }
 
     /* 设置 ISE 运行所需环境（相对本安装位置，移动安装目录也不失效） */
     char tmp[1024];
