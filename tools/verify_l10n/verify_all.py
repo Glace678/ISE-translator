@@ -258,6 +258,21 @@ def verify_other(root: Path, entry: dict, show_warnings: bool):
     return fatals, (warns if show_warnings else [])
 
 
+def _print_file_result(entry: dict, fatals: list, warns: list, max_issues: int):
+    if not fatals and not warns:
+        print(f"[PASS] {entry['path']}")
+        return
+    status = "FAIL" if fatals else "WARN"
+    print(
+        f"[{status}] {entry['path']} (owner={entry['agent']}, rev={entry['reviewer']}): "
+        f"{len(fatals)} FATAL, {len(warns)} WARN"
+    )
+    for m in fatals[: max(0, max_issues)]:
+        print(f"   FATAL: {m}")
+    for m in warns[: max(0, max_issues - len(fatals))]:
+        print(f"   WARN : {m}")
+
+
 def main():
     script_dir = Path(__file__).resolve().parent
     default_root = script_dir.parents[1] if (script_dir.parents[1] / "msg").exists() else Path(".")
@@ -302,18 +317,9 @@ def main():
 
         if fatals:
             fail_cnt += 1
-            print(f"[FAIL] {e['path']} (owner={e['agent']}, rev={e['reviewer']}): {len(fatals)} FATAL, {len(warns)} WARN")
-            for m in fatals[: args.max_issues]:
-                print(f"   FATAL: {m}")
-            for m in warns[: max(0, args.max_issues - len(fatals))]:
-                print(f"   WARN : {m}")
         elif warns:
             warn_cnt += 1
-            print(f"[WARN] {e['path']} (owner={e['agent']}, rev={e['reviewer']}): 0 FATAL, {len(warns)} WARN")
-            for m in warns[: args.max_issues]:
-                print(f"   WARN : {m}")
-        else:
-            print(f"[PASS] {e['path']}")
+        _print_file_result(e, fatals, warns, args.max_issues)
 
     print("-" * 64)
     print(f"Checked {len(targets)} files: {len(targets) - fail_cnt} passed FATAL ({warn_cnt} with WARN), {fail_cnt} FAILED.")
