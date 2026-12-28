@@ -27,7 +27,6 @@ enum { AE_TRIGGER = 0, AE_HOVER = 1 };
 
 typedef void (*fn_orig_activate)(void *self, int event);
 static fn_orig_activate g_orig_activate = NULL;
-static unsigned char *g_target = NULL;
 static bool g_done_hook = false;
 
 static void sync_checks(int chosen)
@@ -102,14 +101,9 @@ static bool do_hook(void)
 
     unsigned char *real = NULL;
 
-    /* Primary: the activate export points directly at the real function.
-     * x64 名含 QEAA; x86 thiscall 对应 QAE —— 运行时多候选回退。 */
+    /* Primary: the x64 activate export points directly at the real function. */
     void *act = (void *)GetProcAddress(gui,
         "?activate@QAction@@QEAAXW4ActionEvent@1@@Z");
-    if (!act) act = (void *)GetProcAddress(gui,
-        "?activate@QAction@@QAE@W4ActionEvent@1@@Z");
-    if (!act) act = (void *)GetProcAddress(gui,
-        "?activate@QAction@@QAEAAXW4ActionEvent@1@@Z");
     if (act) {
         real = follow_thunk((unsigned char *)act);
         flog("activate export=%p -> %p (RVA 0x%Ix)",
@@ -126,7 +120,6 @@ static bool do_hook(void)
     if (!real) { flog_err("hook: cannot resolve activate"); return false; }
 
     while (real[0] == 0xCC) real++;   /* skip alignment padding */
-    g_target = real;
 
     /* sanity: must live at or above the module base */
     if ((char *)real < (char *)gui) { flog("hook: target below module"); return false; }
@@ -163,15 +156,28 @@ static bool do_hook(void)
     return true;
 }
 
+static int read_selftest_lang_idx(void)
+{
+    char buf[8] = {0};
+    DWORD wr = GetEnvironmentVariableA("ISELANG_SELFTEST", buf, sizeof(buf));
+    if (!wr) {
+        return -1;
+    }
+    int idx = atoi(buf);
+    if (idx < 0 || idx >= 10 || !g_language_action[idx]) {
+        return -1;
+    }
+    return idx;
+}
+
 static void CALLBACK selftest_timer(HWND hwnd, UINT msg, UINT_PTR id, DWORD t)
 {
     (void)hwnd; (void)msg; (void)t;
     KillTimer(NULL, id);
-    char buf[8] = {0};
-    DWORD wr = GetEnvironmentVariableA("ISELANG_SELFTEST", buf, sizeof(buf));
-    if (!wr) return;
-    int idx = atoi(buf);
-    if (idx < 0 || idx >= 10 || !g_language_action[idx]) return;
+    int idx = read_selftest_lang_idx();
+    if (idx < 0) {
+        return;
+    }
     HMODULE gui = GetModuleHandleW(L"libQt_Gui.dll");
     void *actv = (void *)GetProcAddress(gui,
         "?activate@QAction@@QEAAXW4ActionEvent@1@@Z");
@@ -190,13 +196,9 @@ void triggerhook_init(void)
     /* TEMP self-test: with ISELANG_SELFTEST=<idx> set, simulate a menu
        click by calling the (now hooked) activate export on one of our
        language actions from the GUI thread after a short delay. */
-    char buf[8] = {0};
-    DWORD wr = GetEnvironmentVariableA("ISELANG_SELFTEST", buf, sizeof(buf));
-    if (wr > 0) {
-        int idx = atoi(buf);
-        if (idx >= 0 && idx < 10 && g_language_action[idx]) {
-            flog("selftest scheduled idx=%d", idx);
-            SetTimer(NULL, 0, 2500, selftest_timer);
-        }
+    int idx = read_selftest_lang_idx();
+    if (idx >= 0) {
+        flog("selftest scheduled idx=%d", idx);
+        SetTimer(NULL, 0, 2500, selftest_timer);
     }
 }
