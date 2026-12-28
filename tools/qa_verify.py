@@ -39,6 +39,15 @@ def img_srcs(s: str):
     return re.findall(r"src\s*=\s*['\"]?([^'\"\s>]+)", s, flags=re.I)
 
 
+def _read_bytes(path: str) -> bytes:
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def _read_utf8(path: str) -> str:
+    return _read_bytes(path).decode("utf-8")
+
+
 def main() -> int:
     errors = []
 
@@ -51,7 +60,7 @@ def main() -> int:
     )
     for sf in sorted(src_files):
         try:
-            open(sf, "rb").read().decode("utf-8")
+            _read_utf8(sf)
         except UnicodeDecodeError as e:
             errors.append(f"Invalid UTF-8 in source {sf}: {e}")
     print(f"  Checked {len(src_files)} C/C++ source files.")
@@ -64,7 +73,7 @@ def main() -> int:
             errors.append(f"Missing {p}")
             continue
         try:
-            txt = open(p, "rb").read().decode("utf-8")
+            txt = _read_utf8(p)
         except UnicodeDecodeError as e:
             errors.append(f"Invalid UTF-8 in {p}: {e}")
             continue
@@ -95,7 +104,7 @@ def main() -> int:
         if not os.path.exists(p):
             errors.append(f"Missing {p}")
             continue
-        txt = open(p, "rb").read().decode("utf-8")
+        txt = _read_utf8(p)
         cnt, bad_tags, q3 = 0, 0, 0
         for ln in txt.splitlines():
             s = ln.strip()
@@ -125,7 +134,7 @@ def main() -> int:
         if not os.path.exists(p):
             errors.append(f"Missing {p}")
             continue
-        txt = open(p, "rb").read().decode("utf-8")
+        txt = _read_utf8(p)
         cnt, tok_err, q3 = 0, 0, 0
         for ln in txt.splitlines():
             if not ln or ln.startswith("#") or "=" not in ln:
@@ -150,7 +159,8 @@ def main() -> int:
     en_imgs = {}
     for f in sorted(glob.glob(os.path.join(en_dir, "*.html"))):
         bn = os.path.basename(f)
-        s = open(f, encoding="utf-8", errors="replace").read()
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            s = fh.read()
         en_tags[bn] = html_tags(s)
         en_imgs[bn] = img_srcs(s)
     for lc in LANGS_ALL:
@@ -159,7 +169,7 @@ def main() -> int:
         unbal, img_diffs, utf_err, q3 = 0, 0, 0, 0
         for f in fs:
             bn = os.path.basename(f)
-            raw = open(f, "rb").read()
+            raw = _read_bytes(f)
             if lc != "en":
                 try:
                     s = raw.decode("utf-8")
@@ -189,14 +199,14 @@ def main() -> int:
     for lc in LANGS_ALL:
         p = os.path.join(ROOT, "tcl_mc", "msgs", f"{lc}.msg")
         try:
-            open(p, "rb").read().decode("utf-8")
+            _read_utf8(p)
         except Exception as e:
             errors.append(f"tcl_mc {lc}: {e}")
     for lc in LANGS_9:
         fs = glob.glob(os.path.join(ROOT, "msg", lc, "*.msg"))
         for f in fs:
             try:
-                open(f, "rb").read().decode("utf-8")
+                _read_utf8(f)
             except UnicodeDecodeError as e:
                 errors.append(f"msg/{lc}/{os.path.basename(f)}: {e}")
     print("  tcl_mc/ (10 langs) and msg/ (9x84 files) checked.")
