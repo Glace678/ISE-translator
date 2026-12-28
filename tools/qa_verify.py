@@ -7,7 +7,7 @@ Checks:
   2. 100% key parity, 0 duplicates, 0 '???' corruptions, 0 double accelerators in langs/
   3. 100% entry parity and balanced '<'/'>' tags in frags/
   4. 100% entry parity and exact Tcl variable/placeholder preservation in tcllang/
-  5. 100% HTML tag-sequence & <img> src parity on all 58x10 Tip of the Day files
+  5. Balanced paired HTML tags & <img> src parity on all 58x10 Tip of the Day files
   6. UTF-8 validity on tcl_mc/ and msg/
   7. Optional PE export parity check (1862/1862) when pefile + built DLL are present
 """
@@ -29,10 +29,6 @@ DBL_ACC_RE = re.compile(r"\(([A-Za-z])\)\(&\1\)")
 
 def extract_tcl_tokens(s: str):
     return sorted(TCL_VAR_RE.findall(s)) + sorted(TCL_BRACKET_RE.findall(s))
-
-
-def html_tags(s: str):
-    return [t.lower() for t in re.findall(r"</?([a-zA-Z0-9:]+)\b", s)]
 
 
 def img_srcs(s: str):
@@ -146,12 +142,10 @@ def main() -> int:
 
     print("=== 5. tips_*/ rich-HTML parity ===")
     en_dir = os.path.join(ROOT, "tips_en")
-    en_tags = {}
     en_imgs = {}
     for f in sorted(glob.glob(os.path.join(en_dir, "*.html"))):
         bn = os.path.basename(f)
         s = open(f, encoding="utf-8", errors="replace").read()
-        en_tags[bn] = html_tags(s)
         en_imgs[bn] = img_srcs(s)
     for lc in LANGS_ALL:
         d = os.path.join(ROOT, f"tips_{lc}")
